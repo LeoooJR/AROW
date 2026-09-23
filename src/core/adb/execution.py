@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.command import (
     AdbCommandInvocation,
@@ -27,7 +28,6 @@ from core.adb.retry import (
     execute_with_adb_retry,
     timeout_seconds_for,
 )
-from core.devices.phone import AdbConnection
 from logger import logger
 
 AdbTransportScope = Literal["client", "server"]

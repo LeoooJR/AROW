@@ -6,7 +6,9 @@ import datetime
 
 import pytest
 
-from core.devices.phone import AdbConnection, Phone, PhoneRepository
+from core.adb.adb_connection import AdbConnection
+from core.devices.phone import Phone
+from core.devices.phone_repository import PhoneRepository
 from core.devices.reconciliation import (
     PhoneAdded,
     PhoneIdentityChanged,

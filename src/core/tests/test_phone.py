@@ -7,13 +7,9 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from core.devices.phone import (
-    AdbConnection,
-    Phone,
-    PhoneDescriptor,
-    PhoneIdentity,
-    PhoneRepository,
-)
+from core.adb.adb_connection import AdbConnection
+from core.devices.phone import Phone, PhoneDescriptor, PhoneIdentity
+from core.devices.phone_repository import PhoneRepository
 
 pytestmark = [pytest.mark.devices]
 

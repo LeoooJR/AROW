@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, TypeVar
 
-from core.devices.phone import Phone, PhoneRepository
+from core.devices.phone import Phone
+from core.devices.phone_repository import PhoneRepository
 from core.devices.stable_key import FirstTierStableKey, StableKey
 from logger import logger
 

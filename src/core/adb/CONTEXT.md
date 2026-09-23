@@ -2,9 +2,9 @@
 
 ## Purpose
 
-`core.adb` owns bundled ADB binary discovery, command construction and parsing,
-server control, client operations, exceptions, and the deterministic `MockAdb`
-implementation.
+`core.adb` owns immutable ADB connection snapshots, bundled binary discovery,
+command construction and parsing, server control, client operations, exceptions,
+and the deterministic `MockAdb` implementation.
 
 ## Boundaries and philosophy
 

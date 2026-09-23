@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from core.devices.phone import Phone, PhoneRepository
+from core.devices.phone import Phone
+from core.devices.phone_repository import PhoneRepository
 from core.geo.location import Location
 from core.simulation import (
     INDEX_FILENAME,

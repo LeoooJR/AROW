@@ -14,8 +14,9 @@ import re
 from pathlib import Path
 from typing import Final
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
-from core.devices.phone import AdbConnection, Phone
+from core.devices.phone import Phone
 
 _PAIR_SUCCESS_LINE = re.compile(
     r"Successfully\s+paired\s+to\s+(\S+)\s+\[guid=([^\]]+)\]",

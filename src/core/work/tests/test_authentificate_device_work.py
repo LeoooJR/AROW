@@ -6,10 +6,11 @@ from typing import Any, cast
 
 import pytest
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
 from core.adb.binary import AdbBinary
 from core.adb.exceptions import AdbClientException
-from core.devices.phone import AdbConnection, Phone
+from core.devices.phone import Phone
 from core.entrypoint import ModelEntrypoint
 from core.signals import (
     CoreSignal,

@@ -21,7 +21,8 @@ from core.adb.history import (
 from core.adb.retry import (
     raise_server_for_result,
 )
-from core.devices.phone import Phone, PhoneRepository
+from core.devices.phone import Phone
+from core.devices.phone_repository import PhoneRepository
 from core.network import resolve_network_identity
 from logger import logger
 

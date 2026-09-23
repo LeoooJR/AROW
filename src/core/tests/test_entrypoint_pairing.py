@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 
 from application_paths import ApplicationPaths
+from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
-from core.devices.phone import AdbConnection, Phone
+from core.devices.phone import Phone
 from core.entrypoint import ModelEntrypoint
 from core.signals import CoreSignals, DevicesUpdatedPayload, SimulationCreatedPayload
 from core.tests.signal_test_helpers import seed_adb_startup_for_entrypoint

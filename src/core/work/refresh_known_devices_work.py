@@ -13,13 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import cast
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.client import AdbClient
 from core.adb.server import AdbServer
-from core.devices.phone import (
-    AdbConnection,
-    Phone,
-    serialize_phone_collection,
-)
+from core.devices.phone import Phone, serialize_phone_collection
 from core.entrypoint_protocol import CoreSignalEmitter, DeviceReconcileEntrypoint
 from core.exceptions import CoreException
 from core.signals import CoreSignals, DevicesUpdatedPayload

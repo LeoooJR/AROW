@@ -10,6 +10,7 @@ from faker import Faker
 from faker.providers import DynamicProvider
 
 from application_paths import APPLICATION_PATHS
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.client import AdbClient
 from core.adb.command import (
@@ -24,7 +25,6 @@ from core.adb.execution import (
     AdbTransportScope,
 )
 from core.adb.server import AdbServer
-from core.devices.phone import AdbConnection
 
 AROW_MOCK_ADB_SEED_ENV_VAR: Final[str] = "AROW_MOCK_ADB_SEED"
 

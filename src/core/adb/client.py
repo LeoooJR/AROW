@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.command import (
     AdbCommandInvocation,
@@ -20,7 +21,7 @@ from core.adb.history import (
 )
 from core.adb.parser import ShellEnrichmentProperties, parse_device_state_from_listing
 from core.adb.retry import raise_client_for_result
-from core.devices.phone import AdbConnection, Phone
+from core.devices.phone import Phone
 from core.geo.location import Location
 from logger import logger
 

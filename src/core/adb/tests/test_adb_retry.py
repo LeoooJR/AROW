@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from tenacity import stop_after_attempt, wait_none
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.client import AdbClient
 from core.adb.command import (
@@ -27,7 +28,6 @@ from core.adb.retry import (
     retry_profile_for,
 )
 from core.adb.server import AdbServer
-from core.devices.phone import AdbConnection
 
 
 def _fast_profile(command: AdbCommandSpec[object]) -> _AdbRetryProfile:

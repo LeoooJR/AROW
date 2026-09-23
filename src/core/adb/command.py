@@ -9,6 +9,7 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Callable, Final, Generic, TypeVar
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.parser import (
     ShellEnrichmentProperties,
@@ -23,7 +24,7 @@ from core.adb.parser import (
     parse_stripped_output,
     parse_window_summary,
 )
-from core.devices.phone import AdbConnection, Phone
+from core.devices.phone import Phone
 
 _REDACTED_LOG_VALUE: Final[str] = "<redacted>"
 _LOG_PREVIEW_LIMIT: Final[int] = 200

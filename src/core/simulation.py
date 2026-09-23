@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Final, Iterable
 
 from core.collection import Repository
-from core.devices.phone import Phone, PhoneRepository
+from core.devices.phone import Phone
+from core.devices.phone_repository import PhoneRepository
 from core.devices.stable_key import FirstTierStableKey, StableKey
 from core.geo.location import Location
 from core.payload import Payload

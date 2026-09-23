@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.client import AdbClient
 from core.adb.command import AdbCommandInvocation, AdbCommandResultStatus, AdbCommands
@@ -18,7 +19,6 @@ from core.adb.execution import (
     AdbTransportScope,
 )
 from core.adb.server import AdbServer
-from core.devices.phone import AdbConnection
 
 
 class ScriptedTransport:

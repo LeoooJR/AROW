@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-from core.devices.phone import (
-    AdbConnection,
-    ConnectivityType,
-    Phone,
-    PhoneIdentity,
-)
+from core.adb.adb_connection import AdbConnection, ConnectivityType
+from core.devices.phone import Phone, PhoneIdentity
 
 
 def make_phone(

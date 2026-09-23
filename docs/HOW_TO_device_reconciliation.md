@@ -3,7 +3,8 @@
 This guide explains how AROW turns a fresh `adb devices` snapshot into the
 canonical set of physical phones used by simulations and the GUI. It follows the
 implementation in `src/core/devices/reconciliation.py` and the aggregate rules in
-`src/core/devices/phone.py`.
+`src/core/devices/phone.py`. Endpoint snapshots and repository indexes live in
+`src/core/adb/adb_connection.py` and `src/core/devices/phone_repository.py`.
 
 Read this with [`HOW_TO_async_jobs.md`](HOW_TO_async_jobs.md) when you need the
 worker-thread flow that produces and applies the discovery snapshot.
@@ -238,7 +239,8 @@ Report:             one PhoneIdentityChanged event
 
 - Reconciliation pipeline and events: `src/core/devices/reconciliation.py`
 - Phone snapshot application and connection targeting: `src/core/devices/phone.py`
-- Repository indexes: `PhoneRepository` in `src/core/devices/phone.py`
+- ADB endpoint snapshots: `src/core/adb/adb_connection.py`
+- Repository ownership and indexes: `src/core/devices/phone_repository.py`
 - Simulation side effects: `ModelEntrypoint.reconcile_paired_devices(...)` in
   `src/core/entrypoint.py`
 - GUI update application: `RefreshKnownDevicesWork.apply_main_thread(...)` in

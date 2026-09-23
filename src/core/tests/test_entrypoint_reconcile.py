@@ -9,8 +9,9 @@ from pathlib import Path
 import pytest
 
 from application_paths import ApplicationPaths
+from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
-from core.devices.phone import AdbConnection, Phone
+from core.devices.phone import Phone
 from core.devices.reconciliation import (
     PhoneAdded,
     PhoneIdentityChanged,
