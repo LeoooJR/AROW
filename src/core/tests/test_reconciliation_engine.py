@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 
+import pytest
+
 from core.devices.phone import AdbConnection, Phone, PhoneRepository
 from core.devices.reconciliation import (
     PhoneAdded,
@@ -202,3 +204,73 @@ def test_events_follow_discovery_then_repository_removal_order() -> None:
         PhoneRemoved(first_stale.id),
         PhoneRemoved(second_stale.id),
     )
+
+
+def test_register_pairing_adds_phone_without_removing_unrelated_phone() -> None:
+    existing = _phone("usb-1", serial="SERIAL-1")
+    paired = _phone("wifi-2", serial="SERIAL-2", kind="wifi")
+    repository = _repository(existing)
+
+    registration = ReconciliationEngine().register_pairing(repository, paired)
+
+    assert registration.phone is paired
+    assert registration.identity_change is None
+    assert repository.get(existing.id) is existing
+    assert repository.get(paired.id) is paired
+
+
+def test_register_pairing_uses_tier_one_match_and_keeps_old_endpoint() -> None:
+    existing = _phone("usb-1", serial="SERIAL-1")
+    repository = _repository(existing)
+    paired = _phone("wifi-1", serial="SERIAL-1", kind="wifi")
+
+    registration = ReconciliationEngine().register_pairing(repository, paired)
+
+    assert registration.phone is existing
+    assert registration.identity_change is None
+    assert repository.get_by_connection_id("usb-1") is existing
+    assert repository.get_by_connection_id("wifi-1") is existing
+
+
+def test_register_pairing_promotes_owned_provisional_phone() -> None:
+    existing = _phone("usb-1")
+    previous_id = existing.id
+    repository = _repository(existing)
+
+    registration = ReconciliationEngine().register_pairing(
+        repository, _phone("usb-1", serial="SERIAL-1")
+    )
+
+    assert registration.phone is existing
+    assert registration.identity_change == PhoneIdentityChanged(
+        previous_id, "hw:v1:SERIAL-1"
+    )
+    assert repository.get(previous_id) is None
+    assert repository.get(existing.id) is existing
+
+
+def test_register_pairing_rejects_conflicting_evidence_before_mutation() -> None:
+    first = _phone("usb-1", serial="SERIAL-1")
+    second = _phone("usb-2", serial="SERIAL-2")
+    repository = _repository(first, second)
+
+    with pytest.raises(ValueError, match="different phones"):
+        ReconciliationEngine().register_pairing(
+            repository, _phone("usb-2", serial="SERIAL-1")
+        )
+
+    assert repository.get_by_connection_id("usb-2") is second
+    assert first.connection_by_id("usb-2") is None
+
+
+def test_register_pairing_rejects_silent_repository_add_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository = _repository()
+    paired = _phone("usb-1", serial="SERIAL-1")
+    monkeypatch.setattr(repository, "add", lambda phone: None)
+
+    with pytest.raises(ValueError, match="not added"):
+        ReconciliationEngine().register_pairing(repository, paired)
+
+    assert len(repository) == 0

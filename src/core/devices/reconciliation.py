@@ -93,6 +93,19 @@ class PhoneReconciliationReport:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class PairingRegistration:
+    """Describe the canonical phone registered after one successful pairing.
+
+    Attributes:
+        phone: Exact phone instance owned by the repository.
+        identity_change: Identity promotion, if pairing changed its key.
+    """
+
+    phone: Phone
+    identity_change: PhoneIdentityChanged | None = None
+
+
 _PhoneGroupReason = Literal["tier_one", "repository_owner", "connection"]
 
 
@@ -265,8 +278,32 @@ class _DiscoverySnapshot:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class _PhoneMatchEvidence:
+    """Collect repository matches for one observed physical phone.
+
+    Attributes:
+        identity: Canonical phone found by physical identity.
+        connection_owners: Distinct canonical owners of observed endpoints.
+        stable_identity: Canonical phone found by a Tier-1 key.
+    """
+
+    identity: Phone | None
+    connection_owners: tuple[Phone, ...]
+    stable_identity: Phone | None
+
+    @property
+    def preferred(self) -> Phone | None:
+        """Return the existing discovery-priority match, if any."""
+        if self.identity is not None:
+            return self.identity
+        if len(self.connection_owners) == 1:
+            return self.connection_owners[0]
+        return self.stable_identity
+
+
 class _CanonicalPhoneMatcher:
-    """Claim each canonical phone at most once during reconciliation."""
+    """Share canonical lookup while claiming only full-snapshot matches."""
 
     def __init__(self, repository: PhoneRepository) -> None:
         """Capture canonical lookup indexes before repository mutations.
@@ -287,29 +324,55 @@ class _CanonicalPhoneMatcher:
         Returns:
             An unclaimed canonical phone, or ``None`` when no match exists.
         """
-        candidate = self._repository.get(discovered.identity.value)
-        if candidate is None:
-            candidate = self._connection_owner(discovered)
-        if candidate is None:
-            candidate = self._stable_identity_match(discovered)
-        return self._claim_candidate(candidate)
+        return self._claim_candidate(self._evidence(discovered).preferred)
 
-    def _connection_owner(self, discovered: Phone) -> Phone | None:
-        """Return the unique canonical owner of discovered endpoints."""
+    def pairing_match(self, paired: Phone) -> Phone | None:
+        """Resolve a pairing only when all ownership evidence agrees.
+
+        Args:
+            paired: Freshly paired phone observation.
+
+        Returns:
+            The existing canonical phone, or ``None`` for a new handset.
+
+        Raises:
+            ValueError: If identity, endpoint, or Tier-1 evidence points to
+                different canonical phones.
+        """
+        evidence = self._evidence(paired)
+        matches = {
+            id(phone): phone
+            for phone in (
+                evidence.identity,
+                *evidence.connection_owners,
+                evidence.stable_identity,
+            )
+            if phone is not None
+        }
+        if len(matches) > 1:
+            raise ValueError(
+                "pairing identity and connections belong to different phones"
+            )
+        return evidence.preferred
+
+    def _evidence(self, observed: Phone) -> _PhoneMatchEvidence:
+        """Gather physical, endpoint, and Tier-1 matches in one place."""
         owners = {
             id(owner): owner
-            for connection in discovered.connections
+            for connection in observed.connections
             if (owner := self._repository.get_by_connection_id(connection.id))
             is not None
         }
-        return next(iter(owners.values())) if len(owners) == 1 else None
-
-    def _stable_identity_match(self, discovered: Phone) -> Phone | None:
-        """Return the canonical phone sharing a Tier-1 stable identity."""
-        stable_identity = _tier_one_key(discovered)
-        if stable_identity is None:
-            return None
-        return self._by_stable_identity.get(stable_identity)
+        stable_identity = _tier_one_key(observed)
+        return _PhoneMatchEvidence(
+            identity=self._repository.get(observed.identity.value),
+            connection_owners=tuple(owners.values()),
+            stable_identity=(
+                self._by_stable_identity.get(stable_identity)
+                if stable_identity is not None
+                else None
+            ),
+        )
 
     def _claim_candidate(self, candidate: Phone | None) -> Phone | None:
         """Remove and return an available candidate from the match pool."""
@@ -354,11 +417,51 @@ class _PhoneChangeJournal:
 
 
 class ReconciliationEngine:
-    """Merge a complete ADB snapshot into canonical physical phones.
+    """Register incremental pairings or reconcile complete ADB snapshots.
 
     Discovery normalization, canonical matching, and outcome reporting are owned
     by focused collaborators so this class reads as the domain workflow.
     """
+
+    @staticmethod
+    def register_pairing(
+        repository: PhoneRepository, paired: Phone
+    ) -> PairingRegistration:
+        """Register one paired phone without treating it as a full snapshot.
+
+        Args:
+            repository: Repository containing canonical phone instances.
+            paired: Fresh phone produced by the pairing workflow.
+
+        Returns:
+            The canonical instance and any physical identity change.
+
+        Raises:
+            ValueError: If ownership evidence conflicts or registration fails.
+        """
+        canonical = _CanonicalPhoneMatcher(repository).pairing_match(paired)
+        if canonical is None:
+            repository.add(paired)
+            if paired not in repository:
+                raise ValueError("paired phone was not added to the repository")
+            return PairingRegistration(paired)
+
+        previous_id = canonical.id
+        previous_connection_ids = tuple(
+            connection.id for connection in canonical.connections
+        )
+        canonical.apply_pairing(paired)
+        repository.reindex(
+            canonical,
+            old_identity=previous_id,
+            old_connection_ids=previous_connection_ids,
+        )
+        identity_change = (
+            PhoneIdentityChanged(previous_id, canonical.id)
+            if previous_id != canonical.id
+            else None
+        )
+        return PairingRegistration(canonical, identity_change)
 
     def reconcile(
         self,

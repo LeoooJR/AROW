@@ -364,19 +364,25 @@ class DeviceSelectionBlock(QFrame, Block):
 
     @Slot(dict)
     def _on_authentification_succeeded(self, device: dict) -> None:
-        """Add a newly authenticated device and mark it as the active selection."""
+        """Insert or refresh the canonical row after successful pairing."""
         last_connection = _latest_phone_connection(device)
-        item = self._device_item_type.add_to_list(
-            self.ui.available_device_list,
-            id=device["id"],
-            text=device["name"],
-            type="available",
-            badge="new",
-            operating_system=device["os"],
-            location="N/A",
-            last_connection=last_connection,
-            alert_highlight=True,
-        )
+        item = self._find_available_device_item(device["id"])
+        if item is None:
+            self._device_item_type.add_to_list(
+                self.ui.available_device_list,
+                id=device["id"],
+                text=device["name"],
+                type="available",
+                badge="new",
+                operating_system=device["os"],
+                location="N/A",
+                last_connection=last_connection,
+                alert_highlight=True,
+            )
+        else:
+            item.name = device["name"]
+            item.operating_system = device["os"]
+            item.last_connection = last_connection
         self.ui.available_device_list.sortItems()
         self._on_available_device_list_model_changed()
 

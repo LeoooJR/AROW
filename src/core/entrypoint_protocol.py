@@ -104,8 +104,8 @@ class StartupRuntimeEntrypoint(AdbRuntimeEntrypoint, Protocol):
 class DeviceRegistrationEntrypoint(CoreSignalEmitter, Protocol):
     """Entrypoint surface for successful device pairing."""
 
-    def register_paired_device(self, phone: Phone) -> None:
-        """Add or update a paired handset in the model."""
+    def register_paired_device(self, phone: Phone) -> Phone:
+        """Add or update a paired handset and return the canonical instance."""
 
 
 class DeviceReconcileEntrypoint(CoreSignalEmitter, Protocol):

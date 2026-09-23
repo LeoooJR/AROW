@@ -802,6 +802,76 @@ class Phone(Device[PhoneDescriptor], Payload):
             self._preferred_connection_id = self._choose_target_connection_id()
         self._descriptor = self._with_derived_name(self._descriptor)
 
+    def apply_pairing(self, paired: Phone) -> None:
+        """Merge a successful pairing observation without pruning other endpoints.
+
+        Blank pairing metadata preserves the canonical value. An inactive
+        observation of an existing endpoint retains its last active timestamp.
+
+        Args:
+            paired: Newly paired observation of this physical handset.
+
+        Raises:
+            ValueError: If pairing reports a different Tier-1 identity.
+        """
+        current_key = StableKey.from_value(self.stable_key)
+        paired_key = StableKey.from_value(paired.stable_key)
+        if (
+            isinstance(current_key, FirstTierStableKey)
+            and isinstance(paired_key, FirstTierStableKey)
+            and current_key != paired_key
+        ):
+            raise ValueError("pairing conflicts with the phone's Tier-1 identity")
+
+        by_id = {connection.id: connection for connection in self._connections}
+        for connection in paired.connections:
+            previous = by_id.get(connection.id)
+            if (
+                previous is not None
+                and previous.last_connection is not None
+                and (
+                    connection.last_connection is None
+                    or previous.last_connection > connection.last_connection
+                )
+            ):
+                connection = replace(
+                    connection, last_connection=previous.last_connection
+                )
+            by_id[connection.id] = connection
+        self._connections = tuple(by_id[key] for key in sorted(by_id))
+
+        current = self._descriptor
+        updated = replace(
+            current,
+            product=paired.product or current.product,
+            device=paired.descriptor.device or current.device,
+            manufacturer=paired.manufacturer or current.manufacturer,
+            model=paired.model or current.model,
+            shell_device_name=paired.shell_device_name or current.shell_device_name,
+            os=paired.os or current.os,
+            android_api_level=(
+                paired.android_api_level
+                if paired.android_api_level is not None
+                else current.android_api_level
+            ),
+            hardware_serial=paired.hardware_serial or current.hardware_serial,
+        )
+        stable_key = _derive_stable_key_value(
+            hardware_serial=updated.hardware_serial,
+            product=updated.product,
+            model=updated.model,
+            manufacturer=updated.manufacturer,
+            fingerprint_when_no_serial=True,
+        )
+        self._descriptor = replace(updated, stable_key=stable_key)
+        tier_one_identity = PhoneIdentity.from_stable_key(stable_key)
+        if tier_one_identity is not None:
+            self._identity = tier_one_identity
+        preferred = self.connection_by_id(self._preferred_connection_id or "")
+        if preferred is None or not preferred.is_active:
+            self._preferred_connection_id = self._choose_target_connection_id()
+        self._descriptor = self._with_derived_name(self._descriptor)
+
     def apply_discovery(self, discovered: Phone) -> bool:
         """Apply a complete discovery aggregate while preserving this instance.
 

@@ -163,6 +163,52 @@ def test_device_selection_block_extends_new_authenticated_device(qtbot) -> None:
     assert item.trash_button.isHidden() is False
 
 
+def test_pairing_success_updates_existing_active_row_without_duplicating(qtbot) -> None:
+    block = DeviceSelectionBlock()
+    qtbot.addWidget(block)
+    block.show()
+    block._on_devices_updated([_device_payload("hw:v1:SER-1", "Old name")])
+    signals.DEVICE.DeviceSelectionSucceeded.emit("sim-1", "hw:v1:SER-1", "Old name")
+    row = _device_rows(block)[0]
+
+    block._on_authentification_succeeded(
+        {
+            "id": "hw:v1:SER-1",
+            "name": "Updated name",
+            "os": "16",
+            "connections": [{"id": "wifi-1", "last_connection": _NOW}],
+        }
+    )
+    qtbot.wait(0)
+
+    assert _device_rows(block) == [row]
+    assert row.name == "Updated name"
+    assert row.operating_system == "16"
+    assert row.last_connection == _NOW
+    assert row.badge == "active"
+    assert block._active_device_id == "hw:v1:SER-1"
+    assert block.available_device_list.currentItem() is row
+
+
+def test_pairing_identity_promotion_rebinds_active_row_before_success(qtbot) -> None:
+    block = DeviceSelectionBlock()
+    qtbot.addWidget(block)
+    block.show()
+    block._on_devices_updated([_device_payload("provisional-1", "Pixel")])
+    signals.DEVICE.DeviceSelectionSucceeded.emit("sim-1", "provisional-1", "Pixel")
+    canonical_payload = _device_payload("hw:v1:SER-1", "Pixel")
+
+    block._on_devices_updated([canonical_payload], {"provisional-1": "hw:v1:SER-1"})
+    block._on_authentification_succeeded(canonical_payload)
+    qtbot.wait(0)
+
+    rows = _device_rows(block)
+    assert len(rows) == 1
+    assert rows[0].id == "hw:v1:SER-1"
+    assert rows[0].badge == "active"
+    assert block.available_device_list.currentItem() is rows[0]
+
+
 def test_device_selection_block_missing_connection_time_displays_never(qtbot) -> None:
     block = DeviceSelectionBlock()
     qtbot.addWidget(block)

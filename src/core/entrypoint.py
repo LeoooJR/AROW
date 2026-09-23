@@ -197,11 +197,43 @@ class ModelEntrypoint(Entrypoint):
         """Bind or clear the active ADB client instance."""
         self._adb_client = value
 
-    def register_paired_device(self, phone: Phone) -> None:
-        """Add one paired phone to the active ADB server repository."""
+    def register_paired_device(self, phone: Phone) -> Phone:
+        """Add or merge a paired handset and return its canonical instance.
+
+        Args:
+            phone: Fresh phone produced and enriched by the pairing worker.
+
+        Returns:
+            The exact instance owned by the public paired-phone repository.
+
+        Raises:
+            AttributeError: If the ADB server is not initialized.
+            ValueError: If the observation conflicts with repository ownership.
+        """
         if self._adb_server is None:
-            return
-        self._adb_server.paired_devices.add(phone)
+            raise AttributeError("ADB server must be initialized before pairing")
+        repository = self._adb_server.paired_devices
+        registration = self._reconciliation_engine.register_pairing(repository, phone)
+        canonical = registration.phone
+        identity_change = registration.identity_change
+        if identity_change is not None:
+            self._simulation_service.rebind_phone_identity(
+                identity_change.previous_phone_id,
+                identity_change.current_phone_id,
+            )
+        rebindings = (
+            {identity_change.previous_phone_id: identity_change.current_phone_id}
+            if identity_change is not None
+            else {}
+        )
+        self.emit_core_signal(
+            CoreSignals.DEVICES_UPDATED,
+            DevicesUpdatedPayload(
+                devices=serialize_phone_collection(repository),
+                phone_id_rebindings=rebindings,
+            ),
+        )
+        return canonical
 
     def restore_persisted_simulation(self, simulation: Simulation) -> None:
         """Restore one persisted simulation into the in-memory repository."""
