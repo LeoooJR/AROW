@@ -59,23 +59,21 @@ def _derive_phone_display_name(
     Returns:
         A normalized name selected by display precedence.
     """
-    shell = shell_device_name.strip()
     manufacturer = manufacturer.strip()
     model = model.strip()
-    product = product.strip()
-    device = device.strip()
+    candidates = (
+        shell_device_name.strip(),
+        f"{manufacturer} {model}" if manufacturer and model else "",
+        model,
+        product.strip(),
+        device.strip(),
+    )
+    name = next((candidate for candidate in candidates if candidate), None)
+    if name is not None:
+        return name
+
     connection_id = connection_id.strip()
-    if shell:
-        return shell
-    if manufacturer and model:
-        return f"{manufacturer} {model}"
-    if model:
-        return model
-    if product:
-        return product
-    if device:
-        return device
-    if connection_id and _adb_connection_id_is_human_readable(connection_id):
+    if _adb_connection_id_is_human_readable(connection_id):
         return connection_id
     if len(connection_id) > _PHONE_DISPLAY_ID_TAIL_LEN:
         return f"{DEFAULT_PHONE_DISPLAY_NAME} ({connection_id[-_PHONE_DISPLAY_ID_TAIL_LEN:]})"
@@ -224,19 +222,11 @@ class Phone(Device[PhoneDescriptor], Payload):
         serial = (hardware_serial or "").strip()
         if serial.casefold() == "unknown":
             serial = ""
-        stable_key = _derive_stable_key_value(
-            hardware_serial=serial,
-            product=product or "",
-            model=model or "",
-            manufacturer=manufacturer or "",
-        )
         self._identity = (
-            PhoneIdentity.from_stable_key(stable_key)
-            or identity
-            or PhoneIdentity.provisional()
+            identity if identity is not None else PhoneIdentity.provisional()
         )
         self._connections: tuple[AdbConnection, ...] = (connection,)
-        self._preferred_connection_id: str | None = None
+        self._preferred_connection_id = self._choose_target_connection_id()
         descriptor = PhoneDescriptor(
             name="",
             os=os or "",
@@ -244,13 +234,11 @@ class Phone(Device[PhoneDescriptor], Payload):
             model=model or "",
             device=(device or name or "").strip(),
             hardware_serial=serial,
-            stable_key=stable_key,
             manufacturer=manufacturer or "",
             android_api_level=android_api_level,
         )
         super().__init__(descriptor=descriptor)
-        self._preferred_connection_id = self._choose_target_connection_id()
-        self._descriptor = self._with_derived_name(self._descriptor)
+        self._commit_metadata(descriptor, fingerprint_when_no_serial=False)
 
     @property
     def identity(self) -> PhoneIdentity:
@@ -356,6 +344,33 @@ class Phone(Device[PhoneDescriptor], Payload):
                 product=descriptor.product,
                 device=descriptor.device,
             ),
+        )
+
+    def _commit_metadata(
+        self,
+        descriptor: PhoneDescriptor,
+        *,
+        fingerprint_when_no_serial: bool = True,
+    ) -> None:
+        """Install one metadata snapshot with derived identity and display name.
+
+        Args:
+            descriptor: Candidate physical metadata after an aggregate update.
+            fingerprint_when_no_serial: Whether an enriched phone may receive a
+                Tier-2 descriptive key without a hardware serial.
+        """
+        stable_key = _derive_stable_key_value(
+            hardware_serial=descriptor.hardware_serial,
+            product=descriptor.product,
+            model=descriptor.model,
+            manufacturer=descriptor.manufacturer,
+            fingerprint_when_no_serial=fingerprint_when_no_serial,
+        )
+        tier_one_identity = PhoneIdentity.from_stable_key(stable_key)
+        if tier_one_identity is not None:
+            self._identity = tier_one_identity
+        self._descriptor = self._with_derived_name(
+            replace(descriptor, stable_key=stable_key)
         )
 
     @property
@@ -488,18 +503,7 @@ class Phone(Device[PhoneDescriptor], Payload):
             manufacturer=(self.manufacturer if manufacturer is None else manufacturer),
             model=self.model if model is None else model,
         )
-        stable_key = _derive_stable_key_value(
-            hardware_serial=updated.hardware_serial,
-            product=updated.product,
-            model=updated.model,
-            manufacturer=updated.manufacturer,
-            fingerprint_when_no_serial=True,
-        )
-        updated = replace(updated, stable_key=stable_key)
-        tier_one_identity = PhoneIdentity.from_stable_key(stable_key)
-        if tier_one_identity is not None:
-            self._identity = tier_one_identity
-        self._descriptor = self._with_derived_name(updated)
+        self._commit_metadata(updated)
 
     def apply_shell_enrichment(
         self,
@@ -543,18 +547,7 @@ class Phone(Device[PhoneDescriptor], Payload):
             ),
             hardware_serial=serial,
         )
-        stable_key = _derive_stable_key_value(
-            hardware_serial=updated.hardware_serial,
-            product=updated.product,
-            model=updated.model,
-            manufacturer=updated.manufacturer,
-            fingerprint_when_no_serial=True,
-        )
-        updated = replace(updated, stable_key=stable_key)
-        tier_one_identity = PhoneIdentity.from_stable_key(stable_key)
-        if tier_one_identity is not None:
-            self._identity = tier_one_identity
-        self._descriptor = self._with_derived_name(updated)
+        self._commit_metadata(updated)
 
     def add_connection(self, connection: AdbConnection) -> None:
         """Add or replace one ADB connection snapshot by endpoint identifier.
@@ -568,6 +561,51 @@ class Phone(Device[PhoneDescriptor], Payload):
         if self._preferred_connection_id is None:
             self._preferred_connection_id = self._choose_target_connection_id()
         self._descriptor = self._with_derived_name(self._descriptor)
+
+    @staticmethod
+    def _merge_pairing_connections(
+        current: tuple[AdbConnection, ...],
+        incoming: tuple[AdbConnection, ...],
+    ) -> tuple[AdbConnection, ...]:
+        """Merge paired endpoints while retaining the newest active timestamp."""
+        by_id = {connection.id: connection for connection in current}
+        for connection in incoming:
+            previous = by_id.get(connection.id)
+            previous_time = previous.last_connection if previous is not None else None
+            incoming_time = connection.last_connection
+            if previous_time is not None and (
+                incoming_time is None or previous_time > incoming_time
+            ):
+                connection = replace(connection, last_connection=previous_time)
+            by_id[connection.id] = connection
+        return tuple(by_id[key] for key in sorted(by_id))
+
+    @staticmethod
+    def _merge_pairing_metadata(
+        current: PhoneDescriptor, incoming: PhoneDescriptor
+    ) -> PhoneDescriptor:
+        """Prefer nonblank pairing enrichment over current physical metadata."""
+        return replace(
+            current,
+            product=incoming.product or current.product,
+            device=incoming.device or current.device,
+            manufacturer=incoming.manufacturer or current.manufacturer,
+            model=incoming.model or current.model,
+            shell_device_name=(incoming.shell_device_name or current.shell_device_name),
+            os=incoming.os or current.os,
+            android_api_level=(
+                incoming.android_api_level
+                if incoming.android_api_level is not None
+                else current.android_api_level
+            ),
+            hardware_serial=incoming.hardware_serial or current.hardware_serial,
+        )
+
+    def _retain_or_choose_active_connection(self) -> None:
+        """Keep an active preference or choose the best remaining endpoint."""
+        preferred = self.connection_by_id(self._preferred_connection_id or "")
+        if preferred is None or not preferred.is_active:
+            self._preferred_connection_id = self._choose_target_connection_id()
 
     def apply_pairing(self, paired: Phone) -> None:
         """Merge a successful pairing observation without pruning other endpoints.
@@ -590,54 +628,13 @@ class Phone(Device[PhoneDescriptor], Payload):
         ):
             raise ValueError("pairing conflicts with the phone's Tier-1 identity")
 
-        by_id = {connection.id: connection for connection in self._connections}
-        for connection in paired.connections:
-            previous = by_id.get(connection.id)
-            if (
-                previous is not None
-                and previous.last_connection is not None
-                and (
-                    connection.last_connection is None
-                    or previous.last_connection > connection.last_connection
-                )
-            ):
-                connection = replace(
-                    connection, last_connection=previous.last_connection
-                )
-            by_id[connection.id] = connection
-        self._connections = tuple(by_id[key] for key in sorted(by_id))
-
-        current = self._descriptor
-        updated = replace(
-            current,
-            product=paired.product or current.product,
-            device=paired.descriptor.device or current.device,
-            manufacturer=paired.manufacturer or current.manufacturer,
-            model=paired.model or current.model,
-            shell_device_name=paired.shell_device_name or current.shell_device_name,
-            os=paired.os or current.os,
-            android_api_level=(
-                paired.android_api_level
-                if paired.android_api_level is not None
-                else current.android_api_level
-            ),
-            hardware_serial=paired.hardware_serial or current.hardware_serial,
+        connections = self._merge_pairing_connections(
+            self._connections, paired.connections
         )
-        stable_key = _derive_stable_key_value(
-            hardware_serial=updated.hardware_serial,
-            product=updated.product,
-            model=updated.model,
-            manufacturer=updated.manufacturer,
-            fingerprint_when_no_serial=True,
-        )
-        self._descriptor = replace(updated, stable_key=stable_key)
-        tier_one_identity = PhoneIdentity.from_stable_key(stable_key)
-        if tier_one_identity is not None:
-            self._identity = tier_one_identity
-        preferred = self.connection_by_id(self._preferred_connection_id or "")
-        if preferred is None or not preferred.is_active:
-            self._preferred_connection_id = self._choose_target_connection_id()
-        self._descriptor = self._with_derived_name(self._descriptor)
+        descriptor = self._merge_pairing_metadata(self._descriptor, paired.descriptor)
+        self._connections = connections
+        self._retain_or_choose_active_connection()
+        self._commit_metadata(descriptor)
 
     def apply_discovery(self, discovered: Phone) -> bool:
         """Apply a complete discovery aggregate while preserving this instance.
@@ -663,9 +660,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         self._descriptor = discovered.descriptor
         if not discovered.identity.is_provisional:
             self._identity = discovered.identity
-        preferred = self.connection_by_id(self._preferred_connection_id or "")
-        if preferred is None or not preferred.is_active:
-            self._preferred_connection_id = self._choose_target_connection_id()
+        self._retain_or_choose_active_connection()
         self._descriptor = self._with_derived_name(self._descriptor)
         return self._discovery_state() != previous_state
 
@@ -705,6 +700,33 @@ class Phone(Device[PhoneDescriptor], Payload):
             ],
         }
 
+    @staticmethod
+    def _decode_connections_and_identity(
+        payload: dict[str, object],
+    ) -> tuple[list[AdbConnection], PhoneIdentity]:
+        """Decode current or legacy connection wire shapes into domain values."""
+        raw_connections = payload.get("connections")
+        if isinstance(raw_connections, list) and raw_connections:
+            connection_payloads = raw_connections
+            has_nested_connections = True
+        else:
+            connection_payloads = [payload]
+            has_nested_connections = False
+        connections = [
+            AdbConnection.deserialize(item)
+            for item in connection_payloads
+            if isinstance(item, dict)
+        ]
+        if not connections:
+            raise ValueError("phone payload contains no valid ADB connections")
+        if has_nested_connections:
+            return connections, PhoneIdentity(str(payload["id"]))
+        identity = (
+            PhoneIdentity.from_stable_key(str(payload.get("stable_key") or ""))
+            or PhoneIdentity.provisional()
+        )
+        return connections, identity
+
     @classmethod
     def deserialize(cls, payload: dict[str, object], **kwargs: object) -> Phone:
         """Restore a phone aggregate from current or legacy serialized data.
@@ -724,51 +746,49 @@ class Phone(Device[PhoneDescriptor], Payload):
             ValueError: If the payload has no valid connections or contains
                 malformed connection data.
         """
-        raw_connections = payload.get("connections")
-        if isinstance(raw_connections, list) and raw_connections:
-            connections = [
-                AdbConnection.deserialize(item)
-                for item in raw_connections
-                if isinstance(item, dict)
-            ]
-            if not connections:
-                raise ValueError("phone payload contains no valid ADB connections")
-            identity = PhoneIdentity(str(payload["id"]))
-        else:
-            connection = AdbConnection.deserialize(payload)
-            connections = [connection]
-            identity = (
-                PhoneIdentity.from_stable_key(str(payload.get("stable_key") or ""))
-                or PhoneIdentity.provisional()
+        connections, identity = cls._decode_connections_and_identity(payload)
+        text_fields = {
+            key: str(payload.get(key) or "")
+            for key in (
+                "name",
+                "os",
+                "device",
+                "product",
+                "model",
+                "hardware_serial",
+                "manufacturer",
+                "stable_key",
+                "shell_device_name",
             )
+        }
+        api_level = payload.get("android_api_level")
         phone = cls(
             connections[0],
             identity=identity,
-            name=str(payload.get("name") or ""),
-            os=str(payload.get("os") or ""),
-            device=str(payload.get("device") or payload.get("name") or ""),
-            product=str(payload.get("product") or ""),
-            model=str(payload.get("model") or ""),
-            hardware_serial=str(payload.get("hardware_serial") or ""),
-            manufacturer=str(payload.get("manufacturer") or ""),
+            name=text_fields["name"],
+            os=text_fields["os"],
+            device=text_fields["device"] or text_fields["name"],
+            product=text_fields["product"],
+            model=text_fields["model"],
+            hardware_serial=text_fields["hardware_serial"],
+            manufacturer=text_fields["manufacturer"],
             android_api_level=(
-                cast(int, payload["android_api_level"])
-                if isinstance(payload.get("android_api_level"), int)
-                else None
+                cast(int, api_level) if isinstance(api_level, int) else None
             ),
         )
         phone._identity = identity
         phone._connections = tuple(sorted(connections, key=lambda item: item.id))
         phone._descriptor = replace(
             phone._descriptor,
-            stable_key=str(payload.get("stable_key") or phone.stable_key),
-            shell_device_name=str(payload.get("shell_device_name") or ""),
+            stable_key=text_fields["stable_key"] or phone.stable_key,
+            shell_device_name=text_fields["shell_device_name"],
         )
         preferred = payload.get("preferred_connection_id")
+        preferred_id = str(preferred) if preferred is not None else None
         phone._preferred_connection_id = (
-            str(preferred)
-            if preferred is not None
-            and phone.connection_by_id(str(preferred)) is not None
+            preferred_id
+            if preferred_id is not None
+            and phone.connection_by_id(preferred_id) is not None
             else phone._choose_target_connection_id()
         )
         phone._descriptor = phone._with_derived_name(phone._descriptor)

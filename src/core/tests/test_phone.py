@@ -72,6 +72,174 @@ class TestPhoneIdentity:
 
 
 class TestPhone:
+    @pytest.mark.parametrize(
+        ("manufacturer", "model", "product", "device", "expected"),
+        [
+            ("Google", "Pixel", "", "", "Google Pixel"),
+            ("", "Pixel", "", "", "Pixel"),
+            ("", "", "pixel-product", "", "pixel-product"),
+            ("", "", "", "pixel-code", "pixel-code"),
+            ("", "", "", "", "usb-1"),
+        ],
+    )
+    def test_display_name_follows_metadata_precedence(
+        self,
+        manufacturer: str,
+        model: str,
+        product: str,
+        device: str,
+        expected: str,
+    ) -> None:
+        phone = Phone(
+            _connection("usb-1"),
+            manufacturer=manufacturer,
+            model=model,
+            product=product,
+            device=device,
+        )
+
+        assert phone.name == expected
+
+    def test_display_name_uses_short_tail_for_opaque_endpoint(self) -> None:
+        phone = Phone(_connection("opaque.network.identifier-12345678"))
+
+        assert phone.name == "Android device (12345678)"
+        phone.shell_device_name = " Field handset "
+        assert phone.name == "Field handset"
+
+    def test_shell_name_precedes_manufacturer_and_model(self) -> None:
+        phone = Phone(_connection("usb-1"), manufacturer="Google", model="Pixel")
+
+        phone.shell_device_name = " Field handset "
+
+        assert phone.name == "Field handset"
+
+    def test_constructor_prefers_tier_one_identity_without_fingerprint(self) -> None:
+        supplied = PhoneIdentity("saved-identity")
+        provisional = Phone(
+            _connection("usb-1"),
+            identity=supplied,
+            manufacturer="Google",
+            model="Pixel",
+            hardware_serial=" unknown ",
+        )
+        identified = Phone(
+            _connection("usb-2"), identity=supplied, hardware_serial="SERIAL-1"
+        )
+
+        assert provisional.identity is supplied
+        assert provisional.hardware_serial == ""
+        assert provisional.stable_key == ""
+        assert identified.identity == PhoneIdentity("hw:v1:SERIAL-1")
+
+    def test_blank_shell_enrichment_clears_name_but_preserves_known_serial(
+        self,
+    ) -> None:
+        phone = Phone(_connection("usb-1"), hardware_serial="SERIAL-1", model="Pixel")
+        phone.shell_device_name = "Field handset"
+
+        phone.apply_shell_enrichment(
+            manufacturer="",
+            model="",
+            shell_device_name="",
+            os="",
+            android_api_level=None,
+            hardware_serial=" unknown ",
+        )
+
+        assert phone.hardware_serial == "SERIAL-1"
+        assert phone.identity == PhoneIdentity("hw:v1:SERIAL-1")
+        assert phone.shell_device_name == ""
+        assert phone.name == "Pixel"
+
+    def test_pairing_preserves_known_metadata_and_newest_connection_time(self) -> None:
+        early = datetime.datetime(2025, 6, 15, 10, 30)
+        late = datetime.datetime(2025, 6, 15, 10, 40)
+        phone = Phone(_connection("usb-1", at=late), model="Pixel")
+        phone.add_connection(_connection("wifi-1", kind="wifi", at=early))
+        phone.select_connection("wifi-1")
+        paired = Phone(_connection("usb-1", at=early))
+        paired.add_connection(_connection("wifi-1", state="offline", kind="wifi"))
+
+        phone.apply_pairing(paired)
+
+        assert phone.model == "Pixel"
+        assert phone.connection_by_id("usb-1").last_connection == late  # type: ignore[union-attr]
+        assert phone.connection_by_id("wifi-1").last_connection == early  # type: ignore[union-attr]
+        assert phone.target_connection is not None
+        assert phone.target_connection.id == "usb-1"
+
+    def test_pairing_prefers_nonblank_new_metadata(self) -> None:
+        phone = Phone(
+            _connection("usb-1"),
+            hardware_serial="SERIAL-1",
+            manufacturer="Old",
+            model="Old model",
+        )
+        paired = Phone(
+            _connection("wifi-1", kind="wifi"),
+            hardware_serial="SERIAL-1",
+            manufacturer="Google",
+            model="Pixel",
+            os="15",
+            android_api_level=35,
+        )
+        paired.shell_device_name = "Field phone"
+
+        phone.apply_pairing(paired)
+
+        assert phone.identity == PhoneIdentity("hw:v1:SERIAL-1")
+        assert phone.manufacturer == "Google"
+        assert phone.model == "Pixel"
+        assert phone.os == "15"
+        assert phone.android_api_level == 35
+        assert phone.name == "Field phone"
+
+    def test_pairing_rejects_conflicting_tier_one_without_mutation(self) -> None:
+        phone = Phone(_connection("usb-1"), hardware_serial="SERIAL-1")
+        paired = Phone(_connection("wifi-1", kind="wifi"), hardware_serial="SERIAL-2")
+        original_descriptor = phone.descriptor
+        original_connections = phone.connections
+
+        with pytest.raises(ValueError, match="Tier-1 identity"):
+            phone.apply_pairing(paired)
+
+        assert phone.descriptor is original_descriptor
+        assert phone.connections == original_connections
+
+    def test_deserialize_preserves_saved_identity_key_and_preference(self) -> None:
+        phone = Phone(_connection("usb-1"))
+        phone.add_connection(_connection("wifi-1", state="offline", kind="wifi"))
+        payload = phone.serialize(json_compatible=True)
+        payload["stable_key"] = "hw:v1:PERSISTED"
+        payload["preferred_connection_id"] = "wifi-1"
+
+        restored = Phone.deserialize(payload)
+
+        assert restored.identity == phone.identity
+        assert restored.stable_key == "hw:v1:PERSISTED"
+        assert restored.preferred_connection_id == "wifi-1"
+        assert restored.target_connection is not None
+        assert restored.target_connection.id == "usb-1"
+
+    def test_deserialize_rejects_non_dict_connection_entries(self) -> None:
+        payload: dict[str, object] = {"id": "phone-1", "connections": [42, "bad"]}
+
+        with pytest.raises(ValueError, match="no valid ADB connections"):
+            Phone.deserialize(payload)
+
+    def test_empty_connection_list_uses_legacy_flat_endpoint(self) -> None:
+        restored = Phone.deserialize({"id": "usb-1", "connections": []})
+
+        assert restored.identity.is_provisional
+        assert [connection.id for connection in restored.connections] == ["usb-1"]
+
+    def test_legacy_payload_uses_tier_one_stable_identity(self) -> None:
+        restored = Phone.deserialize({"id": "usb-1", "stable_key": "hw:v1:SERIAL-1"})
+
+        assert restored.identity == PhoneIdentity("hw:v1:SERIAL-1")
+        assert restored.stable_key == "hw:v1:SERIAL-1"
+
     def test_phone_owns_connections_without_endpoint_forwarding(self) -> None:
         phone = Phone(_connection("usb-1"), model="Pixel")
 
