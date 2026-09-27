@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Iterator
+from typing import Iterable
 
 from loguru import logger
 
+from core.collection import Repository
 from core.devices.phone import Phone
 from core.devices.stable_key import FirstTierStableKey, StableKey
 
 
-class PhoneRepository:
+class PhoneRepository(Repository[Phone]):
     """Own physical phones and index every current ADB connection.
 
     Membership and mutation are identity-safe: only the exact stored ``Phone``
@@ -19,7 +20,7 @@ class PhoneRepository:
 
     def __init__(self) -> None:
         """Initialize an empty repository without a working phone."""
-        self._phones: dict[str, Phone] = {}
+        super().__init__()
         self._connections: dict[str, Phone] = {}
         self._working_device: Phone | None = None
 
@@ -32,7 +33,7 @@ class PhoneRepository:
         Returns:
             The stored phone, or ``None`` when the identity is unknown.
         """
-        return self._phones.get(phone_id)
+        return self._repository.get(phone_id)
 
     def get_by_connection_id(self, connection_id: str) -> Phone | None:
         """Resolve an ADB endpoint to its owning canonical phone.
@@ -78,7 +79,7 @@ class PhoneRepository:
             ``True`` if inserted, or ``False`` for an identity or endpoint collision.
         """
         identity = item.identity.value
-        if identity in self._phones:
+        if identity in self._repository:
             logger.error("Phone could not be added to repository", phone_id=identity)
             return False
         duplicate = next(
@@ -89,7 +90,7 @@ class PhoneRepository:
                 "Phone could not be added to repository", connection_id=duplicate
             )
             return False
-        self._phones[identity] = item
+        self._repository[identity] = item
         for connection in item.connections:
             self._connections[connection.id] = item
         if self._working_device is None:
@@ -123,13 +124,13 @@ class PhoneRepository:
         Returns:
             ``True`` if removed, or ``False`` if the exact instance is not owned.
         """
-        if self._phones.get(item.identity.value) is not item:
+        if self._repository.get(item.identity.value) is not item:
             logger.error(
                 "Phone could not be removed from repository",
                 phone_id=item.identity.value,
             )
             return False
-        self._phones.pop(item.identity.value)
+        self._repository.pop(item.identity.value)
         for connection_id, owner in list(self._connections.items()):
             if owner is item:
                 self._connections.pop(connection_id)
@@ -155,21 +156,21 @@ class PhoneRepository:
             ValueError: If the phone is not owned under ``old_identity`` or its
                 new identity or endpoints collide with another phone.
         """
-        if self._phones.get(old_identity) is not item:
+        if self._repository.get(old_identity) is not item:
             raise ValueError("phone is not owned under its previous identity")
         new_identity = item.identity.value
-        owner = self._phones.get(new_identity)
+        owner = self._repository.get(new_identity)
         if owner is not None and owner is not item:
             raise ValueError(f"phone identity {new_identity!r} already exists")
         for connection in item.connections:
             owner = self._connections.get(connection.id)
             if owner is not None and owner is not item:
                 raise ValueError(f"ADB connection {connection.id!r} already exists")
-        self._phones.pop(old_identity)
+        self._repository.pop(old_identity)
         for connection_id in old_connection_ids:
             if self._connections.get(connection_id) is item:
                 self._connections.pop(connection_id)
-        self._phones[new_identity] = item
+        self._repository[new_identity] = item
         for connection in item.connections:
             self._connections[connection.id] = item
 
@@ -194,20 +195,12 @@ class PhoneRepository:
             ``True`` if any repository state was cleared, otherwise ``False``.
         """
         changed = bool(
-            self._phones or self._connections or self._working_device is not None
+            self._repository or self._connections or self._working_device is not None
         )
-        self._phones.clear()
+        self._repository.clear()
         self._connections.clear()
         self._working_device = None
         return changed
-
-    def __len__(self) -> int:
-        """Return the number of owned physical phones."""
-        return len(self._phones)
-
-    def __iter__(self) -> Iterator[Phone]:
-        """Iterate over canonical phones in insertion order."""
-        return iter(self._phones.values())
 
     def __contains__(self, item: Phone) -> bool:
         """Return whether ``item`` is the exact canonical stored instance.
@@ -218,4 +211,4 @@ class PhoneRepository:
         Returns:
             ``True`` only when the repository stores ``item`` under its identity.
         """
-        return self._phones.get(item.identity.value) is item
+        return self._repository.get(item.identity.value) is item
