@@ -556,8 +556,19 @@ class SimulationRepository(Repository[Simulation]):
         """Write all simulations and the index."""
         self._store.write_all(self, self._last_active_device_id)
 
-    def add(self, item: Simulation) -> None:
-        """Add a simulation to the repository."""
+    def add(self, item: Simulation) -> bool:
+        """Add a simulation and persist its artifacts.
+
+        Args:
+            item: Simulation instance to own and persist.
+
+        Returns:
+            ``True`` after insertion and persistence complete.
+
+        Raises:
+            ValueError: If the identifier is already stored.
+            OSError: If writing persisted artifacts fails.
+        """
         super().add(item)
         simulation_dir = self.simulation_dir(item.id)
         simulation_dir.mkdir(parents=True, exist_ok=True)
@@ -566,9 +577,22 @@ class SimulationRepository(Repository[Simulation]):
             f.write(f"Simulation {item.id} created at {datetime.now().isoformat()}\n")
         self.write_simulation(item)
         self.write_index()
+        return True
 
-    def remove(self, item: Simulation) -> None:
-        """Remove a simulation from the repository."""
+    def remove(self, item: Simulation) -> bool:
+        """Remove a simulation and delete its persisted directory.
+
+        Args:
+            item: Exact canonical simulation instance to remove.
+
+        Returns:
+            ``True`` after removal and persistence updates complete.
+
+        Raises:
+            ValueError: If the exact instance is not owned.
+            OSError: If deleting artifacts or updating the index fails.
+        """
         super().remove(item)
         self._store.delete_simulation_dir(item.id)
         self.write_index()
+        return True

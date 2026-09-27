@@ -484,8 +484,10 @@ def test_write_all_writes_simulation_json_and_index_last(tmp_path: Path) -> None
 def test_remove_updates_index(tmp_path: Path) -> None:
     repository = SimulationRepository(tmp_path / "simulations")
     simulation = Simulation(id="sim-1")
-    repository.add(simulation)
-    repository.remove(simulation)
+    assert repository.add(simulation) is True
+    assert repository.simulation_metadata_file(simulation.id).is_file()
+    assert repository.remove(simulation) is True
+    assert not repository.simulation_dir(simulation.id).exists()
 
     payload = json.loads(repository.index_file.read_text(encoding="utf-8"))
     assert payload == {

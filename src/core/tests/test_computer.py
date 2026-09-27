@@ -151,20 +151,34 @@ class TestComputerRepository:
         stored = Computer(id="host-1", name="Stored", ip="127.0.0.1")
         same_id_clone = Computer(id="host-1", name="Clone", ip="127.0.0.1")
         repository = ComputerRepository()
-        repository.add(stored)
+        assert repository.add(stored) is True
+        assert repository.add(same_id_clone) is False
 
         repository.working_device = stored
         with pytest.raises(ValueError, match="not in the repository"):
             repository.working_device = same_id_clone
-        repository.remove(same_id_clone)
+        assert repository.remove(same_id_clone) is False
 
         assert repository.get("host-1") is stored
         assert repository.working_device is stored
 
-        repository.remove(stored)
+        assert repository.remove(stored) is True
+        assert repository.remove(stored) is False
 
         assert repository.get("host-1") is None
         assert repository.working_device is None
+
+    def test_bulk_addition_reports_changes_and_attempts_all_computers(self) -> None:
+        """Inherited bulk addition honors the specialized rejection results."""
+        first = Computer(id="host-1", ip="127.0.0.1")
+        second = Computer(id="host-2", ip="127.0.0.1")
+        repository = ComputerRepository()
+
+        assert repository.add_all([]) is False
+        assert repository.add_all([first, first, second]) is True
+        assert list(repository) == [first, second]
+        assert repository.add_all([first, second]) is False
+        assert repository.working_device is first
 
 
 class TestComputeComputerStableKey:

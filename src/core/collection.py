@@ -27,8 +27,18 @@ class Repository(ABC, Generic[RepositoryObject]):
         """Get the item for the repository."""
         return self._repository.get(id, None)
 
-    def add(self, item: RepositoryObject) -> None:
-        """Add an item to the repository."""
+    def add(self, item: RepositoryObject) -> bool:
+        """Add an item to the repository.
+
+        Args:
+            item: Instance to store under its identifier.
+
+        Returns:
+            ``True`` when the item is inserted.
+
+        Raises:
+            ValueError: If the identifier is already stored.
+        """
         if item.id in self._repository:
             raise ValueError(f"Item with id {item.id} already exists")
         self._repository[item.id] = item
@@ -38,20 +48,46 @@ class Repository(ABC, Generic[RepositoryObject]):
             item_id=item.id,
             item_count=len(self._repository),
         )
+        return True
 
-    def add_all(self, items: list[RepositoryObject]) -> None:
-        """Add all items to the repository."""
+    def add_all(self, items: list[RepositoryObject]) -> bool:
+        """Add items in order without rolling back earlier insertions.
+
+        Args:
+            items: Instances to add.
+
+        Returns:
+            ``True`` if any insertion succeeds, otherwise ``False``, including
+            empty input. Subclass rejections returning ``False`` do not stop
+            later attempts.
+
+        Raises:
+            ValueError: If an addition raises; later items are not attempted.
+        """
+        added_count = 0
         for item in items:
-            self.add(item)
+            if self.add(item):
+                added_count += 1
         logger.debug(
             "Repository items added",
             repository_type=self.__class__.__name__,
-            added_count=len(items),
+            added_count=added_count,
             item_count=len(self._repository),
         )
+        return added_count > 0
 
-    def remove(self, item: RepositoryObject) -> None:
-        """Remove an item from the repository."""
+    def remove(self, item: RepositoryObject) -> bool:
+        """Remove the exact owned instance from the repository.
+
+        Args:
+            item: Canonical stored instance to remove.
+
+        Returns:
+            ``True`` when the item is removed.
+
+        Raises:
+            ValueError: If the identifier is missing or belongs to another instance.
+        """
         stored_item = self._repository.get(item.id)
         if stored_item is None:
             raise ValueError(f"Item with id {item.id} does not exist")
@@ -66,15 +102,22 @@ class Repository(ABC, Generic[RepositoryObject]):
             item_id=item.id,
             item_count=len(self._repository),
         )
+        return True
 
-    def clear(self) -> None:
-        """Clear the repository."""
+    def clear(self) -> bool:
+        """Clear the in-memory collection.
+
+        Returns:
+            ``True`` if items were cleared, or ``False`` when already empty.
+        """
+        changed = bool(self._repository)
         self._repository.clear()
         logger.debug(
             "Repository cleared",
             repository_type=self.__class__.__name__,
             item_count=0,
         )
+        return changed
 
     def __len__(self) -> int:
         """Get the number of items in the repository."""

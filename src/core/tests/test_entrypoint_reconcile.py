@@ -150,6 +150,24 @@ def test_reconcile_removes_stale_device_and_simulation(tmp_path: Path) -> None:
     assert model_entrypoint.get_simulation(simulation_id) is None
 
 
+def test_rejected_removal_preserves_linked_simulation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rejected repository removal must not delete the phone's simulation."""
+    model_entrypoint, server = _model_with_server(tmp_path)
+    phone = _phone("stale-device")
+    server.paired_devices.add(phone)
+    simulation_id = _create_simulation_id(model_entrypoint, phone.id)
+    monkeypatch.setattr(server.paired_devices, "remove", lambda item: False)
+
+    report = model_entrypoint.reconcile_paired_devices([])
+
+    assert report.has_changes is False
+    assert phone in server.paired_devices
+    assert model_entrypoint.get_simulation(simulation_id) is not None
+
+
 def test_reconcile_updates_existing_device_in_place(tmp_path: Path) -> None:
     """Matching ADB ids refresh descriptor fields on the existing Phone instance."""
     model_entrypoint, server = _model_with_server(tmp_path)

@@ -66,18 +66,21 @@ class PhoneRepository:
             )
         self._working_device = device
 
-    def add(self, item: Phone) -> None:
+    def add(self, item: Phone) -> bool:
         """Add a phone when its identity and endpoints are unclaimed.
 
         Rejected duplicates are logged and leave repository state unchanged.
 
         Args:
             item: Phone instance to own.
+
+        Returns:
+            ``True`` if inserted, or ``False`` for an identity or endpoint collision.
         """
         identity = item.identity.value
         if identity in self._phones:
             logger.error("Phone could not be added to repository", phone_id=identity)
-            return
+            return False
         duplicate = next(
             (item.id for item in item.connections if item.id in self._connections), None
         )
@@ -85,42 +88,54 @@ class PhoneRepository:
             logger.error(
                 "Phone could not be added to repository", connection_id=duplicate
             )
-            return
+            return False
         self._phones[identity] = item
         for connection in item.connections:
             self._connections[connection.id] = item
         if self._working_device is None:
             self._working_device = item
+        return True
 
-    def add_all(self, items: list[Phone]) -> None:
+    def add_all(self, items: list[Phone]) -> bool:
         """Attempt to add each phone in order.
 
         Args:
             items: Phone instances to add.
-        """
-        for item in items:
-            self.add(item)
 
-    def remove(self, item: Phone) -> None:
+        Returns:
+            ``True`` if any insertion succeeded, otherwise ``False``. Every item
+            is attempted, without rolling back successful insertions.
+        """
+        changed = False
+        for item in items:
+            if self.add(item):
+                changed = True
+        return changed
+
+    def remove(self, item: Phone) -> bool:
         """Remove an exact owned instance and all of its endpoint indexes.
 
         Rejected instances are logged and leave repository state unchanged.
 
         Args:
             item: Exact canonical instance to remove.
+
+        Returns:
+            ``True`` if removed, or ``False`` if the exact instance is not owned.
         """
         if self._phones.get(item.identity.value) is not item:
             logger.error(
                 "Phone could not be removed from repository",
                 phone_id=item.identity.value,
             )
-            return
+            return False
         self._phones.pop(item.identity.value)
         for connection_id, owner in list(self._connections.items()):
             if owner is item:
                 self._connections.pop(connection_id)
         if self._working_device is item:
             self._working_device = None
+        return True
 
     def reindex(
         self,
@@ -172,11 +187,19 @@ class PhoneRepository:
                 indexed.setdefault(stable_identity, phone)
         return indexed
 
-    def clear(self) -> None:
-        """Remove all phones, endpoint indexes, and working-device state."""
+    def clear(self) -> bool:
+        """Remove all phones, endpoint indexes, and working-device state.
+
+        Returns:
+            ``True`` if any repository state was cleared, otherwise ``False``.
+        """
+        changed = bool(
+            self._phones or self._connections or self._working_device is not None
+        )
         self._phones.clear()
         self._connections.clear()
         self._working_device = None
+        return changed
 
     def __len__(self) -> int:
         """Return the number of owned physical phones."""

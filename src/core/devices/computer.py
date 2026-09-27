@@ -175,24 +175,40 @@ class ComputerRepository(Repository[Computer]):
             raise ValueError(f"Device with id {device.id} is not in the repository")
         self._working_device = device
 
-    def add(self, item: Computer) -> None:
-        """Add a computer and select the first successful addition."""
+    def add(self, item: Computer) -> bool:
+        """Add a computer and select the first successful addition.
+
+        Args:
+            item: Computer instance to own.
+
+        Returns:
+            ``True`` if inserted, or ``False`` for a logged duplicate rejection.
+        """
         try:
             super().add(item)
         except ValueError as error:
             logger.error("Computer could not be added to repository", error=str(error))
-            return
+            return False
         if self._working_device is None:
             self._working_device = item
+        return True
 
-    def remove(self, item: Computer) -> None:
-        """Remove a computer and clear it when currently selected."""
+    def remove(self, item: Computer) -> bool:
+        """Remove a computer and clear it when currently selected.
+
+        Args:
+            item: Exact canonical instance to remove.
+
+        Returns:
+            ``True`` if removed, or ``False`` if the exact instance is not owned.
+        """
         try:
             super().remove(item)
         except ValueError as error:
             logger.error(
                 "Computer could not be removed from repository", error=str(error)
             )
-            return
+            return False
         if self._working_device is item:
             self._working_device = None
+        return True

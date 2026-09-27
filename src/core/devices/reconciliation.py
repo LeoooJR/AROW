@@ -442,8 +442,7 @@ class ReconciliationEngine:
         """
         canonical = _CanonicalPhoneMatcher(repository).pairing_match(paired)
         if canonical is None:
-            repository.add(paired)
-            if paired not in repository:
+            if not repository.add(paired) or paired not in repository:
                 raise ValueError("paired phone was not added to the repository")
             return PairingRegistration(paired)
 
@@ -505,8 +504,8 @@ class ReconciliationEngine:
         """Add, retain, or update one grouped discovery aggregate."""
         paired = matcher.claim(discovered)
         if paired is None:
-            repository.add(discovered)
-            journal.record_added(discovered)
+            if repository.add(discovered):
+                journal.record_added(discovered)
             return
         previous_phone_id = paired.identity.value
         previous_connection_ids = tuple(
@@ -532,8 +531,8 @@ class ReconciliationEngine:
     ) -> None:
         """Remove and record canonical phones absent from discovery."""
         for phone in matcher.unclaimed_phones:
-            repository.remove(phone)
-            journal.record_removed(phone)
+            if repository.remove(phone):
+                journal.record_removed(phone)
 
     @staticmethod
     def _log_changes(

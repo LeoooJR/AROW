@@ -117,6 +117,27 @@ def test_refresh_known_devices_work_enriches_mock_adb_devices() -> None:
         assert phone.stable_key.startswith("hw:v1:")
 
 
+def test_rejected_addition_does_not_emit_devices_updated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rejected discovery alone must not publish a device-list change."""
+    server = MockAdbServer(state=MockAdbState(seed=202, initial_devices=0))
+    model_entrypoint = ModelEntrypoint()
+    model_entrypoint.adb_server = server
+    emitted: list[tuple[CoreSignal[Any], object]] = []
+    model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
+        (signal, payload)
+    )
+    monkeypatch.setattr(server.paired_devices, "add", lambda item: False)
+
+    RefreshKnownDevicesWork.apply_main_thread(
+        model_entrypoint, RefreshKnownDevicesOutcome(devices=[_phone("fresh-device")])
+    )
+
+    assert emitted == []
+    assert len(server.paired_devices) == 0
+
+
 def test_refresh_known_devices_apply_replaces_devices_and_emits_update() -> None:
     """Applying refresh results replaces model devices and publishes the same list."""
     state = MockAdbState(seed=202, initial_devices=0)

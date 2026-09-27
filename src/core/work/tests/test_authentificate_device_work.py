@@ -425,6 +425,28 @@ def test_authenticate_apply_emits_canonical_existing_phone() -> None:
     }
 
 
+def test_authenticate_apply_rejected_addition_never_emits_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A repository insertion rejection emits an error instead of success."""
+    server = MockAdbServer(state=MockAdbState(seed=446, initial_devices=0))
+    model_entrypoint = ModelEntrypoint()
+    model_entrypoint.adb_server = server
+    paired = Phone(AdbConnection.observed("usb-1"), hardware_serial="SER-1")
+    emitted: list[tuple[CoreSignal[Any], object]] = []
+    model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
+        (signal, payload)
+    )
+    monkeypatch.setattr(server.paired_devices, "add", lambda item: False)
+
+    AuthenticateDeviceWork.apply_main_thread(
+        model_entrypoint, AuthentificateDeviceOutcome(success_phone=paired)
+    )
+
+    assert [signal for signal, _ in emitted] == [CoreSignals.ERROR_RAISED]
+    assert len(server.paired_devices) == 0
+
+
 def test_authenticate_apply_rejected_registration_never_emits_success() -> None:
     state = MockAdbState(seed=446, initial_devices=0)
     server = MockAdbServer(state=state)

@@ -270,9 +270,49 @@ def test_register_pairing_rejects_silent_repository_add_failure(
 ) -> None:
     repository = _repository()
     paired = _phone("usb-1", serial="SERIAL-1")
-    monkeypatch.setattr(repository, "add", lambda phone: None)
+    monkeypatch.setattr(repository, "add", lambda phone: False)
 
     with pytest.raises(ValueError, match="not added"):
         ReconciliationEngine().register_pairing(repository, paired)
 
     assert len(repository) == 0
+
+
+def test_rejected_discovery_addition_does_not_record_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rejected insertions must not advertise repository-visible changes."""
+    repository = _repository()
+    monkeypatch.setattr(repository, "add", lambda phone: False)
+
+    report = ReconciliationEngine().reconcile(repository, [_phone("usb-1")])
+
+    assert report.changes == ()
+    assert report.has_changes is False
+    assert len(repository) == 0
+
+
+def test_rejected_discovery_removal_does_not_record_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rejected removals retain canonical ownership without a removal event."""
+    phone = _phone("usb-1")
+    repository = _repository(phone)
+    monkeypatch.setattr(repository, "remove", lambda phone: False)
+
+    report = ReconciliationEngine().reconcile(repository, [])
+
+    assert report.changes == ()
+    assert report.has_changes is False
+    assert phone in repository
+
+
+def test_register_pairing_verifies_ownership_after_reported_addition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A claimed success without canonical ownership is still rejected."""
+    repository = _repository()
+    monkeypatch.setattr(repository, "add", lambda phone: True)
+
+    with pytest.raises(ValueError, match="not added"):
+        ReconciliationEngine().register_pairing(repository, _phone("usb-1"))
