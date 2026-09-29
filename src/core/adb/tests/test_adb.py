@@ -46,7 +46,7 @@ class TestAdbCommandSpecification:
     """Canonical command specifications and invocations."""
 
     def test_specification_is_immutable_and_hashable(self) -> None:
-        command = AdbCommands.GET_DEVICES
+        command = AdbCommands.LIST_CONNECTIONS
 
         assert command.argv == ("devices", "-l")
         assert hash(command) == hash(command)
@@ -73,7 +73,7 @@ class TestAdbCommandSpecification:
             "-m",
             "Board now",
         ]
-        assert AdbCommands.GET_DEVICES.invoke().argv(adb_binary_path) == [
+        assert AdbCommands.LIST_CONNECTIONS.invoke().argv(adb_binary_path) == [
             str(adb_binary_path),
             "devices",
             "-l",
@@ -182,7 +182,7 @@ class TestAdbServerStartSuccess:
         monkeypatch.setattr(server, "_execute", fake_execute)
         monkeypatch.setattr(
             server,
-            "get_known_devices",
+            "list_connections",
             lambda: pytest.fail("start must not discover devices"),
         )
         server.start()
@@ -216,7 +216,7 @@ class TestAdbServerStartSuccess:
         monkeypatch.setattr(server, "_execute", fake_execute)
         monkeypatch.setattr(
             server,
-            "get_known_devices",
+            "list_connections",
             lambda: pytest.fail("restart must not discover devices"),
         )
 
@@ -651,10 +651,10 @@ class TestAdbServerExecuteResult:
         server._execute(AdbCommands.START_SERVER.invoke())
         assert len(server.history) >= 2
 
-    def test_get_known_devices_skips_malformed_output(
+    def test_list_connections_skips_malformed_output(
         self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """get_known_devices ignores blank and malformed lines."""
+        """list_connections ignores blank and malformed lines."""
         output = "\n".join(
             [
                 "List of devices attached",
@@ -675,8 +675,8 @@ class TestAdbServerExecuteResult:
             )
 
         monkeypatch.setattr(server, "_execute", fake_execute)
-        devices = server.get_known_devices()
-        assert [device.connections[0].id for device in devices] == ["abc123"]
+        devices = server.list_connections()
+        assert [device.connection.id for device in devices] == ["abc123"]
 
     def test_remove_from_history_removes_matching_commands(
         self, server: AdbServer
@@ -744,7 +744,7 @@ class TestAdbClientHistory:
 
         for _ in range(ADB_HISTORY_MAX_ENTRIES + 3):
             client.add_to_history(
-                AdbCommands.GET_DEVICES,
+                AdbCommands.LIST_CONNECTIONS,
                 AdbCommandResult(status=AdbCommandResultStatus.SUCCESS),
             )
 
@@ -760,7 +760,7 @@ class TestAdbClientHistory:
             [
                 (
                     datetime.datetime(2026, 1, 1, 10, 0, 0),
-                    (AdbCommands.GET_DEVICES, devices_result),
+                    (AdbCommands.LIST_CONNECTIONS, devices_result),
                 ),
                 (
                     datetime.datetime(2026, 1, 1, 10, 0, 1),
@@ -768,12 +768,12 @@ class TestAdbClientHistory:
                 ),
                 (
                     datetime.datetime(2026, 1, 1, 10, 0, 2),
-                    (AdbCommands.GET_DEVICES, devices_result),
+                    (AdbCommands.LIST_CONNECTIONS, devices_result),
                 ),
             ]
         )
 
-        client.remove_from_history(AdbCommands.GET_DEVICES)
+        client.remove_from_history(AdbCommands.LIST_CONNECTIONS)
 
         assert list(client.history.values()) == [(AdbCommands.PAIR, pair_result)]
 
@@ -791,7 +791,7 @@ class TestAdbClientHistory:
             ]
         )
 
-        client.remove_from_history(AdbCommands.GET_DEVICES)
+        client.remove_from_history(AdbCommands.LIST_CONNECTIONS)
 
         assert list(client.history.values()) == [(AdbCommands.PAIR, result)]
 
@@ -875,6 +875,6 @@ class TestAdbLogRedaction:
 
     def test_sensitive_output_preview_is_redacted(self) -> None:
         output = "adb-secret-device device product:x model:y device:z transport_id:1"
-        assert _log_safe_output_preview(output, AdbCommands.GET_DEVICES) == (
+        assert _log_safe_output_preview(output, AdbCommands.LIST_CONNECTIONS) == (
             "<redacted>"
         )

@@ -5,6 +5,7 @@ from typing import Callable, Literal, Tuple, TypeVar
 
 from application_paths import APPLICATION_PATHS, ApplicationPaths
 from core.adb.client import AdbClient
+from core.adb.listing import AdbListedConnection
 from core.adb.server import AdbServer
 from core.devices.computer import Computer
 from core.devices.phone import (
@@ -357,15 +358,21 @@ class ModelEntrypoint(Entrypoint):
             device_id
         )  # Returns None if the device is not found
 
-    def get_known_devices(self, server: AdbServer | None = None) -> list[Phone]:
-        """
-        List devices from a server instance, or from the current entrypoint server when
-        ``server`` is omitted (e.g. after startup has been applied on the main thread).
+    def list_connections(
+        self, server: AdbServer | None = None
+    ) -> list[AdbListedConnection]:
+        """List ADB endpoint observations from an explicit or current server.
+
+        Args:
+            server: Optional server override; otherwise use the active runtime.
+
+        Returns:
+            Listed endpoints with row metadata, or an empty list before startup.
         """
         resolved: AdbServer | None = server if server is not None else self._adb_server
         if resolved is None:
             return []
-        return resolved.get_known_devices()
+        return resolved.list_connections()
 
     def reconcile_paired_devices(
         self, phones: list[Phone]

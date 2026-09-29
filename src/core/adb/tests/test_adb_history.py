@@ -49,10 +49,10 @@ def test_manager_adds_entries_and_prunes_the_oldest() -> None:
     manager = AdbCommandHistoryManager()
 
     for _ in range(ADB_HISTORY_MAX_ENTRIES + 3):
-        manager.add(AdbCommands.GET_DEVICES, _result())
+        manager.add(AdbCommands.LIST_CONNECTIONS, _result())
 
     assert len(manager.history) == ADB_HISTORY_MAX_ENTRIES
-    assert manager.latest_command() is AdbCommands.GET_DEVICES
+    assert manager.latest_command() is AdbCommands.LIST_CONNECTIONS
 
 
 def test_manager_removes_all_matching_commands() -> None:
@@ -118,7 +118,7 @@ def test_client_and_server_use_independent_manager_instances() -> None:
     client = AdbClient(binary)
     server = AdbServer(binary)
 
-    client.add_to_history(AdbCommands.GET_DEVICES, _result())
+    client.add_to_history(AdbCommands.LIST_CONNECTIONS, _result())
 
     assert client._history_manager is not server._history_manager
     assert client.history is not server.history

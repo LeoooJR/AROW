@@ -11,6 +11,7 @@ from typing import Callable, Final, Generic, TypeVar
 
 from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
+from core.adb.listing import AdbListedConnection
 from core.adb.parser import (
     ShellEnrichmentProperties,
     parse_battery,
@@ -148,9 +149,9 @@ class AdbCommands:
         parser=parse_stripped_output,
         retry_policy=AdbRetryPolicy.DAEMON,
     )
-    GET_DEVICES: Final[AdbCommandSpec[list[Phone]]] = AdbCommandSpec(
-        name="Get devices",
-        description="Get the devices",
+    LIST_CONNECTIONS: Final[AdbCommandSpec[list[AdbListedConnection]]] = AdbCommandSpec(
+        name="List ADB connections",
+        description="List observed ADB connections",
         argv=("devices", "-l"),
         parser=parse_devices,
         retry_policy=AdbRetryPolicy.DAEMON,

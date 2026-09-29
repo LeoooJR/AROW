@@ -10,6 +10,7 @@ import pytest
 
 from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
+from core.adb.listing import AdbListedConnection
 from core.devices.phone import Phone, serialize_phone_collection
 from core.entrypoint import ModelEntrypoint
 from core.signals import (
@@ -22,6 +23,7 @@ from core.work.refresh_known_devices_work import (
     RefreshKnownDevicesOutcome,
     RefreshKnownDevicesWork,
     enrich_phones_with_adb_shell_properties,
+    phones_from_adb_listing,
 )
 
 pytestmark = [pytest.mark.devices]
@@ -44,6 +46,23 @@ def _phone(
         model=model,
         hardware_serial=hardware_serial,
     )
+
+
+def test_listing_rows_become_untracked_phone_candidates() -> None:
+    """The conversion boundary retains endpoint and row metadata."""
+    connection = AdbConnection.observed("usb-1", state="device")
+    row = AdbListedConnection(
+        connection=connection, product="product", model="Pixel", device="panther"
+    )
+
+    phones = phones_from_adb_listing([row])
+
+    assert len(phones) == 1
+    assert phones[0].connections == (connection,)
+    assert phones[0].product == "product"
+    assert phones[0].model == "Pixel"
+    assert phones[0].descriptor.device == "panther"
+    assert phones[0].identity.is_provisional
 
 
 def test_enrich_phones_with_adb_shell_properties_empty_skips_adb_methods() -> None:
@@ -136,6 +155,33 @@ def test_rejected_addition_does_not_emit_devices_updated(
 
     assert emitted == []
     assert len(server.paired_devices) == 0
+
+
+def test_conflicting_refresh_emits_no_device_update() -> None:
+    """An identity conflict aborts without publishing a partial device list."""
+    server = MockAdbServer(state=MockAdbState(seed=202, initial_devices=0))
+    model_entrypoint = ModelEntrypoint()
+    model_entrypoint.adb_server = server
+    canonical = _phone("usb-1", hardware_serial="SERIAL-1")
+    server.paired_devices.add(canonical)
+    emitted: list[tuple[CoreSignal[Any], object]] = []
+    model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
+        (signal, payload)
+    )
+
+    with pytest.raises(ValueError, match="conflict"):
+        RefreshKnownDevicesWork.apply_main_thread(
+            model_entrypoint,
+            RefreshKnownDevicesOutcome(
+                devices=[
+                    _phone("new-1", hardware_serial="NEW-1"),
+                    _phone("usb-1", hardware_serial="SERIAL-2"),
+                ]
+            ),
+        )
+
+    assert emitted == []
+    assert server.paired_devices.get(canonical.id) is canonical
 
 
 def test_refresh_known_devices_apply_replaces_devices_and_emits_update() -> None:

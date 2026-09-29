@@ -19,6 +19,7 @@ from core.adb.history import (
     AdbCommandHistoryEntries,
     AdbCommandHistoryManager,
 )
+from core.adb.listing import AdbListedConnection
 from core.adb.parser import ShellEnrichmentProperties, parse_device_state_from_listing
 from core.adb.retry import raise_client_for_result
 from core.devices.phone import Phone
@@ -114,9 +115,16 @@ class AdbClient:
             )
         return phone
 
-    def devices(self) -> list[Phone]:
-        """Get the devices."""
-        command = AdbCommands.GET_DEVICES
+    def list_connections(self) -> list[AdbListedConnection]:
+        """List current ADB endpoints without constructing physical phones.
+
+        Returns:
+            One typed listing observation per well-formed ADB row.
+
+        Raises:
+            AdbClientException: If the listing command fails.
+        """
+        command = AdbCommands.LIST_CONNECTIONS
         try:
             result = self._execute(command.invoke())
         except AdbClientException:
@@ -341,10 +349,10 @@ class AdbClient:
         self, connection: AdbConnection, failed_command: AdbCommandSpec[object]
     ) -> str:
         """Check once whether a failed command's target remains listed by ADB."""
-        devices_command = AdbCommands.GET_DEVICES
+        connections_command = AdbCommands.LIST_CONNECTIONS
         try:
             result = self._executor.execute_once(
-                devices_command.invoke(),
+                connections_command.invoke(),
                 scope="client",
             )
         except AdbClientException:
@@ -360,7 +368,7 @@ class AdbClient:
                 "(ADB device-list check raised an exception)"
             )
 
-        self.add_to_history(devices_command, result)
+        self.add_to_history(connections_command, result)
         if result.status != AdbCommandResultStatus.SUCCESS:
             logger.warning(
                 "ADB client failure device reference could not be checked",

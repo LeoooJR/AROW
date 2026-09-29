@@ -77,7 +77,7 @@ def test_facade_constructors_do_not_accept_an_executor() -> None:
 
 
 def test_execute_once_classifies_timeout_without_retrying() -> None:
-    invocation = AdbCommands.GET_DEVICES.invoke()
+    invocation = AdbCommands.LIST_CONNECTIONS.invoke()
     timeout = subprocess.TimeoutExpired(
         cmd=invocation.argv(Path("/mock/adb")),
         timeout=10.0,
@@ -110,11 +110,11 @@ def test_execute_once_translates_oserror_for_scope(
     )
 
     with pytest.raises(expected_exception, match="Failed to run ADB binary /mock/adb"):
-        executor.execute_once(AdbCommands.GET_DEVICES.invoke(), scope=scope)
+        executor.execute_once(AdbCommands.LIST_CONNECTIONS.invoke(), scope=scope)
 
 
 def test_execute_once_translates_called_process_error() -> None:
-    invocation = AdbCommands.GET_DEVICES.invoke()
+    invocation = AdbCommands.LIST_CONNECTIONS.invoke()
     transport = ScriptedTransport(
         subprocess.CalledProcessError(
             returncode=1,
@@ -138,7 +138,7 @@ def test_execute_retries_transient_results() -> None:
         binary=AdbBinary(path=Path("/mock/adb")), transport=transport
     )
 
-    result = executor.execute(AdbCommands.GET_DEVICES.invoke(), scope="server")
+    result = executor.execute(AdbCommands.LIST_CONNECTIONS.invoke(), scope="server")
 
     assert result.status is AdbCommandResultStatus.SUCCESS
     assert result.output == "ready\n"

@@ -54,7 +54,7 @@ def test_simultaneous_usb_and_wifi_group_into_one_physical_phone() -> None:
     phone = repository.get("hw:v1:SERIAL-1")
     assert result.has_changes is True
     assert result.changes == (PhoneAdded("hw:v1:SERIAL-1"),)
-    assert phone is not None
+    assert phone is usb
     assert [connection.id for connection in phone.connections] == [
         "192.168.1.2:5555",
         "usb-1",
@@ -154,6 +154,121 @@ def test_identity_promotion_merges_usb_and_wifi_into_canonical_phone() -> None:
     ]
     assert paired.target_connection is not None
     assert paired.target_connection.id == "usb-1"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_mixed_tier_one_and_owned_endpoint_form_one_snapshot(reverse: bool) -> None:
+    """Missing serial on an owned endpoint cannot split its known handset."""
+    paired = _phone("usb-1", serial="SERIAL-1")
+    paired.add_connection(
+        AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
+    )
+    repository = _repository(paired)
+    usb = _phone("usb-1", serial="SERIAL-1")
+    wifi = _phone("wifi-1", kind="wifi")
+    observations = [wifi, usb] if reverse else [usb, wifi]
+    originals = [phone.serialize() for phone in observations]
+
+    ReconciliationEngine().reconcile(repository, observations)
+
+    assert len(repository) == 1
+    assert repository.get(paired.id) is paired
+    assert {connection.id for connection in paired.connections} == {"usb-1", "wifi-1"}
+    assert repository.get_by_connection_id("usb-1") is paired
+    assert repository.get_by_connection_id("wifi-1") is paired
+    assert [phone.serialize() for phone in observations] == originals
+
+
+def test_provisional_owner_bridges_tier_one_and_unknown_endpoints() -> None:
+    """One owned Tier-1 observation identifies its owner's other endpoints."""
+    paired = _phone("usb-1")
+    paired.add_connection(
+        AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
+    )
+    old_id = paired.id
+    repository = _repository(paired)
+
+    report = ReconciliationEngine().reconcile(
+        repository,
+        [
+            _phone("wifi-1", kind="wifi"),
+            _phone("usb-1", serial="SERIAL-1"),
+            _phone("wifi-2", serial="SERIAL-1", kind="wifi"),
+        ],
+    )
+
+    assert report.changes == (PhoneIdentityChanged(old_id, "hw:v1:SERIAL-1"),)
+    assert len(repository) == 1
+    assert {connection.id for connection in paired.connections} == {
+        "usb-1",
+        "wifi-1",
+        "wifi-2",
+    }
+
+
+def test_one_multi_endpoint_observation_keeps_its_owned_connection() -> None:
+    """A grouped observation cannot claim its canonical phone twice."""
+    paired = _phone("usb-1", serial="SERIAL-1")
+    repository = _repository(paired)
+    observed = _phone("usb-1", serial="SERIAL-1")
+    observed.add_connection(
+        AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
+    )
+
+    report = ReconciliationEngine().reconcile(repository, [observed])
+
+    assert report.has_changes is True
+    assert len(repository) == 1
+    assert repository.get(paired.id) is paired
+    assert {connection.id for connection in paired.connections} == {"usb-1", "wifi-1"}
+
+
+def test_multi_endpoint_observation_cannot_join_two_owners() -> None:
+    """A single raw aggregate with endpoints owned by two phones is invalid."""
+    first = _phone("usb-1", serial="SERIAL-1")
+    second = _phone("usb-2", serial="SERIAL-2")
+    repository = _repository(first, second)
+    observed = _phone("usb-1")
+    observed.add_connection(AdbConnection.observed("usb-2", state="device"))
+    valid = _phone("new-1", serial="NEW-1")
+
+    with pytest.raises(ValueError, match="ownership conflict"):
+        ReconciliationEngine().reconcile(repository, [valid, observed])
+
+    assert list(repository) == [first, second]
+    assert repository.get(valid.id) is None
+
+
+@pytest.mark.parametrize("conflict", ["owner_key", "two_owners", "two_keys"])
+def test_conflicting_evidence_aborts_before_any_mutation(conflict: str) -> None:
+    """A later conflict cannot partially apply an earlier valid observation."""
+    paired = _phone("usb-1", serial="SERIAL-1" if conflict != "two_keys" else "")
+    repository = _repository(paired)
+    conflicting = _phone("usb-1", serial="SERIAL-2")
+    if conflict == "two_owners":
+        other = _phone("usb-2", serial="SERIAL-2")
+        repository.add(other)
+        conflicting = _phone("usb-2", serial="SERIAL-1")
+    elif conflict == "two_keys":
+        paired.add_connection(AdbConnection.observed("wifi-1", state="device"))
+        repository.reindex(
+            paired, old_identity=paired.id, old_connection_ids=("usb-1",)
+        )
+    before = [(phone, phone.serialize()) for phone in repository]
+    valid = _phone("new-1", serial="NEW-1")
+    observations = [valid, conflicting]
+    if conflict == "two_keys":
+        observations.append(_phone("wifi-1", serial="SERIAL-1"))
+    observed_before = [phone.serialize() for phone in observations]
+
+    with pytest.raises(ValueError, match="conflict"):
+        ReconciliationEngine().reconcile(repository, observations)
+
+    assert [(phone, phone.serialize()) for phone in repository] == before
+    assert repository.working_device is paired
+    assert repository.get_by_connection_id("usb-1") is paired
+    assert repository.get(valid.id) is None
+    assert [phone.serialize() for phone in observations] == observed_before
 
 
 def test_tier_two_lookalikes_remain_separate() -> None:

@@ -18,6 +18,7 @@ from core.adb.history import (
     AdbCommandHistoryEntries,
     AdbCommandHistoryManager,
 )
+from core.adb.listing import AdbListedConnection
 from core.adb.retry import (
     raise_server_for_result,
 )
@@ -249,9 +250,16 @@ class AdbServer:
         logger.warning("ADB server state is unknown because lifecycle history is empty")
         return False
 
-    def get_known_devices(self) -> list[Phone]:
-        """Get the known devices."""
-        command = AdbCommands.GET_DEVICES
+    def list_connections(self) -> list[AdbListedConnection]:
+        """List current ADB endpoints without constructing physical phones.
+
+        Returns:
+            One typed listing observation per well-formed ADB row.
+
+        Raises:
+            AdbClientException: If the listing command fails.
+        """
+        command = AdbCommands.LIST_CONNECTIONS
         try:
             result = self._execute(command.invoke())
             raise_server_for_result(command, result)

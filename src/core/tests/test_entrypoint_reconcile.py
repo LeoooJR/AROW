@@ -11,6 +11,7 @@ import pytest
 from application_paths import ApplicationPaths
 from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
+from core.adb.listing import AdbListedConnection
 from core.devices.phone import Phone
 from core.devices.reconciliation import (
     PhoneAdded,
@@ -87,6 +88,21 @@ def test_reconcile_requires_initialized_adb_server(tmp_path: Path) -> None:
         model_entrypoint.reconcile_paired_devices([])
 
 
+def test_list_connections_forwards_endpoint_observations(tmp_path: Path) -> None:
+    """The entrypoint does not turn ADB listing rows into physical phones."""
+    state = MockAdbState(seed=306, initial_devices=1)
+    server = MockAdbServer(state=state)
+    model = ModelEntrypoint(
+        paths=ApplicationPaths(tmp_path, tmp_path / "config", tmp_path / "src", "linux")
+    )
+
+    observations = model.list_connections(server)
+
+    assert len(observations) == 1
+    assert isinstance(observations[0], AdbListedConnection)
+    assert observations[0].connection.id == state._ordered_ids[0]
+
+
 def test_reconcile_adds_newly_discovered_device(tmp_path: Path) -> None:
     """A handset absent from paired_devices is added."""
     model_entrypoint, server = _model_with_server(tmp_path)
@@ -148,6 +164,27 @@ def test_reconcile_removes_stale_device_and_simulation(tmp_path: Path) -> None:
     assert result.changes == (PhoneRemoved(stale_phone.id),)
     assert server.paired_devices.get(stale_phone.id) is None
     assert model_entrypoint.get_simulation(simulation_id) is None
+
+
+def test_conflicting_refresh_preserves_repository_and_simulation(
+    tmp_path: Path,
+) -> None:
+    """A conflict after a valid row aborts before model-side cleanup."""
+    model_entrypoint, server = _model_with_server(tmp_path)
+    canonical = _phone("usb-1", hardware_serial="SERIAL-1")
+    server.paired_devices.add(canonical)
+    simulation_id = _create_simulation_id(model_entrypoint, canonical.id)
+    before = canonical.serialize()
+    valid = _phone("new-1", hardware_serial="NEW-1")
+    conflicting = _phone("usb-1", hardware_serial="SERIAL-2")
+
+    with pytest.raises(ValueError, match="conflict"):
+        model_entrypoint.reconcile_paired_devices([valid, conflicting])
+
+    assert server.paired_devices.get(canonical.id) is canonical
+    assert server.paired_devices.get(valid.id) is None
+    assert canonical.serialize() == before
+    assert model_entrypoint.get_simulation(simulation_id) is not None
 
 
 def test_rejected_removal_preserves_linked_simulation(

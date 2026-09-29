@@ -1,10 +1,14 @@
 # How device reconciliation works
 
-This guide explains how AROW turns a fresh `adb devices` snapshot into the
+This guide explains how AROW turns a fresh `adb devices -l` snapshot into the
 canonical set of physical phones used by simulations and the GUI. It follows the
 implementation in `src/core/devices/reconciliation.py` and the aggregate rules in
 `src/core/devices/phone.py`. Endpoint snapshots and repository indexes live in
 `src/core/adb/adb_connection.py` and `src/core/devices/phone_repository.py`.
+The ADB listing parser returns `AdbListedConnection` rows, not physical phones.
+Each row carries one `AdbConnection` and listing metadata; a worker constructs
+one provisional `Phone` candidate per row and enriches active endpoints before
+reconciliation assigns physical identity.
 
 Read this with [`HOW_TO_async_jobs.md`](HOW_TO_async_jobs.md) when you need the
 worker-thread flow that produces and applies the discovery snapshot.
@@ -34,9 +38,14 @@ format so the diagram stays reviewable beside the code.
 
 ```mermaid
 flowchart TD
-    A["Raw ADB phone observations"] --> B["_DiscoverySnapshot<br/>keep last row per connection id"]
-    B --> C["Group by Tier-1 identity,<br/>existing endpoint owner,<br/>or connection id"]
-    C --> D["Merge each group<br/>USB first, then Wi-Fi"]
+    A["adb devices -l rows"] --> A2["AdbListedConnection<br/>endpoint plus listing metadata"]
+    A2 --> A3["Worker builds and enriches<br/>provisional Phone candidates"]
+    A3 --> B["_DiscoverySnapshot<br/>keep last row per connection id"]
+    B --> C{"Do all Tier-1 and endpoint-owner<br/>signals agree?"}
+    C -- "No" --> X["Abort snapshot with ValueError<br/>no repository changes"]
+    C -- "Yes" --> C2["Group by agreed owner,<br/>Tier-1 identity, or connection id"]
+    C2 --> D
+    D["Merge each group<br/>USB first, then Wi-Fi"]
     D --> E{"_CanonicalPhoneMatcher<br/>can claim an existing phone?"}
 
     E -- "No" --> F["Add discovered Phone<br/>record PhoneAdded"]
@@ -62,6 +71,11 @@ phone for each group, apply the group to that canonical instance, remove existin
 phones that were never claimed, then expose the ordered changes to simulations
 and the device-list refresh flow.
 
+Startup follows the same normalization after its server and client are ready.
+It reconciles enriched candidates into the startup repository before restoring
+simulations or publishing the initial device list, so simultaneous USB and Wi-Fi
+connections produce one canonical handset there as well.
+
 ## Snapshot rules
 
 ### Deduplicate by ADB connection
@@ -72,14 +86,21 @@ later `offline` row override an earlier `device` row from the same snapshot.
 
 ### Group only with strong evidence
 
-Each remaining observation receives one `_PhoneGroupKey`. The first applicable
-rule wins:
+Each remaining observation contributes its Tier-1 key (when known) and existing
+endpoint owner (when known). All such evidence must agree before any canonical
+phone is changed. An absent Tier-1 key is unknown, not a contradiction. Matching
+observations then receive one `_PhoneGroupKey`:
 
-1. A Tier-1 stable key such as `hw:v1:SERIAL-1` groups every endpoint belonging
-   to that physical handset.
-2. Without a Tier-1 key, an endpoint already indexed by `PhoneRepository` groups
-   with its existing owner.
+1. An endpoint already indexed by `PhoneRepository` groups with its owner. A
+   Tier-1 observation of that owner joins the same group even if another owned
+   endpoint has no Tier-1 key.
+2. Otherwise a Tier-1 key such as `hw:v1:SERIAL-1` groups unowned endpoints.
 3. Without either form of evidence, the ADB connection id forms its own group.
+
+Different Tier-1 keys for one owner, or a Tier-1 key pointing to another owner,
+abort the whole refresh with `ValueError`. The snapshot is grouped and canonical
+matches are claimed before any repository mutation or change event; an earlier
+valid row cannot cause a partial update when a later row conflicts.
 
 Tier-2 keys beginning with `fp:v1:` are fingerprints of descriptive metadata.
 Two identical handset models may share one, so reconciliation never uses them to

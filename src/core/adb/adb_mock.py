@@ -329,7 +329,7 @@ class MockAdbTransport:
     ]:
         return {
             AdbCommands.PAIR: self._handle_pair,
-            AdbCommands.GET_DEVICES: self._handle_get_devices,
+            AdbCommands.LIST_CONNECTIONS: self._handle_list_connections,
             AdbCommands.STATUS: self._handle_status,
             AdbCommands.GET_SERIAL_NO: self._handle_get_serial_no,
             AdbCommands.GET_DEVICE_NAME: self._handle_get_device_name,
@@ -375,7 +375,7 @@ class MockAdbTransport:
         return {
             AdbCommands.START_SERVER: _empty,
             AdbCommands.KILL_SERVER: _empty,
-            AdbCommands.GET_DEVICES: self._handle_get_devices,
+            AdbCommands.LIST_CONNECTIONS: self._handle_list_connections,
             AdbCommands.MDNS_CHECK: _mdns,
             AdbCommands.GET_BINARY_VERSION: _version,
         }
@@ -399,7 +399,7 @@ class MockAdbTransport:
         new_id = self._state.register_new_paired_device()
         return f"Successfully paired to {hostport} [guid={new_id}]\n"
 
-    def _handle_get_devices(
+    def _handle_list_connections(
         self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
     ) -> str:
         del invocation, connection

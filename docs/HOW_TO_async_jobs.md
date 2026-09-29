@@ -384,9 +384,10 @@ For the complete grouping, matching, mutation, and event workflow, see
 
 `RefreshKnownDevicesWork.run()`:
 
-1. Lists devices from `AdbServer.get_known_devices()`.
-2. Enriches only `state == "device"` phones with shell properties.
-3. Returns `RefreshKnownDevicesOutcome(devices=[...])`.
+1. Lists endpoint observations from `AdbServer.list_connections()`.
+2. Constructs provisional phone candidates and enriches only active endpoints
+   with shell properties.
+3. Returns `RefreshKnownDevicesOutcome(devices=[...])` for reconciliation.
 
 Shell-property enrichment is best-effort. Failures inside `AdbClient` enrichment helpers are logged and swallowed there, so a readable device list can still return.
 

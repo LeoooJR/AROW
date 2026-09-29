@@ -15,6 +15,7 @@ from typing import cast
 
 from core.adb.adb_connection import AdbConnection
 from core.adb.client import AdbClient
+from core.adb.listing import AdbListedConnection
 from core.adb.server import AdbServer
 from core.devices.phone import Phone, serialize_phone_collection
 from core.entrypoint_protocol import CoreSignalEmitter, DeviceReconcileEntrypoint
@@ -25,6 +26,26 @@ from core.work.helper import preflight
 
 # Only states where ``adb -s … shell …`` reliably targets the handset.
 _EXECUTABLE_STATES = frozenset(("device",))
+
+
+def phones_from_adb_listing(observations: list[AdbListedConnection]) -> list[Phone]:
+    """Build provisional phone candidates from individual listed endpoints.
+
+    Args:
+        observations: Raw ADB rows, including endpoint and display metadata.
+
+    Returns:
+        One untracked phone per row for enrichment and reconciliation.
+    """
+    return [
+        Phone(
+            observation.connection,
+            product=observation.product,
+            model=observation.model,
+            device=observation.device,
+        )
+        for observation in observations
+    ]
 
 
 def _phone_is_shell_targetable(phone: Phone) -> bool:
@@ -176,10 +197,10 @@ class RefreshKnownDevicesWork(CoreRuntimeWork[RefreshKnownDevicesOutcome]):
     )
     def run(self) -> RefreshKnownDevicesOutcome:
         """
-        List devices from the bound server and enrich shell-targetable phones
-        via ADB shell properties (AsyncRunner worker thread).
+        List endpoint observations from the bound server, build provisional
+        phones, and enrich shell-targetable candidates on the worker thread.
 
-        Device listing uses :meth:`~core.adb.server.AdbServer.get_known_devices`.
+        Device listing uses :meth:`~core.adb.server.AdbServer.list_connections`.
         Enrichment uses :func:`enrich_phones_with_adb_shell_properties`, which
         only targets phones in the ``device`` state. Shell read failures are
         logged and swallowed inside :class:`~core.adb.client.AdbClient`, so
@@ -200,7 +221,7 @@ class RefreshKnownDevicesWork(CoreRuntimeWork[RefreshKnownDevicesOutcome]):
         """
         adb_server = cast(AdbServer, self._adb_server)
         adb_client = cast(AdbClient, self._adb_client)
-        phones = adb_server.get_known_devices()
+        phones = phones_from_adb_listing(adb_server.list_connections())
         enrich_phones_with_adb_shell_properties(adb_client, phones)
         return RefreshKnownDevicesOutcome(devices=phones)
 

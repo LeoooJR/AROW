@@ -4,10 +4,13 @@ Unit tests for ADB stdout/stderr parsing (no real adb binary).
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from core import ADB_BINARY_BUILD_NUMBER, ADB_BINARY_BUILD_VERSION, ADB_BINARY_VERSION
 from core.adb.command import AdbCommands
+from core.adb.listing import AdbListedConnection
 from core.adb.parser import parse_device_state_from_listing
 from core.devices.phone import DEFAULT_PHONE_DISPLAY_NAME, Phone
 
@@ -56,38 +59,40 @@ Running on Darwin 25.5.0 (arm64)
 """
 
 
-def test_get_devices_parser_returns_phone() -> None:
-    phones = AdbCommands.GET_DEVICES.parse(OUTPUT_DEVICES)
-    assert len(phones) == 1
-    p = phones[0]
-    assert isinstance(p, Phone)
-    connection = p.connections[0]
+def test_get_devices_parser_returns_listed_connection() -> None:
+    observations = AdbCommands.LIST_CONNECTIONS.parse(OUTPUT_DEVICES)
+    assert len(observations) == 1
+    row = observations[0]
+    assert isinstance(row, AdbListedConnection)
+    connection = row.connection
     assert connection.id == "adb-AYLVBB5220900344-bReb3a._adb-tls-connect._tcp"
     assert connection.state == "device"
-    assert "ALT_NX1" in p.descriptor.model
-    assert p.descriptor.name == "ALT_NX1"
-    assert p.descriptor.device == "HNALT-Q1"
+    assert row.model == "ALT_NX1"
+    assert row.product == "ALT-NX1EEA"
+    assert row.device == "HNALT-Q1"
     assert connection.connectivity_type == "wifi"
+    with pytest.raises(FrozenInstanceError):
+        row.model = "changed"  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        hash(row)
 
 
 def test_parse_devices_line_success() -> None:
-    """`_parse_devices` (GET_DEVICES parser) maps a six-token ``devices -l`` row to ``Phone``."""
+    """The connection-list parser retains endpoint and handset metadata separately."""
     blob = """List of devices attached
 abc123 device product:model model:pixel device:Pixel transport_id:1
 """
-    phones = AdbCommands.GET_DEVICES.parse(blob)
-    assert len(phones) == 1
-    p = phones[0]
-    assert isinstance(p, Phone)
-    connection = p.connections[0]
+    observations = AdbCommands.LIST_CONNECTIONS.parse(blob)
+    assert len(observations) == 1
+    row = observations[0]
+    assert isinstance(row, AdbListedConnection)
+    connection = row.connection
     assert connection.id == "abc123"
-    assert p.descriptor.name == "pixel"
-    assert p.descriptor.product == "model"
-    assert p.descriptor.model == "pixel"
-    assert p.descriptor.device == "Pixel"
+    assert row.product == "model"
+    assert row.model == "pixel"
+    assert row.device == "Pixel"
     assert connection.state == "device"
     assert connection.transport_id == "1"
-    assert p.stable_key == ""
     assert connection.connectivity_type == "usb"
 
 
@@ -95,11 +100,10 @@ def test_parse_devices_preserves_direct_tcp_endpoint() -> None:
     blob = """List of devices attached
 192.168.1.20:5555 device product:model model:pixel device:Pixel transport_id:1
 """
-    phones = AdbCommands.GET_DEVICES.parse(blob)
+    observations = AdbCommands.LIST_CONNECTIONS.parse(blob)
 
-    assert len(phones) == 1
-    phone = phones[0]
-    connection = phone.connections[0]
+    assert len(observations) == 1
+    connection = observations[0].connection
     assert connection.id == "192.168.1.20:5555"
     assert connection.ip == "192.168.1.20"
     assert connection.port == 5555
@@ -111,16 +115,15 @@ def test_parse_devices_emulator_line() -> None:
     blob = """List of devices attached
 emulator-5554 offline product:sdk model:sdk_gphone device:emulator transport_id:9
 """
-    phones = AdbCommands.GET_DEVICES.parse(blob)
-    assert len(phones) == 1
-    p = phones[0]
-    assert isinstance(p, Phone)
-    connection = p.connections[0]
+    observations = AdbCommands.LIST_CONNECTIONS.parse(blob)
+    assert len(observations) == 1
+    row = observations[0]
+    assert isinstance(row, AdbListedConnection)
+    connection = row.connection
     assert connection.id == "emulator-5554"
-    assert p.descriptor.name == "sdk_gphone"
-    assert p.descriptor.product == "sdk"
-    assert p.descriptor.model == "sdk_gphone"
-    assert p.descriptor.device == "emulator"
+    assert row.product == "sdk"
+    assert row.model == "sdk_gphone"
+    assert row.device == "emulator"
     assert connection.state == "offline"
     assert connection.transport_id == "9"
 
@@ -131,11 +134,9 @@ def test_parse_devices_skips_short_or_malformed_lines() -> None:
 id name os
 emulator-5554 offline product:sdk model:sdk_gphone device:emulator transport_id:9
 """
-    phones = AdbCommands.GET_DEVICES.parse(blob)
-    assert len(phones) == 1
-    p = phones[0]
-    assert isinstance(p, Phone)
-    assert p.connections[0].id == "emulator-5554"
+    observations = AdbCommands.LIST_CONNECTIONS.parse(blob)
+    assert len(observations) == 1
+    assert observations[0].connection.id == "emulator-5554"
 
 
 @pytest.mark.parametrize("state", ["offline", "unauthorized"])
