@@ -85,6 +85,44 @@ class SimulationService:
         elif last_active_rebound:
             self._simulations.write_index()
 
+    def validate_phone_merge(
+        self, survivor: Phone, absorbed: tuple[Phone, ...]
+    ) -> None:
+        """Reject consolidation of phones with competing simulation histories.
+
+        Args:
+            survivor: Canonical phone proposed to survive the merge.
+            absorbed: Other canonical phones proposed for absorption.
+
+        Raises:
+            ValueError: If more than one owner has a linked simulation.
+        """
+        owners = (survivor, *absorbed)
+        linked = [
+            simulation
+            for simulation in self._simulations
+            if any(simulation.device is phone for phone in owners)
+        ]
+        if len(linked) > 1:
+            raise ValueError("phone merge conflicts with multiple linked simulations")
+
+    def rebind_merged_phone(self, absorbed_id: str, survivor: Phone) -> None:
+        """Preserve one absorbed phone's simulation under its new owner.
+
+        Args:
+            absorbed_id: Previous physical identity of the absorbed owner.
+            survivor: Canonical phone retained after consolidation.
+        """
+        simulation = self._get_simulation_for_device(absorbed_id)
+        last_active_rebound = self._simulations.last_active_device_id == absorbed_id
+        if last_active_rebound:
+            self._simulations.sync_last_active_device_id(survivor.id)
+        if simulation is not None:
+            simulation.device = survivor
+            self._simulations.write_all()
+        elif last_active_rebound:
+            self._simulations.write_index()
+
     def create_simulation(self, device_id: str) -> None:
         """
         Create a new simulation or restore an existing one for a paired device.

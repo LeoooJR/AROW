@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from core.adb.client import AdbClient
     from core.adb.server import AdbServer
     from core.devices.phone import Phone
-    from core.devices.reconciliation import PhoneIdentityChanged
+    from core.devices.reconciliation import PhoneIdentityChanged, PhoneMerged
     from core.signals import (
         CoreSignal,
         SimulationLocationValidatedPayload,
@@ -79,6 +79,10 @@ class PhoneReconciliationReportProtocol(Protocol):
     @property
     def identity_changes(self) -> tuple[PhoneIdentityChanged, ...]:
         """Return physical identity changes in event order."""
+
+    @property
+    def merges(self) -> tuple[PhoneMerged, ...]:
+        """Return absorbed phone identities and their canonical replacements."""
 
 
 class AdbRuntimeEntrypoint(CoreSignalEmitter, Protocol):

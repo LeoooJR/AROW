@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Literal, TypeVar
+from typing import Iterable, TypeVar
 
 from core.devices.phone import Phone
 from core.devices.phone_repository import PhoneRepository
@@ -58,8 +59,21 @@ class PhoneRemoved:
     phone_id: str
 
 
+@dataclass(frozen=True, slots=True)
+class PhoneMerged:
+    """Record a tracked phone absorbed by another canonical instance.
+
+    Attributes:
+        absorbed_phone_id: Previous identity of the absorbed phone.
+        canonical_phone_id: Final identity of the surviving phone.
+    """
+
+    absorbed_phone_id: str
+    canonical_phone_id: str
+
+
 type PhoneReconciliationChange = (
-    PhoneAdded | PhoneUpdated | PhoneIdentityChanged | PhoneRemoved
+    PhoneAdded | PhoneUpdated | PhoneIdentityChanged | PhoneRemoved | PhoneMerged
 )
 
 
@@ -94,6 +108,13 @@ class PhoneReconciliationReport:
             change for change in self.changes if isinstance(change, PhoneRemoved)
         )
 
+    @property
+    def merges(self) -> tuple[PhoneMerged, ...]:
+        """Return canonical phone absorptions in journal order."""
+        return tuple(
+            change for change in self.changes if isinstance(change, PhoneMerged)
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class PairingRegistration:
@@ -106,22 +127,6 @@ class PairingRegistration:
 
     phone: Phone
     identity_change: PhoneIdentityChanged | None = None
-
-
-_PhoneGroupReason = Literal["tier_one", "repository_owner", "connection"]
-
-
-@dataclass(frozen=True, slots=True)
-class _PhoneGroupKey:
-    """Identify why discovery observations belong to one physical phone.
-
-    Attributes:
-        reason: Matching rule that established the group.
-        value: Stable identity, repository identity, or connection identifier.
-    """
-
-    reason: _PhoneGroupReason
-    value: str
 
 
 _ValueT = TypeVar("_ValueT")
@@ -153,7 +158,7 @@ def _first_defined(primary: _ValueT | None, fallback: _ValueT | None) -> _ValueT
 
 
 def _tier_one_key(phone: Phone) -> FirstTierStableKey | None:
-    """Return a phone's parsed Tier-1 identity when available.
+    """Return a phone's agreed Tier-1 identity when available.
 
     Args:
         phone: Phone whose stable key should be parsed.
@@ -161,8 +166,24 @@ def _tier_one_key(phone: Phone) -> FirstTierStableKey | None:
     Returns:
         The Tier-1 key, or ``None`` for missing and Tier-2 keys.
     """
-    parsed = StableKey.from_value(phone.stable_key)
-    return parsed if isinstance(parsed, FirstTierStableKey) else None
+    parsed_descriptor = StableKey.from_value(phone.stable_key)
+    parsed_identity = StableKey.from_value(phone.identity.value)
+    descriptor_key = (
+        parsed_descriptor if isinstance(parsed_descriptor, FirstTierStableKey) else None
+    )
+    identity_key = (
+        parsed_identity if isinstance(parsed_identity, FirstTierStableKey) else None
+    )
+    if (
+        descriptor_key is not None
+        and identity_key is not None
+        and descriptor_key != identity_key
+    ):
+        raise ValueError(
+            f"Tier-1 identity conflict for phone {phone.id!r}: "
+            f"{descriptor_key.value!r} disagrees with {identity_key.value!r}"
+        )
+    return descriptor_key or identity_key
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,10 +193,12 @@ class _DiscoverySnapshot:
     Attributes:
         phones: Grouped physical phones in deterministic discovery order.
         primary_observations: Original primary observation for each grouped phone.
+        owners: Existing canonical owners of each grouped phone.
     """
 
     phones: tuple[Phone, ...]
     primary_observations: tuple[Phone, ...]
+    owners: tuple[tuple[Phone, ...], ...]
 
     @classmethod
     def from_observations(
@@ -199,13 +222,14 @@ class _DiscoverySnapshot:
         )
         ordered_groups = tuple(
             tuple(sorted(group, key=cls._observation_priority))
-            for group in observation_groups
+            for group, _ in observation_groups
         )
         return cls(
             phones=tuple(
                 cls._merge_observation_group(group) for group in ordered_groups
             ),
             primary_observations=tuple(group[0] for group in ordered_groups),
+            owners=tuple(owners for _, owners in observation_groups),
         )
 
     @staticmethod
@@ -222,82 +246,88 @@ class _DiscoverySnapshot:
         cls,
         repository: PhoneRepository,
         latest_by_connection: dict[str, Phone],
-    ) -> tuple[tuple[Phone, ...], ...]:
-        """Group observations only after all owner and Tier-1 evidence agrees."""
-        owners_by_tier_one = repository.index_by_stable_identity()
-        observed_keys_by_owner: dict[int, FirstTierStableKey] = {}
-        owners_by_observation: dict[int, Phone] = {}
-        first_connection_by_observation: dict[int, str] = {}
+    ) -> tuple[tuple[tuple[Phone, ...], tuple[Phone, ...]], ...]:
+        """Join all ownership and Tier-1 links, then validate every group."""
+        observations = {id(phone): phone for phone in latest_by_connection.values()}
+        parents = {observation_id: observation_id for observation_id in observations}
+        first_by_owner: dict[int, int] = {}
+        first_by_key: dict[FirstTierStableKey, int] = {}
+        owners_by_observation: dict[int, dict[int, Phone]] = {
+            observation_id: {} for observation_id in observations
+        }
+        stable_owners = repository.index_by_stable_identity()
         for connection_id, phone in latest_by_connection.items():
             observation_id = id(phone)
-            first_connection_by_observation.setdefault(observation_id, connection_id)
-            owner = repository.get_by_connection_id(connection_id)
-            previous_owner = owners_by_observation.get(observation_id)
-            if owner is not None:
-                if previous_owner is not None and previous_owner is not owner:
-                    raise ValueError(
-                        f"ADB ownership conflict for observation {phone.id!r}: "
-                        f"connection {connection_id!r} belongs to {owner.id!r}, "
-                        f"not {previous_owner.id!r}"
-                    )
-                owners_by_observation[observation_id] = owner
             tier_one = _tier_one_key(phone)
-            if owner is None or tier_one is None:
-                continue
-            owner_key = _tier_one_key(owner)
-            previous_key = observed_keys_by_owner.get(id(owner))
-            conflicting_key = next(
-                (
-                    key
-                    for key in (owner_key, previous_key)
-                    if key is not None and key != tier_one
-                ),
-                None,
-            )
-            if conflicting_key is not None:
-                raise ValueError(
-                    f"Tier-1 identity conflict for ADB connection {connection_id!r}: "
-                    f"{tier_one.value!r} disagrees with {conflicting_key.value!r} "
-                    f"for owner {owner.id!r}"
-                )
-            other_owner = owners_by_tier_one.get(tier_one)
-            if other_owner is not None and other_owner is not owner:
-                raise ValueError(
-                    f"Tier-1 ownership conflict for ADB connection {connection_id!r}: "
-                    f"{tier_one.value!r} belongs to {other_owner.id!r}, "
-                    f"not {owner.id!r}"
-                )
-            owners_by_tier_one[tier_one] = owner
-            observed_keys_by_owner[id(owner)] = tier_one
+            if tier_one is not None:
+                previous = first_by_key.setdefault(tier_one, observation_id)
+                cls._join(parents, previous, observation_id)
+            endpoint_owner = repository.get_by_connection_id(connection_id)
+            stable_owner = stable_owners.get(tier_one) if tier_one is not None else None
+            for owner in (endpoint_owner, stable_owner):
+                if owner is None:
+                    continue
+                owners_by_observation[observation_id][id(owner)] = owner
+                previous = first_by_owner.setdefault(id(owner), observation_id)
+                cls._join(parents, previous, observation_id)
 
-        groups: dict[_PhoneGroupKey, dict[int, Phone]] = {}
-        for connection_id, phone in latest_by_connection.items():
-            key = cls._group_key(
-                owners_by_tier_one,
-                owners_by_observation.get(id(phone)),
-                first_connection_by_observation[id(phone)],
-                phone,
+        grouped: dict[int, dict[int, Phone]] = {}
+        grouped_owners: dict[int, dict[int, Phone]] = {}
+        for phone in latest_by_connection.values():
+            observation_id = id(phone)
+            root = cls._root(parents, observation_id)
+            grouped.setdefault(root, {})[observation_id] = phone
+            grouped_owners.setdefault(root, {}).update(
+                owners_by_observation[observation_id]
             )
-            groups.setdefault(key, {})[id(phone)] = phone
-        return tuple(tuple(group.values()) for group in groups.values())
+        result = []
+        for root, group in grouped.items():
+            owners = grouped_owners[root]
+            cls._validate_group(group.values(), owners.values())
+            result.append((tuple(group.values()), tuple(owners.values())))
+        return tuple(result)
 
     @staticmethod
-    def _group_key(
-        owners_by_tier_one: dict[FirstTierStableKey, Phone],
-        owner: Phone | None,
-        connection_id: str,
-        phone: Phone,
-    ) -> _PhoneGroupKey:
-        """Choose the agreed owner, Tier-1 identity, then endpoint grouping."""
-        if owner is not None:
-            return _PhoneGroupKey("repository_owner", owner.identity.value)
-        tier_one = _tier_one_key(phone)
-        if tier_one is not None:
-            owner = owners_by_tier_one.get(tier_one)
-            if owner is not None:
-                return _PhoneGroupKey("repository_owner", owner.identity.value)
-            return _PhoneGroupKey("tier_one", tier_one.value)
-        return _PhoneGroupKey("connection", connection_id)
+    def _root(parents: dict[int, int], observation_id: int) -> int:
+        """Resolve the representative of an evidence-connected observation."""
+        while parents[observation_id] != observation_id:
+            observation_id = parents[observation_id]
+        return observation_id
+
+    @classmethod
+    def _join(cls, parents: dict[int, int], first: int, second: int) -> None:
+        """Join observations linked by one strong identity signal."""
+        parents[cls._root(parents, second)] = cls._root(parents, first)
+
+    @staticmethod
+    def _validate_group(observations: Iterable[Phone], owners: Iterable[Phone]) -> None:
+        """Reject every contradictory Tier-1 or unsupported ownership group."""
+        observed = tuple(observations)
+        owned = tuple(owners)
+        keys = {key for phone in observed if (key := _tier_one_key(phone)) is not None}
+        owner_keys = {
+            key for phone in owned if (key := _tier_one_key(phone)) is not None
+        }
+        all_keys = keys | owner_keys
+        endpoints = sorted(
+            connection.id for phone in observed for connection in phone.connections
+        )
+        if len(all_keys) > 1:
+            conflict = "ownership conflict" if len(owned) > 1 else "identity conflict"
+            raise ValueError(
+                f"Tier-1 {conflict} for ADB connections {endpoints!r}: "
+                f"{sorted(key.value for key in all_keys)!r}"
+            )
+        if len(owned) > 1 and not keys:
+            raise ValueError(
+                f"ADB ownership conflict for connections {endpoints!r}: "
+                "multiple owners without observed Tier-1 identity"
+            )
+        if sum(not phone.identity.is_provisional for phone in owned) > 1:
+            raise ValueError(
+                f"Tier-1 ownership conflict for connections {endpoints!r}: "
+                "multiple established canonical owners"
+            )
 
     @classmethod
     def _merge_observation_group(cls, observations: tuple[Phone, ...]) -> Phone:
@@ -379,22 +409,60 @@ class _CanonicalPhoneMatcher:
         self._by_stable_identity = repository.index_by_stable_identity()
         self._unclaimed = {id(phone): phone for phone in repository}
 
-    def claim(self, discovered: Phone) -> Phone | None:
+    def claim(
+        self, discovered: Phone, owners: tuple[Phone, ...] = ()
+    ) -> tuple[Phone | None, tuple[Phone, ...]]:
         """Claim the strongest available canonical match.
 
         Args:
             discovered: Grouped discovery aggregate to match.
 
         Returns:
-            An unclaimed canonical phone, or ``None`` when no match exists.
+            The canonical survivor and any absorbed owners.
         """
-        candidate = self._agreed_candidate(discovered, "Discovery")
-        if candidate is not None and id(candidate) not in self._unclaimed:
-            raise ValueError(
-                f"Discovery identity conflict for {discovered.id!r}: "
-                f"phone {candidate.id!r} was claimed twice"
-            )
-        return self._claim_candidate(candidate)
+        candidate = (
+            self._choose_survivor(owners)
+            if owners
+            else self._agreed_candidate(discovered, "Discovery")
+        )
+        claimed = tuple(
+            phone
+            for phone in self._repository
+            if any(phone is owner for owner in owners)
+        )
+        for phone in (*claimed, *((candidate,) if candidate is not None else ())):
+            if id(phone) not in self._unclaimed:
+                raise ValueError(
+                    f"Discovery identity conflict for {discovered.id!r}: "
+                    f"phone {phone.id!r} was claimed twice"
+                )
+        for phone in claimed:
+            self._unclaimed.pop(id(phone))
+        if candidate is not None:
+            self._unclaimed.pop(id(candidate), None)
+        return candidate, tuple(phone for phone in claimed if phone is not candidate)
+
+    def _choose_survivor(self, owners: tuple[Phone, ...]) -> Phone:
+        """Preserve established identity, selection, USB ownership, then order."""
+        established = next(
+            (phone for phone in owners if not phone.identity.is_provisional), None
+        )
+        if established is not None:
+            return established
+        selected = self._repository.working_device
+        if selected is not None and any(phone is selected for phone in owners):
+            return selected
+        for phone in self._repository:
+            if any(phone is owner for owner in owners) and any(
+                connection.connectivity_type == "usb"
+                for connection in phone.connections
+            ):
+                return phone
+        return next(
+            phone
+            for phone in self._repository
+            if any(phone is owner for owner in owners)
+        )
 
     def pairing_match(self, paired: Phone) -> Phone | None:
         """Resolve a pairing only when all ownership evidence agrees.
@@ -450,12 +518,6 @@ class _CanonicalPhoneMatcher:
             ),
         )
 
-    def _claim_candidate(self, candidate: Phone | None) -> Phone | None:
-        """Remove and return an available candidate from the match pool."""
-        if candidate is None:
-            return None
-        return self._unclaimed.pop(id(candidate), None)
-
     @property
     def unclaimed_phones(self) -> tuple[Phone, ...]:
         """Return canonical phones absent from the discovery snapshot."""
@@ -486,6 +548,10 @@ class _PhoneChangeJournal:
     def record_removed(self, phone: Phone) -> None:
         """Record a canonical phone removed after missing discovery."""
         self._changes.append(PhoneRemoved(phone.id))
+
+    def record_merged(self, absorbed_id: str, survivor: Phone) -> None:
+        """Record an owner absorbed into the surviving canonical phone."""
+        self._changes.append(PhoneMerged(absorbed_id, survivor.id))
 
     def finish(self) -> PhoneReconciliationReport:
         """Freeze the ordered events into a public reconciliation report."""
@@ -542,12 +608,15 @@ class ReconciliationEngine:
         self,
         paired_devices: PhoneRepository,
         discovered_phones: list[Phone],
+        *,
+        validate_merge: Callable[[Phone, tuple[Phone, ...]], None] | None = None,
     ) -> PhoneReconciliationReport:
         """Reconcile one complete discovery snapshot with stored phones.
 
         Args:
             paired_devices: Repository containing canonical phone instances.
             discovered_phones: Fresh phone observations from ADB discovery.
+            validate_merge: Optional model-side simulation preflight callback.
 
         Returns:
             An ordered semantic report of repository-visible changes.
@@ -563,16 +632,27 @@ class ReconciliationEngine:
         matcher = _CanonicalPhoneMatcher(paired_devices)
         journal = _PhoneChangeJournal()
         assignments = tuple(
-            (discovered, primary, matcher.claim(discovered))
-            for discovered, primary in zip(
-                snapshot.phones, snapshot.primary_observations, strict=True
+            (discovered, primary, *matcher.claim(discovered, owners))
+            for discovered, primary, owners in zip(
+                snapshot.phones,
+                snapshot.primary_observations,
+                snapshot.owners,
+                strict=True,
             )
         )
-        for discovered, primary, paired in assignments:
+        for discovered, _, paired, absorbed in assignments:
+            if paired is None or not absorbed:
+                continue
+            if validate_merge is not None:
+                validate_merge(paired, absorbed)
+            prepared = deepcopy(paired)
+            prepared.apply_discovery(discovered, absorbed=absorbed)
+            paired_devices.validate_consolidation(paired, absorbed, prepared)
+        for discovered, primary, paired, absorbed in assignments:
             if paired is None and discovered is not primary:
                 primary.apply_discovery(discovered)
                 discovered = primary
-            self._reconcile_phone(paired_devices, journal, discovered, paired)
+            self._reconcile_phone(paired_devices, journal, discovered, paired, absorbed)
         self._remove_unclaimed_phones(paired_devices, matcher, journal)
         report = journal.finish()
         self._log_changes(report, snapshot, paired_devices)
@@ -584,6 +664,7 @@ class ReconciliationEngine:
         journal: _PhoneChangeJournal,
         discovered: Phone,
         paired: Phone | None,
+        absorbed: tuple[Phone, ...],
     ) -> None:
         """Add, retain, or update one grouped discovery aggregate."""
         if paired is None:
@@ -594,7 +675,16 @@ class ReconciliationEngine:
         previous_connection_ids = tuple(
             connection.id for connection in paired.connections
         )
-        if not paired.apply_discovery(discovered):
+        changed = paired.apply_discovery(discovered, absorbed=absorbed)
+        if absorbed:
+            absorbed_ids = tuple(phone.id for phone in absorbed)
+            repository.consolidate(paired, absorbed)
+            if previous_phone_id != paired.id:
+                journal.record_identity_change(previous_phone_id, paired)
+            for absorbed_id in absorbed_ids:
+                journal.record_merged(absorbed_id, paired)
+            return
+        if not changed:
             return
         repository.reindex(
             paired,

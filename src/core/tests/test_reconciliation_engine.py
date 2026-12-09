@@ -12,6 +12,7 @@ from core.devices.phone_repository import PhoneRepository
 from core.devices.reconciliation import (
     PhoneAdded,
     PhoneIdentityChanged,
+    PhoneMerged,
     PhoneRemoved,
     PhoneUpdated,
     ReconciliationEngine,
@@ -204,6 +205,169 @@ def test_provisional_owner_bridges_tier_one_and_unknown_endpoints() -> None:
         "wifi-1",
         "wifi-2",
     }
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_shared_serial_consolidates_two_provisional_owners(reverse: bool) -> None:
+    """All endpoint owners join one validated Tier-1 physical-phone group."""
+    usb = _phone("usb-1")
+    wifi = _phone("wifi-1", kind="wifi")
+    repository = _repository(usb, wifi)
+    usb_id, wifi_id = usb.id, wifi.id
+    observations = [
+        _phone("usb-1", serial="SERIAL-1"),
+        _phone("wifi-1", serial="SERIAL-1", kind="wifi"),
+    ]
+    if reverse:
+        observations.reverse()
+    originals = [phone.serialize() for phone in observations]
+
+    report = ReconciliationEngine().reconcile(repository, observations)
+
+    assert list(repository) == [usb]
+    assert usb.id == "hw:v1:SERIAL-1"
+    assert report.changes == (
+        PhoneIdentityChanged(usb_id, usb.id),
+        PhoneMerged(wifi_id, usb.id),
+    )
+    assert repository.working_device is usb
+    assert repository.get_by_connection_id("usb-1") is usb
+    assert repository.get_by_connection_id("wifi-1") is usb
+    assert {connection.id for connection in usb.connections} == {"usb-1", "wifi-1"}
+    assert [phone.serialize() for phone in observations] == originals
+
+
+def test_keyless_owned_endpoint_joins_multi_owner_tier_one_group() -> None:
+    """An owner's unknown endpoint remains linked to the agreed physical phone."""
+    first = _phone("usb-1")
+    first.add_connection(AdbConnection.observed("wifi-1", state="device"))
+    second = _phone("wifi-2", kind="wifi")
+    repository = _repository(first, second)
+    previous_id = first.id
+    second_id = second.id
+
+    report = ReconciliationEngine().reconcile(
+        repository,
+        [
+            _phone("wifi-1", kind="wifi"),
+            _phone("wifi-2", serial="SERIAL-1", kind="wifi"),
+            _phone("usb-1", serial="SERIAL-1"),
+        ],
+    )
+
+    assert report.changes == (
+        PhoneIdentityChanged(previous_id, first.id),
+        PhoneMerged(second_id, first.id),
+    )
+    assert {connection.id for connection in first.connections} == {
+        "usb-1",
+        "wifi-1",
+        "wifi-2",
+    }
+
+
+def test_consolidation_preserves_absorbed_inactive_timestamp() -> None:
+    """A previously active endpoint keeps its time after inactive observation."""
+    earlier = datetime.datetime(2025, 6, 15, 10, 30)
+    first = _phone("usb-1", at=earlier)
+    second = _phone("wifi-1", kind="wifi", at=earlier)
+    repository = _repository(first, second)
+
+    ReconciliationEngine().reconcile(
+        repository,
+        [
+            _phone("usb-1", serial="SERIAL-1"),
+            _phone("wifi-1", serial="SERIAL-1", state="offline", kind="wifi"),
+        ],
+    )
+
+    wifi = first.connection_by_id("wifi-1")
+    assert wifi is not None
+    assert wifi.state == "offline"
+    assert wifi.last_connection == earlier
+
+
+def test_established_tier_one_owner_survives_provisional_absorption() -> None:
+    """An established identity outranks selected provisional ownership."""
+    provisional = _phone("usb-1")
+    established = _phone("wifi-1", serial="SERIAL-1", kind="wifi")
+    repository = _repository(provisional, established)
+    provisional_id = provisional.id
+
+    report = ReconciliationEngine().reconcile(
+        repository,
+        [
+            _phone("usb-1", serial="SERIAL-1"),
+            _phone("wifi-1", serial="SERIAL-1", kind="wifi"),
+        ],
+    )
+
+    assert list(repository) == [established]
+    assert report.merges == (PhoneMerged(provisional_id, established.id),)
+    assert repository.working_device is established
+    assert repository.get_by_connection_id("usb-1") is established
+
+
+def test_selected_provisional_owner_survives_over_usb_owner() -> None:
+    """Selection precedes transport preference among provisional owners."""
+    usb = _phone("usb-1")
+    wifi = _phone("wifi-1", kind="wifi")
+    repository = _repository(usb, wifi)
+    repository.working_device = wifi
+    usb_id = usb.id
+
+    report = ReconciliationEngine().reconcile(
+        repository,
+        [
+            _phone("usb-1", serial="SERIAL-1"),
+            _phone("wifi-1", serial="SERIAL-1", kind="wifi"),
+        ],
+    )
+
+    assert list(repository) == [wifi]
+    assert repository.working_device is wifi
+    assert report.merges == (PhoneMerged(usb_id, wifi.id),)
+
+
+def test_multiple_provisional_owners_without_tier_one_cannot_merge() -> None:
+    """A raw observation spanning owners needs physical evidence to merge."""
+    first = _phone("usb-1")
+    second = _phone("wifi-1", kind="wifi")
+    repository = _repository(first, second)
+    observation = _phone("usb-1")
+    observation.add_connection(
+        AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
+    )
+
+    with pytest.raises(ValueError, match="ownership conflict"):
+        ReconciliationEngine().reconcile(repository, [observation])
+
+    assert list(repository) == [first, second]
+
+
+def test_conflicting_serial_after_valid_row_aborts_two_owner_merge() -> None:
+    """Every component is validated before even an unrelated addition."""
+    first = _phone("usb-1")
+    first.add_connection(AdbConnection.observed("wifi-2", state="device"))
+    second = _phone("wifi-1", kind="wifi")
+    repository = _repository(first, second)
+    originals = [(phone, phone.serialize()) for phone in repository]
+    valid = _phone("new-1", serial="NEW-1")
+
+    with pytest.raises(ValueError, match="conflict"):
+        ReconciliationEngine().reconcile(
+            repository,
+            [
+                valid,
+                _phone("usb-1", serial="SERIAL-1"),
+                _phone("wifi-1", serial="SERIAL-1", kind="wifi"),
+                _phone("wifi-2", serial="SERIAL-2", kind="wifi"),
+            ],
+        )
+
+    assert [(phone, phone.serialize()) for phone in repository] == originals
+    assert repository.get(valid.id) is None
+    assert repository.working_device is first
 
 
 def test_one_multi_endpoint_observation_keeps_its_owned_connection() -> None:

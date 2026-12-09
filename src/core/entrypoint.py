@@ -395,11 +395,19 @@ class ModelEntrypoint(Entrypoint):
         result = self._reconciliation_engine.reconcile(
             self._adb_server.paired_devices,
             phones,
+            validate_merge=self._simulation_service.validate_phone_merge,
         )
         for change in result.identity_changes:
             self._simulation_service.rebind_phone_identity(
                 change.previous_phone_id,
                 change.current_phone_id,
+            )
+        for merge in result.merges:
+            canonical = self._adb_server.paired_devices.get(merge.canonical_phone_id)
+            if canonical is None:
+                raise ValueError("merged canonical phone is missing from repository")
+            self._simulation_service.rebind_merged_phone(
+                merge.absorbed_phone_id, canonical
             )
         for removal in result.removals:
             self.delete_simulation_for_device(removal.phone_id)

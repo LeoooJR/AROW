@@ -636,7 +636,9 @@ class Phone(Device[PhoneDescriptor], Payload):
         self._retain_or_choose_active_connection()
         self._commit_metadata(descriptor)
 
-    def apply_discovery(self, discovered: Phone) -> bool:
+    def apply_discovery(
+        self, discovered: Phone, *, absorbed: tuple[Phone, ...] = ()
+    ) -> bool:
         """Apply a complete discovery aggregate while preserving this instance.
 
         Inactive observations retain the previous connection timestamp for the
@@ -644,12 +646,17 @@ class Phone(Device[PhoneDescriptor], Payload):
 
         Args:
             discovered: Fresh physical-phone aggregate from ADB discovery.
+            absorbed: Other canonical owners consolidated into this phone.
 
         Returns:
             ``True`` when effective identity, metadata, or connections changed.
         """
         previous_state = self._discovery_state()
-        previous = {connection.id: connection for connection in self._connections}
+        previous = {
+            connection.id: connection
+            for phone in (self, *absorbed)
+            for connection in phone.connections
+        }
         connections: list[AdbConnection] = []
         for connection in discovered.connections:
             old = previous.get(connection.id)

@@ -16,6 +16,7 @@ from core.devices.phone import Phone
 from core.devices.reconciliation import (
     PhoneAdded,
     PhoneIdentityChanged,
+    PhoneMerged,
     PhoneRemoved,
     PhoneUpdated,
 )
@@ -273,6 +274,68 @@ def test_reconcile_persists_provisional_phone_identity_promotion(
     )
     assert index_payload["last_active_device_id"] == new_phone_id
     assert simulation_payload["device"]["id"] == new_phone_id
+
+
+def test_reconcile_merge_preserves_absorbed_phone_simulation(tmp_path: Path) -> None:
+    """An absorbed owner's simulation keeps its ID and persisted content."""
+    model, server = _model_with_server(tmp_path)
+    usb = _phone("usb-1")
+    wifi = _phone("wifi-1", connectivity_type="wifi")
+    server.paired_devices.add_all([usb, wifi])
+    wifi_id = wifi.id
+    simulation_id = _create_simulation_id(model, wifi_id)
+    server.paired_devices.working_device = usb
+
+    result = model.reconcile_paired_devices(
+        [
+            _phone("usb-1", hardware_serial="SERIAL-1"),
+            _phone("wifi-1", hardware_serial="SERIAL-1", connectivity_type="wifi"),
+        ]
+    )
+
+    simulation = model.get_simulation(simulation_id)
+    assert simulation is not None
+    assert simulation.device is usb
+    assert result.merges == (PhoneMerged(wifi_id, usb.id),)
+    assert server.paired_devices.working_device is usb
+    index = json.loads(
+        (tmp_path / "simulations" / "index.json").read_text(encoding="utf-8")
+    )
+    payload = json.loads(
+        (tmp_path / "simulations" / simulation_id / "simulation.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert index["last_active_device_id"] == usb.id
+    assert payload["device"]["id"] == usb.id
+
+
+def test_two_linked_simulations_abort_merge_before_mutation(tmp_path: Path) -> None:
+    """Competing simulation histories cannot be chosen automatically."""
+    model, server = _model_with_server(tmp_path)
+    usb = _phone("usb-1")
+    wifi = _phone("wifi-1", connectivity_type="wifi")
+    server.paired_devices.add_all([usb, wifi])
+    usb_simulation = _create_simulation_id(model, usb.id)
+    wifi_simulation = _create_simulation_id(model, wifi.id)
+    before = [(phone, phone.serialize()) for phone in server.paired_devices]
+    valid = _phone("new-1", hardware_serial="NEW-1")
+
+    with pytest.raises(ValueError, match="multiple linked simulations"):
+        model.reconcile_paired_devices(
+            [
+                valid,
+                _phone("usb-1", hardware_serial="SERIAL-1"),
+                _phone("wifi-1", hardware_serial="SERIAL-1", connectivity_type="wifi"),
+            ]
+        )
+
+    assert [(phone, phone.serialize()) for phone in server.paired_devices] == before
+    assert server.paired_devices.get(valid.id) is None
+    usb_state = model.get_simulation(usb_simulation)
+    wifi_state = model.get_simulation(wifi_simulation)
+    assert usb_state is not None and usb_state.device is usb
+    assert wifi_state is not None and wifi_state.device is wifi
 
 
 def test_reconcile_noop_when_discovery_matches_paired(tmp_path: Path) -> None:

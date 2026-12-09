@@ -251,6 +251,12 @@ class RefreshKnownDevicesWork(CoreRuntimeWork[RefreshKnownDevicesOutcome]):
             change.previous_phone_id: change.current_phone_id
             for change in reconcile_result.identity_changes
         }
+        phone_id_rebindings.update(
+            {
+                merge.absorbed_phone_id: merge.canonical_phone_id
+                for merge in reconcile_result.merges
+            }
+        )
         reconcile_entrypoint.emit_core_signal(
             CoreSignals.DEVICES_UPDATED,
             DevicesUpdatedPayload(

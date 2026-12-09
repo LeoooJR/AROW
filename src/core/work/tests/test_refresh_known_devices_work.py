@@ -184,6 +184,41 @@ def test_conflicting_refresh_emits_no_device_update() -> None:
     assert server.paired_devices.get(canonical.id) is canonical
 
 
+def test_refresh_merge_rebinds_both_prior_ids_in_one_device_update() -> None:
+    """GUI selection can follow either provisional row to the canonical phone."""
+    server = MockAdbServer(state=MockAdbState(seed=207, initial_devices=0))
+    model = ModelEntrypoint()
+    model.adb_server = server
+    first = _phone("usb-1")
+    second = _phone("wifi-1")
+    server.paired_devices.add_all([first, second])
+    first_id, second_id = first.id, second.id
+    emitted: list[tuple[CoreSignal[Any], object]] = []
+    model.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
+        (signal, payload)
+    )
+
+    RefreshKnownDevicesWork.apply_main_thread(
+        model,
+        RefreshKnownDevicesOutcome(
+            devices=[
+                _phone("usb-1", hardware_serial="SERIAL-1"),
+                _phone("wifi-1", hardware_serial="SERIAL-1"),
+            ]
+        ),
+    )
+
+    assert emitted == [
+        (
+            CoreSignals.DEVICES_UPDATED,
+            DevicesUpdatedPayload(
+                devices=serialize_phone_collection([first]),
+                phone_id_rebindings={first_id: first.id, second_id: first.id},
+            ),
+        )
+    ]
+
+
 def test_refresh_known_devices_apply_replaces_devices_and_emits_update() -> None:
     """Applying refresh results replaces model devices and publishes the same list."""
     state = MockAdbState(seed=202, initial_devices=0)

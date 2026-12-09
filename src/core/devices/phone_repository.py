@@ -174,6 +174,66 @@ class PhoneRepository(Repository[Phone]):
         for connection in item.connections:
             self._connections[connection.id] = item
 
+    def validate_consolidation(
+        self, survivor: Phone, absorbed: tuple[Phone, ...], result: Phone
+    ) -> None:
+        """Check that one prepared merge can replace exactly its current owners.
+
+        Args:
+            survivor: Existing canonical instance to retain.
+            absorbed: Other exact owned instances to remove.
+            result: Prepared post-discovery state of the survivor.
+
+        Raises:
+            ValueError: If ownership changed or a proposed index belongs to an
+                unrelated phone.
+        """
+        owners = (survivor, *absorbed)
+        if len({id(phone) for phone in owners}) != len(owners):
+            raise ValueError("consolidation owners must be distinct")
+        for phone in owners:
+            if not any(stored is phone for stored in self._repository.values()):
+                raise ValueError(f"phone {phone.id!r} is not owned for consolidation")
+        identity_owner = self._repository.get(result.id)
+        if identity_owner is not None and all(
+            identity_owner is not phone for phone in owners
+        ):
+            raise ValueError(f"phone identity {result.id!r} already exists")
+        for connection in result.connections:
+            endpoint_owner = self._connections.get(connection.id)
+            if endpoint_owner is not None and all(
+                endpoint_owner is not phone for phone in owners
+            ):
+                raise ValueError(f"ADB connection {connection.id!r} already exists")
+
+    def consolidate(self, survivor: Phone, absorbed: tuple[Phone, ...]) -> None:
+        """Atomically replace validated owners with one updated canonical phone.
+
+        Args:
+            survivor: Updated canonical instance that remains owned.
+            absorbed: Other exact instances removed by this merge.
+
+        Raises:
+            ValueError: If ownership or any resulting index is invalid.
+        """
+        self.validate_consolidation(survivor, absorbed, survivor)
+        owners = (survivor, *absorbed)
+        updated: dict[str, Phone] = {}
+        for key, phone in self._repository.items():
+            if phone is survivor:
+                updated[survivor.id] = survivor
+            elif all(phone is not absorbed_phone for absorbed_phone in absorbed):
+                updated[key] = phone
+        self._repository.clear()
+        self._repository.update(updated)
+        for connection_id, owner in tuple(self._connections.items()):
+            if any(owner is phone for phone in owners):
+                self._connections.pop(connection_id)
+        for connection in survivor.connections:
+            self._connections[connection.id] = survivor
+        if any(self._working_device is phone for phone in absorbed):
+            self._working_device = survivor
+
     def index_by_stable_identity(self) -> dict[FirstTierStableKey, Phone]:
         """Index canonical phones by collision-resistant Tier-1 identity.
 
@@ -183,7 +243,9 @@ class PhoneRepository(Repository[Phone]):
         """
         indexed: dict[FirstTierStableKey, Phone] = {}
         for phone in self:
-            stable_identity = StableKey.from_value(phone.stable_key)
+            stable_identity = StableKey.from_value(phone.identity.value)
+            if not isinstance(stable_identity, FirstTierStableKey):
+                stable_identity = StableKey.from_value(phone.stable_key)
             if isinstance(stable_identity, FirstTierStableKey):
                 indexed.setdefault(stable_identity, phone)
         return indexed

@@ -130,3 +130,38 @@ def test_clear_reports_changes_and_clears_all_indexes() -> None:
     assert repository.get_by_connection_id("usb-1") is None
     assert repository.working_device is None
     assert repository.clear() is False
+
+
+def test_consolidation_replaces_two_owners_without_dangling_indexes() -> None:
+    """A prepared merge preserves survivor ownership and selected handset."""
+    repository = PhoneRepository()
+    usb = _phone("usb-1", "")
+    wifi = _phone("wifi-1", "")
+    assert repository.add_all([usb, wifi]) is True
+    repository.working_device = wifi
+    usb.add_connection(wifi.connections[0])
+    usb.hardware_serial = "SER-1"
+
+    repository.consolidate(usb, (wifi,))
+
+    assert list(repository) == [usb]
+    assert repository.get(usb.id) is usb
+    assert repository.get_by_connection_id("usb-1") is usb
+    assert repository.get_by_connection_id("wifi-1") is usb
+    assert repository.working_device is usb
+
+
+def test_consolidation_rejects_unrelated_endpoint_without_mutation() -> None:
+    """Preflight may not steal an endpoint from a third canonical owner."""
+    repository = PhoneRepository()
+    first = _phone("usb-1", "")
+    second = _phone("wifi-1", "")
+    unrelated = _phone("usb-3", "SER-3")
+    repository.add_all([first, second, unrelated])
+    first.add_connection(unrelated.connections[0])
+
+    with pytest.raises(ValueError, match="already exists"):
+        repository.validate_consolidation(first, (second,), first)
+
+    assert list(repository) == [first, second, unrelated]
+    assert repository.get_by_connection_id("usb-3") is unrelated
