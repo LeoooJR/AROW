@@ -5,13 +5,17 @@ from typing import Callable, Literal, Tuple, TypeVar
 
 from application_paths import APPLICATION_PATHS, ApplicationPaths
 from core.adb.client import AdbClient
+from core.adb.listing import AdbListedConnection
 from core.adb.server import AdbServer
 from core.devices.computer import Computer
 from core.devices.phone import (
     Phone,
     serialize_phone_collection,
 )
-from core.devices.reconciliation import DeviceReconcileResult, ReconciliationEngine
+from core.devices.reconciliation import (
+    PhoneReconciliationReport,
+    ReconciliationEngine,
+)
 from core.signal_bus import InMemoryCoreSignalBus
 from core.signals import (
     ActivityLogFileUpdatedPayload,
@@ -194,11 +198,43 @@ class ModelEntrypoint(Entrypoint):
         """Bind or clear the active ADB client instance."""
         self._adb_client = value
 
-    def register_paired_device(self, phone: Phone) -> None:
-        """Add one paired phone to the active ADB server repository."""
+    def register_paired_device(self, phone: Phone) -> Phone:
+        """Add or merge a paired handset and return its canonical instance.
+
+        Args:
+            phone: Fresh phone produced and enriched by the pairing worker.
+
+        Returns:
+            The exact instance owned by the public paired-phone repository.
+
+        Raises:
+            AttributeError: If the ADB server is not initialized.
+            ValueError: If the observation conflicts with repository ownership.
+        """
         if self._adb_server is None:
-            return
-        self._adb_server.paired_devices.add(phone)
+            raise AttributeError("ADB server must be initialized before pairing")
+        repository = self._adb_server.paired_devices
+        registration = self._reconciliation_engine.register_pairing(repository, phone)
+        canonical = registration.phone
+        identity_change = registration.identity_change
+        if identity_change is not None:
+            self._simulation_service.rebind_phone_identity(
+                identity_change.previous_phone_id,
+                identity_change.current_phone_id,
+            )
+        rebindings = (
+            {identity_change.previous_phone_id: identity_change.current_phone_id}
+            if identity_change is not None
+            else {}
+        )
+        self.emit_core_signal(
+            CoreSignals.DEVICES_UPDATED,
+            DevicesUpdatedPayload(
+                devices=serialize_phone_collection(repository),
+                phone_id_rebindings=rebindings,
+            ),
+        )
+        return canonical
 
     def restore_persisted_simulation(self, simulation: Simulation) -> None:
         """Restore one persisted simulation into the in-memory repository."""
@@ -210,7 +246,7 @@ class ModelEntrypoint(Entrypoint):
 
     def set_host_identity(self, stable_key: str) -> None:
         """Apply persisted install identity to the host descriptor and emit."""
-        self._host.descriptor.stable_key = stable_key
+        self._host.set_stable_key(stable_key)
         self.emit_core_signal(
             CoreSignals.HOST_COMPUTER_IDENTITY_UPDATED,
             HostComputerIdentityPayload(stable_key=stable_key),
@@ -322,29 +358,35 @@ class ModelEntrypoint(Entrypoint):
             device_id
         )  # Returns None if the device is not found
 
-    def get_known_devices(self, server: AdbServer | None = None) -> list[Phone]:
-        """
-        List devices from a server instance, or from the current entrypoint server when
-        ``server`` is omitted (e.g. after startup has been applied on the main thread).
+    def list_connections(
+        self, server: AdbServer | None = None
+    ) -> list[AdbListedConnection]:
+        """List ADB endpoint observations from an explicit or current server.
+
+        Args:
+            server: Optional server override; otherwise use the active runtime.
+
+        Returns:
+            Listed endpoints with row metadata, or an empty list before startup.
         """
         resolved: AdbServer | None = server if server is not None else self._adb_server
         if resolved is None:
             return []
-        return resolved.get_known_devices()
+        return resolved.list_connections()
 
-    def reconcile_paired_devices(self, phones: list[Phone]) -> DeviceReconcileResult:
+    def reconcile_paired_devices(
+        self, phones: list[Phone]
+    ) -> PhoneReconciliationReport:
         """
         Reconcile paired devices with a freshly discovered handset list.
 
-        Existing ``Phone`` instances are updated in place when they match by ADB
-        connection id or non-empty ``stable_key`` (wireless/USB reconnect).
+        Existing physical ``Phone`` instances are updated in place when their
+        identity, an owned ADB connection, or a Tier-1 stable key matches.
         Handsets absent from ``phones`` are removed and any linked simulation is
         dropped best-effort.
 
         Returns:
-            Result carrying whether the paired repository or simulations changed
-            and any safe old ADB id -> new ADB id rebindings detected during
-            collision-resistant identity reconciliation.
+            Ordered domain events describing repository-visible changes.
         """
         if self._adb_server is None:
             raise AttributeError(
@@ -353,9 +395,22 @@ class ModelEntrypoint(Entrypoint):
         result = self._reconciliation_engine.reconcile(
             self._adb_server.paired_devices,
             phones,
+            validate_merge=self._simulation_service.validate_phone_merge,
         )
-        for device_id in result.removed_device_ids:
-            self.delete_simulation_for_device(device_id)
+        for change in result.identity_changes:
+            self._simulation_service.rebind_phone_identity(
+                change.previous_phone_id,
+                change.current_phone_id,
+            )
+        for merge in result.merges:
+            canonical = self._adb_server.paired_devices.get(merge.canonical_phone_id)
+            if canonical is None:
+                raise ValueError("merged canonical phone is missing from repository")
+            self._simulation_service.rebind_merged_phone(
+                merge.absorbed_phone_id, canonical
+            )
+        for removal in result.removals:
+            self.delete_simulation_for_device(removal.phone_id)
         return result
 
     def create_simulation(self, device_id: str) -> None:

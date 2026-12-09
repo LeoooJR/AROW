@@ -14,7 +14,9 @@ import re
 from pathlib import Path
 from typing import Final
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
+from core.adb.listing import AdbListedConnection
 from core.devices.phone import Phone
 
 _PAIR_SUCCESS_LINE = re.compile(
@@ -63,11 +65,13 @@ def parse_pair(output: str) -> Phone | None:
         if not (1 <= port_num <= 65535):
             continue
         return Phone(
-            id=device_id,
+            AdbConnection.observed(
+                device_id,
+                ip=host,
+                port=port_num,
+                state="device",
+            ),
             name=None,
-            ip=host,
-            port=port_num,
-            state="device",
         )
     return None
 
@@ -109,9 +113,9 @@ def parse_binary_version(output: str) -> AdbBinary:
     )
 
 
-def parse_devices(output: str) -> list[Phone]:
-    """Parse `adb devices -l` stdout into `Phone` rows; skip malformed lines."""
-    phones: list[Phone] = []
+def parse_devices(output: str) -> list[AdbListedConnection]:
+    """Parse ``adb devices -l`` into endpoint rows; skip malformed lines."""
+    observations: list[AdbListedConnection] = []
     for raw in output.splitlines():
         line = raw.strip()
         if not line or line.startswith("List of devices attached"):
@@ -134,21 +138,23 @@ def parse_devices(output: str) -> list[Phone]:
                 parsed_port = int(port_value)
                 if 1 <= parsed_port <= 65535:
                     ip, port = host, parsed_port
-            phones.append(
-                Phone(
-                    id=connection_id,
-                    ip=ip,
-                    port=port,
+            observations.append(
+                AdbListedConnection(
+                    connection=AdbConnection.observed(
+                        connection_id,
+                        ip=ip,
+                        port=port,
+                        state=state,
+                        transport_id=transport_id,
+                    ),
                     product=product,
                     model=model,
-                    state=state,
-                    transport_id=transport_id,
                     device=device,
                 )
             )
         except (KeyError, ValueError, TypeError):
             continue
-    return phones
+    return observations
 
 
 def parse_device_state_from_listing(output: str, device_id: str) -> str | None:

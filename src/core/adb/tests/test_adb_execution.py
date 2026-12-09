@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.client import AdbClient
 from core.adb.command import AdbCommandInvocation, AdbCommandResultStatus, AdbCommands
@@ -18,7 +19,6 @@ from core.adb.execution import (
     AdbTransportScope,
 )
 from core.adb.server import AdbServer
-from core.devices.phone import Phone
 
 
 class ScriptedTransport:
@@ -33,7 +33,7 @@ class ScriptedTransport:
                 AdbCommandInvocation[object],
                 Path,
                 AdbTransportScope,
-                Phone | None,
+                AdbConnection | None,
                 float,
             ]
         ] = []
@@ -44,10 +44,10 @@ class ScriptedTransport:
         *,
         binary_path: Path,
         scope: AdbTransportScope,
-        phone: Phone | None,
+        connection: AdbConnection | None,
         timeout_seconds: float,
     ) -> AdbTransportResult:
-        self.calls.append((invocation, binary_path, scope, phone, timeout_seconds))
+        self.calls.append((invocation, binary_path, scope, connection, timeout_seconds))
         outcome = self._outcomes.pop(0)
         if isinstance(outcome, BaseException):
             raise outcome
@@ -60,15 +60,15 @@ def test_execute_once_delegates_complete_context_and_builds_result() -> None:
     )
     binary = AdbBinary(path=Path("/mock/adb"))
     executor = AdbCommandExecutor(binary=binary, transport=transport)
-    phone = Phone(id="device-123", state="device")
+    connection = AdbConnection.observed("device-123", state="device")
     invocation = AdbCommands.STATUS.invoke()
 
-    result = executor.execute_once(invocation, scope="client", phone=phone)
+    result = executor.execute_once(invocation, scope="client", connection=connection)
 
     assert result.status is AdbCommandResultStatus.SUCCESS
     assert result.output == "device\n"
-    assert result.phone is phone
-    assert transport.calls == [(invocation, binary.path, "client", phone, 10.0)]
+    assert result.connection is connection
+    assert transport.calls == [(invocation, binary.path, "client", connection, 10.0)]
 
 
 def test_facade_constructors_do_not_accept_an_executor() -> None:
@@ -77,7 +77,7 @@ def test_facade_constructors_do_not_accept_an_executor() -> None:
 
 
 def test_execute_once_classifies_timeout_without_retrying() -> None:
-    invocation = AdbCommands.GET_DEVICES.invoke()
+    invocation = AdbCommands.LIST_CONNECTIONS.invoke()
     timeout = subprocess.TimeoutExpired(
         cmd=invocation.argv(Path("/mock/adb")),
         timeout=10.0,
@@ -110,11 +110,11 @@ def test_execute_once_translates_oserror_for_scope(
     )
 
     with pytest.raises(expected_exception, match="Failed to run ADB binary /mock/adb"):
-        executor.execute_once(AdbCommands.GET_DEVICES.invoke(), scope=scope)
+        executor.execute_once(AdbCommands.LIST_CONNECTIONS.invoke(), scope=scope)
 
 
 def test_execute_once_translates_called_process_error() -> None:
-    invocation = AdbCommands.GET_DEVICES.invoke()
+    invocation = AdbCommands.LIST_CONNECTIONS.invoke()
     transport = ScriptedTransport(
         subprocess.CalledProcessError(
             returncode=1,
@@ -138,7 +138,7 @@ def test_execute_retries_transient_results() -> None:
         binary=AdbBinary(path=Path("/mock/adb")), transport=transport
     )
 
-    result = executor.execute(AdbCommands.GET_DEVICES.invoke(), scope="server")
+    result = executor.execute(AdbCommands.LIST_CONNECTIONS.invoke(), scope="server")
 
     assert result.status is AdbCommandResultStatus.SUCCESS
     assert result.output == "ready\n"

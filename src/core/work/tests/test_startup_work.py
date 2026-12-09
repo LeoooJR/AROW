@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -8,9 +9,12 @@ import pytest
 
 from application_paths import ApplicationPaths
 from core import ADB_BINARY_BUILD_NUMBER, ADB_BINARY_BUILD_VERSION, ADB_BINARY_VERSION
+from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
 from core.adb.binary import AdbBinary
-from core.devices.phone import Phone, PhoneRepository, serialize_phone_collection
+from core.adb.listing import AdbListedConnection
+from core.devices.phone import Phone, serialize_phone_collection
+from core.devices.phone_repository import PhoneRepository
 from core.entrypoint import ModelEntrypoint
 from core.signals import (
     AdbServerStartedPayload,
@@ -21,20 +25,22 @@ from core.signals import (
     SimulationRestoredPayload,
 )
 from core.simulation import Simulation, SimulationRepository
+from core.tests.phone_test_factory import make_phone
 from core.work import startup_work
+from core.work.refresh_known_devices_work import phones_from_adb_listing
 from core.work.startup_work import StartupCoreRuntimeWork, StartupOutcome
 
 
-class KnownDevicesCountingMockAdbServer(MockAdbServer):
+class ConnectionListingCountingMockAdbServer(MockAdbServer):
     """Mock server variant that counts ADB device list calls."""
 
     def __init__(self, *, state: MockAdbState) -> None:
-        self.get_known_devices_calls = 0
+        self.list_connections_calls = 0
         super().__init__(state=state)
 
-    def get_known_devices(self) -> list[Phone]:
-        self.get_known_devices_calls += 1
-        return super().get_known_devices()
+    def list_connections(self) -> list[AdbListedConnection]:
+        self.list_connections_calls += 1
+        return super().list_connections()
 
 
 @pytest.fixture
@@ -111,9 +117,9 @@ def test_start_adb_server_checks_binary_before_constructing_server(
         def start(self) -> None:
             calls.append("start")
 
-        def get_known_devices(self) -> list[Phone]:
-            calls.append("get_known_devices")
-            return [Phone(id="device-1", state="device")]
+        def list_connections(self) -> list[AdbListedConnection]:
+            calls.append("list_connections")
+            return []
 
         def refresh_mdns_availability(self) -> bool:
             calls.append("refresh_mdns_availability")
@@ -148,11 +154,10 @@ def test_start_adb_server_checks_binary_before_constructing_server(
         "version",
         "construct",
         "start",
-        "get_known_devices",
         "refresh_mdns_availability",
         "refresh_network_availability",
     ]
-    assert [phone.id for phone in server.paired_devices] == ["device-1"]
+    assert list(server.paired_devices) == []
 
 
 def test_start_adb_server_rejects_binary_version_mismatch(
@@ -203,15 +208,15 @@ def test_startup_mock_enriches_devices(
     assert phone.descriptor.android_api_level is not None
 
 
-def test_startup_reuses_server_paired_devices_after_start(
+def test_startup_lists_once_after_server_and_client_start(
     application_paths: ApplicationPaths,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     state = MockAdbState(seed=909, initial_devices=2)
-    server = KnownDevicesCountingMockAdbServer(state=state)
+    server = ConnectionListingCountingMockAdbServer(state=state)
     client = MockAdbClient(state=state)
     startup_work._initialize_adb_server(server)
-    assert server.get_known_devices_calls == 1
+    assert server.list_connections_calls == 0
 
     monkeypatch.setattr(startup_work, "_start_adb_server", lambda _path: server)
     monkeypatch.setattr(
@@ -222,10 +227,90 @@ def test_startup_reuses_server_paired_devices_after_start(
 
     outcome = _startup_work(application_paths, use_mock_adb=False).run()
 
-    assert server.get_known_devices_calls == 1
+    assert server.list_connections_calls == 1
     assert outcome.devices == list(server.paired_devices)
     assert len(outcome.devices) == 2
     assert all(phone.descriptor.manufacturer.strip() for phone in outcome.devices)
+
+
+def test_startup_groups_usb_and_wifi_before_repository_registration(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One handset on two transports remains one canonical phone at startup."""
+    state = MockAdbState(seed=909, initial_devices=1)
+    wifi_id = state._ordered_ids[0]
+    profile = state._profiles[wifi_id]
+    usb_id = "USB-1"
+    state._profiles[usb_id] = replace(profile, transport_id=99)
+    state._ordered_ids.insert(0, usb_id)
+    server = MockAdbServer(state=state)
+    client = MockAdbClient(state=state)
+    previous = Phone(
+        AdbConnection.observed("previous-usb", state="device"),
+        hardware_serial=profile.ro_serialno,
+    )
+    simulations = SimulationRepository(application_paths.simulations_dir)
+    simulations.add(Simulation(id="sim-1", device=previous, active=True))
+    simulations.write_all()
+    monkeypatch.setattr(startup_work, "_start_adb_server", lambda _path: server)
+    monkeypatch.setattr(startup_work, "_create_adb_client", lambda _path: client)
+
+    outcome = _startup_work(application_paths, use_mock_adb=False).run()
+
+    assert len(outcome.devices) == 1
+    canonical = outcome.devices[0]
+    assert server.paired_devices.get(canonical.id) is canonical
+    assert {connection.id for connection in canonical.connections} == {usb_id, wifi_id}
+    assert server.paired_devices.get_by_connection_id(usb_id) is canonical
+    assert server.paired_devices.get_by_connection_id(wifi_id) is canonical
+    assert canonical.target_connection is not None
+    assert canonical.target_connection.id == usb_id
+    assert len(outcome.simulations) == 1
+    assert outcome.simulations[0].device is canonical
+
+    model = ModelEntrypoint(paths=application_paths)
+    updates: list[DevicesUpdatedPayload] = []
+
+    def capture_update(payload: DevicesUpdatedPayload) -> None:
+        updates.append(payload)
+
+    model.signal_bus.subscribe(CoreSignals.DEVICES_UPDATED, capture_update)
+    StartupCoreRuntimeWork.apply_main_thread(model, outcome)
+    assert len(updates) == 1
+    assert len(updates[0].devices) == 1
+
+
+def test_startup_conflict_does_not_publish_devices(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Contradictory endpoint ownership aborts before model assignment."""
+    state = MockAdbState(seed=910, initial_devices=0)
+    state.ensure_profile_for_id("usb-1").ro_serialno = "SERIAL-OTHER"
+    server = MockAdbServer(state=state)
+    canonical = make_phone(
+        id="usb-1", state="device", hardware_serial="SERIAL-ORIGINAL"
+    )
+    server.paired_devices.add(canonical)
+    before = canonical.serialize()
+    monkeypatch.setattr(startup_work, "_start_adb_server", lambda _path: server)
+    monkeypatch.setattr(
+        startup_work, "_create_adb_client", lambda _path: MockAdbClient(state=state)
+    )
+    model = ModelEntrypoint(paths=application_paths)
+    emitted: list[CoreSignal[Any]] = []
+    model.emit_core_signal = lambda signal, payload: emitted.append(signal)  # type: ignore[method-assign]
+
+    with pytest.raises(ValueError, match="conflict") as error:
+        _startup_work(application_paths, use_mock_adb=False).run()
+    StartupCoreRuntimeWork.apply_failure_main_thread(model, error.value)
+
+    assert server.paired_devices.get(canonical.id) is canonical
+    assert canonical.serialize() == before
+    assert model.adb_server is None
+    assert CoreSignals.ADB_SERVER_STARTED not in emitted
+    assert CoreSignals.DEVICES_UPDATED not in emitted
 
 
 def test_startup_run_loads_persisted_simulations_for_paired_devices(
@@ -314,7 +399,7 @@ def test_startup_apply_restores_last_active_device_after_adb_id_rebind(
     application_paths: ApplicationPaths,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    phone = Phone(
+    phone = make_phone(
         id="device-old",
         name="Pixel",
         os="14",
@@ -327,14 +412,15 @@ def test_startup_apply_restores_last_active_device_after_adb_id_rebind(
     repository.last_active_device_id = phone.id
     repository.write_all()
 
-    rebound_phone = Phone(
+    rebound_phone = make_phone(
         id="device-new",
         name=phone.name,
         state="device",
         hardware_serial=phone.hardware_serial,
     )
-    rebound_phone.descriptor.os = phone.os
+    rebound_phone.os = phone.os
     rebound_state = MockAdbState(seed=222, initial_devices=0)
+    rebound_state.ensure_profile_for_id("device-new")
     rebound_server = MockAdbServer(state=rebound_state)
     rebound_server.paired_devices.add(rebound_phone)
     rebound_client = MockAdbClient(state=rebound_state)
@@ -380,7 +466,7 @@ def test_startup_apply_skips_last_active_device_when_offline(
     monkeypatch.setattr(startup_work, "mock_adb_seed_from_env", lambda: 111)
     first_outcome = _startup_work(application_paths, use_mock_adb=True).run()
     phone = first_outcome.devices[0]
-    phone.state = "offline"
+    phone.add_connection(replace(phone.connections[0], state="offline"))
     repository = SimulationRepository(application_paths.simulations_dir)
     simulation = Simulation(id="sim-1", device=phone, active=True)
     repository.add(simulation)
@@ -391,7 +477,7 @@ def test_startup_apply_skips_last_active_device_when_offline(
     assert second_outcome.adb_server is not None
     paired_phone = second_outcome.adb_server.paired_devices.get(phone.id)
     assert paired_phone is not None
-    paired_phone.state = "offline"
+    paired_phone.add_connection(replace(paired_phone.connections[0], state="offline"))
 
     model_entrypoint = ModelEntrypoint(paths=application_paths)
     simulation_created: list[str] = []
@@ -417,7 +503,7 @@ def test_startup_apply_binds_mock_runtime_and_emits_startup_signals(
     state = MockAdbState(seed=111, initial_devices=1)
     server = MockAdbServer(state=state)
     client = MockAdbClient(state=state)
-    devices = server.get_known_devices()
+    devices = phones_from_adb_listing(server.list_connections())
     model_entrypoint = ModelEntrypoint(paths=application_paths)
     emitted: list[tuple[CoreSignal[Any], object]] = []
     model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
@@ -448,12 +534,12 @@ def test_startup_apply_binds_mock_runtime_and_emits_startup_signals(
 def test_startup_apply_restores_persisted_simulations(
     application_paths: ApplicationPaths,
 ) -> None:
-    phone = Phone(id="device-1", state="device", model="Pixel")
+    phone = make_phone(id="device-1", state="device", model="Pixel")
     simulation = Simulation(id="sim-1", device=phone, active=True)
     state = MockAdbState(seed=111, initial_devices=1)
     server = MockAdbServer(state=state)
     client = MockAdbClient(state=state)
-    devices = server.get_known_devices()
+    devices = phones_from_adb_listing(server.list_connections())
     model_entrypoint = ModelEntrypoint(paths=application_paths)
 
     StartupCoreRuntimeWork.apply_main_thread(

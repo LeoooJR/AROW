@@ -26,17 +26,18 @@ sequenceDiagram
         Runner->>Entrypoint: refresh_known_devices() in worker thread
         Entrypoint->>Work: construct(ADB runtime) and run()
         Work->>Work: preflight server and client
-        Work->>Work: list devices and enrich targetable phones
+        Work->>Work: list AdbListedConnection rows
+        Work->>Work: construct and enrich provisional Phone candidates
         alt worker succeeds
             Work-->>Runner: RefreshKnownDevicesOutcome(devices)
             Runner->>Entrypoint: apply_result(outcome) on main thread
             Entrypoint->>Work: apply_main_thread(entrypoint, outcome)
             Work->>Entrypoint: reconcile_paired_devices(devices)
-            alt repository changed
+            alt repository or active connection timestamp changed
                 Work->>Bus: emit DEVICES_UPDATED
                 Bus-->>Controller: devices and ID rebindings
                 Controller-->>View: forward devices update
-            else no effective change
+            else unchanged inactive or exact snapshot
                 Work->>Work: return without emitting
             end
         else listing or preflight fails
@@ -50,3 +51,5 @@ sequenceDiagram
 
 Shell property reads are best-effort inside `AdbClient`; degraded enrichment can
 still produce a successful outcome. Device listing failures fail the job.
+The worker returns phone candidates, not canonical repository instances; the
+main-thread reconciliation decides which endpoints belong to each handset.

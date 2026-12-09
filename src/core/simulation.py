@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Final, Iterable
 
 from core.collection import Repository
-from core.devices.phone import Phone, PhoneRepository
-from core.devices.stable_key import StableKey
+from core.devices.phone import Phone
+from core.devices.phone_repository import PhoneRepository
+from core.devices.stable_key import FirstTierStableKey, StableKey
 from core.geo.location import Location
 from core.payload import Payload
 from logger import logger
@@ -338,13 +339,7 @@ class SimulationDiskStore:
         Simulations whose device is not in ``devices`` are deleted from disk.
         """
         loaded: list[Simulation] = []
-        paired_by_stable_key = {
-            stable_key: paired
-            for paired in devices
-            for stable_key in [(paired.stable_key or "").strip()]
-            if (parsed_key := StableKey.from_value(stable_key)) is not None
-            and parsed_key.is_collision_resistant()
-        }
+        paired_by_stable_identity = devices.index_by_stable_identity()
         for simulation_id in self._index_simulation_ids:
             try:
                 simulation = self._load_simulation_from_disk(simulation_id)
@@ -366,13 +361,21 @@ class SimulationDiskStore:
                 )
                 self._delete_persisted_simulation_dir(simulation_id)
                 continue
-            persisted_device_id = simulation.device.id
+            persisted_device_id = simulation.device.identity.value
             paired_device = devices.get(persisted_device_id)
             if paired_device is None:
-                stable_key = (simulation.device.stable_key or "").strip()
-                parsed_key = StableKey.from_value(stable_key)
-                if parsed_key is not None and parsed_key.is_collision_resistant():
-                    paired_device = paired_by_stable_key.get(stable_key)
+                paired_device = next(
+                    (
+                        devices.get_by_connection_id(connection.id)
+                        for connection in simulation.device.connections
+                        if devices.get_by_connection_id(connection.id) is not None
+                    ),
+                    None,
+                )
+            if paired_device is None:
+                stable_identity = StableKey.from_value(simulation.device.stable_key)
+                if isinstance(stable_identity, FirstTierStableKey):
+                    paired_device = paired_by_stable_identity.get(stable_identity)
             if paired_device is None:
                 logger.info(
                     "Persisted simulation deleted because its device is unavailable",
@@ -381,17 +384,22 @@ class SimulationDiskStore:
                 )
                 self._delete_persisted_simulation_dir(simulation_id)
                 continue
+            persisted_connection_ids = {
+                connection.id for connection in simulation.device.connections
+            }
             simulation.device = paired_device
-            if (
-                self._last_active_device_id == persisted_device_id
-            ):  # Simulation is linked to last active device
+            if self._last_active_device_id in {
+                persisted_device_id,
+                *persisted_connection_ids,
+            }:
                 self._last_active_device_id = (
-                    paired_device.id
+                    paired_device.identity.value
                 )  # Update the last active device id
             loaded.append(simulation)
         if (
             self._last_active_device_id is not None
             and devices.get(self._last_active_device_id) is None
+            and devices.get_by_connection_id(self._last_active_device_id) is None
         ):
             logger.info(
                 "Last active device cleared because it is not paired",
@@ -548,8 +556,19 @@ class SimulationRepository(Repository[Simulation]):
         """Write all simulations and the index."""
         self._store.write_all(self, self._last_active_device_id)
 
-    def add(self, item: Simulation) -> None:
-        """Add a simulation to the repository."""
+    def add(self, item: Simulation) -> bool:
+        """Add a simulation and persist its artifacts.
+
+        Args:
+            item: Simulation instance to own and persist.
+
+        Returns:
+            ``True`` after insertion and persistence complete.
+
+        Raises:
+            ValueError: If the identifier is already stored.
+            OSError: If writing persisted artifacts fails.
+        """
         super().add(item)
         simulation_dir = self.simulation_dir(item.id)
         simulation_dir.mkdir(parents=True, exist_ok=True)
@@ -558,9 +577,22 @@ class SimulationRepository(Repository[Simulation]):
             f.write(f"Simulation {item.id} created at {datetime.now().isoformat()}\n")
         self.write_simulation(item)
         self.write_index()
+        return True
 
-    def remove(self, item: Simulation) -> None:
-        """Remove a simulation from the repository."""
+    def remove(self, item: Simulation) -> bool:
+        """Remove a simulation and delete its persisted directory.
+
+        Args:
+            item: Exact canonical simulation instance to remove.
+
+        Returns:
+            ``True`` after removal and persistence updates complete.
+
+        Raises:
+            ValueError: If the exact instance is not owned.
+            OSError: If deleting artifacts or updating the index fails.
+        """
         super().remove(item)
         self._store.delete_simulation_dir(item.id)
         self.write_index()
+        return True

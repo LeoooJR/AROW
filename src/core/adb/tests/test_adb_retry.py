@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from tenacity import stop_after_attempt, wait_none
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.client import AdbClient
 from core.adb.command import (
@@ -27,7 +28,6 @@ from core.adb.retry import (
     retry_profile_for,
 )
 from core.adb.server import AdbServer
-from core.devices.phone import Phone
 
 
 def _fast_profile(command: AdbCommandSpec[object]) -> _AdbRetryProfile:
@@ -135,7 +135,7 @@ class TestAdbClientExecuteRetry:
 
         result = adb_client._execute(
             AdbCommands.GET_PRODUCT_MODEL.invoke(),
-            Phone(id="abc123", state="device"),
+            AdbConnection.observed("abc123", state="device"),
         )
 
         assert result.status == AdbCommandResultStatus.SUCCESS
@@ -163,7 +163,7 @@ class TestAdbClientExecuteRetry:
             return _completed_process(argv, returncode=0, stdout="ok\n")
 
         monkeypatch.setattr(subprocess, "run", fake_run)
-        result = adb_client._execute(AdbCommands.GET_DEVICES.invoke())
+        result = adb_client._execute(AdbCommands.LIST_CONNECTIONS.invoke())
         assert calls["count"] == 3
         assert result.status == AdbCommandResultStatus.SUCCESS
         assert result.return_code == 0
@@ -197,7 +197,7 @@ class TestAdbClientExecuteRetry:
 
         result = adb_client._execute(
             AdbCommands.GET_PRODUCT_MODEL.invoke(),
-            Phone(id="abc123", state="device"),
+            AdbConnection.observed("abc123", state="device"),
         )
 
         assert result.status == AdbCommandResultStatus.TRANSIENT_ERROR
@@ -209,7 +209,7 @@ class TestAdbClientExecuteRetry:
         )
         history_entries = list(adb_client.history.values())
         assert [entry[0] for entry in history_entries] == [
-            AdbCommands.GET_DEVICES,
+            AdbCommands.LIST_CONNECTIONS,
             AdbCommands.GET_PRODUCT_MODEL,
         ]
         assert history_entries[-1][1] == result
@@ -242,7 +242,7 @@ class TestAdbClientExecuteRetry:
 
         result = adb_client._execute(
             AdbCommands.SEND_NOTIFICATION.invoke("-t", "Title", "-m", "Message"),
-            Phone(id="abc123", state="device"),
+            AdbConnection.observed("abc123", state="device"),
         )
 
         assert result.status == AdbCommandResultStatus.ERROR
@@ -280,7 +280,7 @@ class TestAdbClientExecuteRetry:
             AdbClientException,
             match="target device remains listed by ADB with state 'unauthorized'",
         ):
-            adb_client.status(Phone(id="abc123", state="device"))
+            adb_client.status(AdbConnection.observed("abc123", state="device"))
 
     def test_targeted_failure_reports_device_is_no_longer_listed(
         self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
@@ -311,7 +311,7 @@ class TestAdbClientExecuteRetry:
 
         result = adb_client._execute(
             AdbCommands.GET_PRODUCT_MODEL.invoke(),
-            Phone(id="abc123", state="device"),
+            AdbConnection.observed("abc123", state="device"),
         )
 
         assert "target device is no longer listed by ADB" in result.error
@@ -345,7 +345,7 @@ class TestAdbClientExecuteRetry:
 
         result = adb_client._execute(
             AdbCommands.GET_PRODUCT_MODEL.invoke(),
-            Phone(id="abc123", state="device"),
+            AdbConnection.observed("abc123", state="device"),
         )
 
         assert len(calls) == 2
@@ -395,7 +395,7 @@ class TestAdbClientExecuteRetry:
 
         monkeypatch.setattr(subprocess, "run", fake_run)
         with pytest.raises(AdbClientException, match="Failed to run ADB binary"):
-            adb_client._execute(AdbCommands.GET_DEVICES.invoke())
+            adb_client._execute(AdbCommands.LIST_CONNECTIONS.invoke())
         assert calls["count"] == 1
 
     def test_targeted_oserror_preserves_exception_chain_after_failed_probe(
@@ -417,7 +417,7 @@ class TestAdbClientExecuteRetry:
         with pytest.raises(AdbClientException) as exc_info:
             adb_client._execute(
                 AdbCommands.GET_PRODUCT_MODEL.invoke(),
-                Phone(id="abc123", state="device"),
+                AdbConnection.observed("abc123", state="device"),
             )
 
         assert calls["count"] == 2
@@ -442,7 +442,7 @@ class TestAdbClientExecuteRetry:
             raise subprocess.TimeoutExpired(cmd=argv, timeout=timeout)
 
         monkeypatch.setattr(subprocess, "run", fake_run)
-        result = adb_client._execute(AdbCommands.GET_DEVICES.invoke())
+        result = adb_client._execute(AdbCommands.LIST_CONNECTIONS.invoke())
         assert calls["count"] == 3
         assert result.status == AdbCommandResultStatus.TIMEOUT
         assert "timed out" in result.error
@@ -452,7 +452,7 @@ class TestAdbClientExecuteRetry:
     ) -> None:
         def fake_execute(
             invocation: AdbCommandInvocation[object],
-            phone: Phone | None = None,
+            connection: AdbConnection | None = None,
         ) -> AdbCommandResult:
             return AdbCommandResult(
                 status=AdbCommandResultStatus.ERROR,
@@ -469,7 +469,7 @@ class TestAdbClientExecuteRetry:
         self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def fake_execute(
-            invocation: AdbCommandInvocation[object], phone: Phone
+            invocation: AdbCommandInvocation[object], connection: AdbConnection
         ) -> AdbCommandResult:
             return AdbCommandResult(
                 status=AdbCommandResultStatus.TRANSIENT_ERROR,
@@ -479,7 +479,12 @@ class TestAdbClientExecuteRetry:
             )
 
         monkeypatch.setattr(adb_client, "_execute", fake_execute)
-        assert adb_client.get_product_model(Phone(id="abc123", state="device")) == ""
+        assert (
+            adb_client.get_product_model(
+                AdbConnection.observed("abc123", state="device")
+            )
+            == ""
+        )
 
 
 class TestAdbServerExecuteRetry:
@@ -527,7 +532,7 @@ class TestAdbServerExecuteRetry:
             return _completed_process(argv, returncode=1, stderr="unauthorized")
 
         monkeypatch.setattr(subprocess, "run", fake_run)
-        result = adb_server._execute(AdbCommands.GET_DEVICES.invoke())
+        result = adb_server._execute(AdbCommands.LIST_CONNECTIONS.invoke())
         assert calls["count"] == 1
         assert result.status == AdbCommandResultStatus.ERROR
         assert result.error == "unauthorized"
@@ -547,7 +552,7 @@ class TestAdbServerExecuteRetry:
             return _completed_process(argv, returncode=1, stderr="device offline")
 
         monkeypatch.setattr(subprocess, "run", fake_run)
-        result = adb_server._execute(AdbCommands.GET_DEVICES.invoke())
+        result = adb_server._execute(AdbCommands.LIST_CONNECTIONS.invoke())
         assert calls["count"] == 3
         assert result.status == AdbCommandResultStatus.TRANSIENT_ERROR
         assert result.error == "device offline"

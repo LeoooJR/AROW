@@ -236,16 +236,32 @@ class AuthenticateDeviceWork(CoreRuntimeWork[AuthentificateDeviceOutcome]):
     ) -> None:
         """Emit successful authentification on the core bus (Qt main thread only)."""
         registration_entrypoint = cast(DeviceRegistrationEntrypoint, model_entrypoint)
+        try:
+            canonical = registration_entrypoint.register_paired_device(
+                outcome.success_phone
+            )
+        except (AttributeError, ValueError) as error:
+            logger.error(
+                "Paired phone could not be registered",
+                device_id=outcome.success_phone.identity.value,
+                error=str(error),
+            )
+            AuthenticateDeviceWork.emit_generic_error(
+                model_entrypoint,
+                source="AuthenticateDeviceWork",
+                message=str(error),
+                error=error,
+            )
+            return
         logger.info(
             "Device paired",
-            device_id=outcome.success_phone.id,
-            device_name=outcome.success_phone.name,
+            device_id=canonical.identity.value,
+            device_name=canonical.name,
         )
-        registration_entrypoint.register_paired_device(outcome.success_phone)
         registration_entrypoint.emit_core_signal(
             CoreSignals.DEVICE_AUTHENTIFICATION_SUCCEEDED,
             DeviceAuthentificationSucceededPayload(
-                device=outcome.success_phone.serialize(json_compatible=False),
+                device=canonical.serialize(json_compatible=False),
             ),
         )
 

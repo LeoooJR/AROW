@@ -16,6 +16,7 @@ import pytest
 
 import core.adb.binary as adb_binary_module
 from core import ADB_BINARY_BUILD_NUMBER, ADB_BINARY_BUILD_VERSION, ADB_BINARY_VERSION
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
 from core.adb.client import AdbClient
 from core.adb.command import (
@@ -45,7 +46,7 @@ class TestAdbCommandSpecification:
     """Canonical command specifications and invocations."""
 
     def test_specification_is_immutable_and_hashable(self) -> None:
-        command = AdbCommands.GET_DEVICES
+        command = AdbCommands.LIST_CONNECTIONS
 
         assert command.argv == ("devices", "-l")
         assert hash(command) == hash(command)
@@ -72,7 +73,7 @@ class TestAdbCommandSpecification:
             "-m",
             "Board now",
         ]
-        assert AdbCommands.GET_DEVICES.invoke().argv(adb_binary_path) == [
+        assert AdbCommands.LIST_CONNECTIONS.invoke().argv(adb_binary_path) == [
             str(adb_binary_path),
             "devices",
             "-l",
@@ -161,7 +162,9 @@ class TestAdbServerStartSuccess:
         self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """start() records only the daemon lifecycle command."""
-        phone = Phone(id="abc123", name="device:Pixel", state="device")
+        phone = Phone(
+            AdbConnection.observed("abc123", state="device"), name="device:Pixel"
+        )
         server.paired_devices.add(phone)
 
         def fake_execute(
@@ -179,12 +182,12 @@ class TestAdbServerStartSuccess:
         monkeypatch.setattr(server, "_execute", fake_execute)
         monkeypatch.setattr(
             server,
-            "get_known_devices",
+            "list_connections",
             lambda: pytest.fail("start must not discover devices"),
         )
         server.start()
 
-        assert server.paired_devices.get("abc123") is phone
+        assert server.paired_devices.get(phone.id) is phone
         assert server.get_last_command() is AdbCommands.START_SERVER
         last_result = server.get_last_command_result()
         assert last_result.status == AdbCommandResultStatus.SUCCESS
@@ -193,7 +196,9 @@ class TestAdbServerStartSuccess:
         self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """restart() performs daemon lifecycle commands without device discovery."""
-        phone = Phone(id="abc123", name="device:Pixel", state="device")
+        phone = Phone(
+            AdbConnection.observed("abc123", state="device"), name="device:Pixel"
+        )
         server.paired_devices.add(phone)
         calls: list[AdbCommandSpec[object]] = []
 
@@ -211,14 +216,14 @@ class TestAdbServerStartSuccess:
         monkeypatch.setattr(server, "_execute", fake_execute)
         monkeypatch.setattr(
             server,
-            "get_known_devices",
+            "list_connections",
             lambda: pytest.fail("restart must not discover devices"),
         )
 
         server.restart()
 
         assert calls == [AdbCommands.KILL_SERVER, AdbCommands.START_SERVER]
-        assert server.paired_devices.get("abc123") is phone
+        assert server.paired_devices.get(phone.id) is phone
 
     def test_refresh_mdns_availability_sets_property_on_success(
         self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
@@ -356,24 +361,25 @@ class TestAdbClientDeviceStatus:
         from core.adb.client import AdbClient
 
         client = AdbClient(adb_binary)
-        phone = Phone(id="abc123", state="device")
+        phone = Phone(AdbConnection.observed("abc123", state="device"))
+        connection = phone.connections[0]
 
         def fake_execute(
             invocation: AdbCommandInvocation[object],
-            target_phone: Phone | None = None,
+            target_connection: AdbConnection | None = None,
         ) -> AdbCommandResult:
-            assert target_phone is phone
+            assert target_connection is connection
             assert invocation.spec is AdbCommands.STATUS
             return AdbCommandResult(
                 status=AdbCommandResultStatus.SUCCESS,
                 output="device\n",
                 error="",
                 return_code=0,
-                phone=target_phone,
+                connection=target_connection,
             )
 
         monkeypatch.setattr(client, "_execute", fake_execute)
-        assert client.status(phone) == "device"
+        assert client.status(connection) == "device"
 
     def test_status_command_describes_device_state_not_server(self) -> None:
         status = AdbCommands.STATUS
@@ -625,7 +631,7 @@ class TestAdbServerExecuteResult:
         result = server._execute(AdbCommands.START_SERVER.invoke())
         assert result.status == AdbCommandResultStatus.SUCCESS
         assert result.return_code == 0
-        assert result.phone is None
+        assert result.connection is None
         assert result.time is not None
         assert "daemon started successfully" in result.output
 
@@ -645,10 +651,10 @@ class TestAdbServerExecuteResult:
         server._execute(AdbCommands.START_SERVER.invoke())
         assert len(server.history) >= 2
 
-    def test_get_known_devices_skips_malformed_output(
+    def test_list_connections_skips_malformed_output(
         self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """get_known_devices ignores blank and malformed lines."""
+        """list_connections ignores blank and malformed lines."""
         output = "\n".join(
             [
                 "List of devices attached",
@@ -669,8 +675,8 @@ class TestAdbServerExecuteResult:
             )
 
         monkeypatch.setattr(server, "_execute", fake_execute)
-        devices = server.get_known_devices()
-        assert [device.descriptor.id for device in devices] == ["abc123"]
+        devices = server.list_connections()
+        assert [device.connection.id for device in devices] == ["abc123"]
 
     def test_remove_from_history_removes_matching_commands(
         self, server: AdbServer
@@ -738,7 +744,7 @@ class TestAdbClientHistory:
 
         for _ in range(ADB_HISTORY_MAX_ENTRIES + 3):
             client.add_to_history(
-                AdbCommands.GET_DEVICES,
+                AdbCommands.LIST_CONNECTIONS,
                 AdbCommandResult(status=AdbCommandResultStatus.SUCCESS),
             )
 
@@ -754,7 +760,7 @@ class TestAdbClientHistory:
             [
                 (
                     datetime.datetime(2026, 1, 1, 10, 0, 0),
-                    (AdbCommands.GET_DEVICES, devices_result),
+                    (AdbCommands.LIST_CONNECTIONS, devices_result),
                 ),
                 (
                     datetime.datetime(2026, 1, 1, 10, 0, 1),
@@ -762,12 +768,12 @@ class TestAdbClientHistory:
                 ),
                 (
                     datetime.datetime(2026, 1, 1, 10, 0, 2),
-                    (AdbCommands.GET_DEVICES, devices_result),
+                    (AdbCommands.LIST_CONNECTIONS, devices_result),
                 ),
             ]
         )
 
-        client.remove_from_history(AdbCommands.GET_DEVICES)
+        client.remove_from_history(AdbCommands.LIST_CONNECTIONS)
 
         assert list(client.history.values()) == [(AdbCommands.PAIR, pair_result)]
 
@@ -785,7 +791,7 @@ class TestAdbClientHistory:
             ]
         )
 
-        client.remove_from_history(AdbCommands.GET_DEVICES)
+        client.remove_from_history(AdbCommands.LIST_CONNECTIONS)
 
         assert list(client.history.values()) == [(AdbCommands.PAIR, result)]
 
@@ -809,14 +815,15 @@ class TestAdbClientSendNotification:
     ) -> None:
         """Notification title/message are passed as argv values, not shell-quoted."""
         client = AdbClient(adb_binary)
-        phone = Phone(id="abc123", name="Pixel", state="device")
-        calls: list[tuple[AdbCommandInvocation[object], Phone | None]] = []
+        phone = Phone(AdbConnection.observed("abc123", state="device"), name="Pixel")
+        connection = phone.connections[0]
+        calls: list[tuple[AdbCommandInvocation[object], AdbConnection | None]] = []
 
         def fake_execute(
             invocation: AdbCommandInvocation[object],
-            phone_arg: Phone | None = None,
+            connection_arg: AdbConnection | None = None,
         ) -> AdbCommandResult:
-            calls.append((invocation, phone_arg))
+            calls.append((invocation, connection_arg))
             return AdbCommandResult(
                 status=AdbCommandResultStatus.SUCCESS,
                 output="posting:\n",
@@ -826,13 +833,13 @@ class TestAdbClientSendNotification:
 
         monkeypatch.setattr(client, "_execute", fake_execute)
 
-        assert client.send_notification(phone, "Hello there", "it's ready") is True
+        assert client.send_notification(connection, "Hello there", "it's ready") is True
         assert calls == [
             (
                 AdbCommands.SEND_NOTIFICATION.invoke(
                     "-t", "Hello there", "-m", "it's ready"
                 ),
-                phone,
+                connection,
             )
         ]
 
@@ -868,6 +875,6 @@ class TestAdbLogRedaction:
 
     def test_sensitive_output_preview_is_redacted(self) -> None:
         output = "adb-secret-device device product:x model:y device:z transport_id:1"
-        assert _log_safe_output_preview(output, AdbCommands.GET_DEVICES) == (
+        assert _log_safe_output_preview(output, AdbCommands.LIST_CONNECTIONS) == (
             "<redacted>"
         )

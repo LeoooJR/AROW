@@ -22,6 +22,7 @@ from core.adb.binary import AdbBinary
 from core.adb.client import AdbClient
 from core.adb.server import AdbServer
 from core.devices.phone import Phone, serialize_phone_collection
+from core.devices.reconciliation import ReconciliationEngine
 from core.entrypoint_protocol import CoreSignalEmitter, StartupRuntimeEntrypoint
 from core.exceptions import CoreException
 from core.signals import (
@@ -32,7 +33,10 @@ from core.signals import (
 from core.simulation import PersistedSimulationState, Simulation, SimulationDiskStore
 from core.work.core_runtime_work import CoreRuntimeWork, CoreRuntimeWorkOutcome
 from core.work.helper import preflight
-from core.work.refresh_known_devices_work import enrich_phones_with_adb_shell_properties
+from core.work.refresh_known_devices_work import (
+    enrich_phones_with_adb_shell_properties,
+    phones_from_adb_listing,
+)
 from logger import logger
 
 
@@ -77,8 +81,6 @@ def _validate_frozen_adb_binary_version(
 def _initialize_adb_server(adb_server: AdbServer) -> None:
     """Run the explicit ADB startup sequence on a freshly constructed server."""
     adb_server.start()
-    for device in adb_server.get_known_devices():
-        adb_server.paired_devices.add(device)
     adb_server.refresh_mdns_availability()
     adb_server.refresh_network_availability()
 
@@ -159,7 +161,7 @@ class StartupOutcome(CoreRuntimeWorkOutcome):
 
 class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
     """
-    Worker job: start ADB server/client, list devices, enrich phones from ADB shell properties.
+    Worker job: start ADB, enrich listed endpoints, and reconcile physical phones.
 
     Apply path owns model server/client fields and emits on the core bus.
     """
@@ -185,8 +187,8 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
     @preflight()
     def run(self) -> StartupOutcome:
         """
-        Start ADB server and client, snapshot paired devices, and enrich phones
-        from ADB shell properties (AsyncRunner worker thread).
+        Start ADB server and client, list endpoint observations, enrich phone
+        candidates, and reconcile them before loading simulations.
 
         Chooses mock vs real ADB from the mode resolved by ``ModelEntrypoint``.
         Real path resolves the packaged binary, starts :class:`~core.adb.server.AdbServer`,
@@ -194,6 +196,8 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
         :class:`~core.adb.adb_mock.MockAdbServer` / :class:`~core.adb.adb_mock.MockAdbClient`.
         Shell enrichment is best-effort: ADB shell read failures are logged and
         swallowed inside the client, so this method still returns an outcome.
+        Contradictory physical-identity evidence aborts before the startup
+        runtime is assigned to the model.
 
         Returns:
             StartupOutcome: ``adb_server``, ``adb_client``, and ``devices`` for
@@ -239,8 +243,10 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
         else:
             adb_server = _start_adb_server(self._adb_binary_path)
             adb_client = _create_adb_client(self._adb_binary_path)
-        devices = list(adb_server.paired_devices)
+        devices = phones_from_adb_listing(adb_server.list_connections())
         enrich_phones_with_adb_shell_properties(adb_client, devices)
+        ReconciliationEngine().reconcile(adb_server.paired_devices, devices)
+        devices = list(adb_server.paired_devices)
         persisted_state: PersistedSimulationState = SimulationDiskStore(
             self._simulations_dir
         ).load_for_devices(adb_server.paired_devices)
@@ -287,7 +293,10 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
                 if result.adb_server is not None
                 else None
             )
-            if paired_device is not None and paired_device.state == "device":
+            if (
+                paired_device is not None
+                and paired_device.target_connection is not None
+            ):
                 try:
                     startup_entrypoint.create_simulation(result.last_active_device_id)
                 except (AttributeError, ValueError) as error:

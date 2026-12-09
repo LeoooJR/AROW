@@ -9,7 +9,9 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Callable, Final, Generic, TypeVar
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
+from core.adb.listing import AdbListedConnection
 from core.adb.parser import (
     ShellEnrichmentProperties,
     parse_battery,
@@ -104,8 +106,9 @@ class AdbCommandResult:
         metadata={"description": "The status of the command execution"},
         default=AdbCommandResultStatus.UNKNOWN_ERROR,
     )
-    phone: Phone | None = field(
-        metadata={"description": "The phone the command was executed on"}, default=None
+    connection: AdbConnection | None = field(
+        metadata={"description": "The ADB connection the command targeted"},
+        default=None,
     )
     time: datetime.datetime = field(
         metadata={"description": "The time the command was executed"},
@@ -146,9 +149,9 @@ class AdbCommands:
         parser=parse_stripped_output,
         retry_policy=AdbRetryPolicy.DAEMON,
     )
-    GET_DEVICES: Final[AdbCommandSpec[list[Phone]]] = AdbCommandSpec(
-        name="Get devices",
-        description="Get the devices",
+    LIST_CONNECTIONS: Final[AdbCommandSpec[list[AdbListedConnection]]] = AdbCommandSpec(
+        name="List ADB connections",
+        description="List observed ADB connections",
         argv=("devices", "-l"),
         parser=parse_devices,
         retry_policy=AdbRetryPolicy.DAEMON,

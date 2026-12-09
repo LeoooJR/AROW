@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
+from core.adb.listing import AdbListedConnection
 from core.work.authentificate_device_work import (
     AuthenticateDeviceWork,
     DeviceAuthentificationError,
@@ -27,11 +28,11 @@ def test_refresh_work_preflight_blocks_before_device_listing(
     monkeypatch.setattr(server, "is_server_running", lambda: False)
     list_calls: list[None] = []
 
-    def fake_get_known_devices() -> list[object]:
+    def fake_list_connections() -> list[AdbListedConnection]:
         list_calls.append(None)
         return []
 
-    monkeypatch.setattr(server, "get_known_devices", fake_get_known_devices)
+    monkeypatch.setattr(server, "list_connections", fake_list_connections)
 
     with pytest.raises(
         RefreshKnownDevicesError,

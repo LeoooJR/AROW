@@ -20,6 +20,8 @@ from core.adb.adb_mock import (
 from core.adb.binary import AdbBinary
 from core.adb.command import AdbCommands, AdbCommandSpec, AdbRetryPolicy
 from core.adb.exceptions import AdbClientException
+from core.adb.listing import AdbListedConnection
+from core.devices.phone import Phone
 from core.entrypoint import ModelEntrypoint
 from core.signals import CoreSignal, CoreSignals
 
@@ -130,7 +132,7 @@ def test_model_entrypoint_mock_startup_ignores_unsupported_real_adb_platform(
 def test_mock_server_restart_preserves_devices_without_rediscovery() -> None:
     state = MockAdbState(seed=7, initial_devices=2)
     server = MockAdbServer(state=state)
-    phone = server.get_known_devices()[0]
+    phone = Phone(server.list_connections()[0].connection)
     server.paired_devices.add(phone)
 
     server.restart()
@@ -145,8 +147,10 @@ def test_mock_facades_own_executors_and_keep_histories_independent() -> None:
     client = MockAdbClient(state=state, binary=binary)
     server_history_size = len(server.history)
 
-    client.devices()
+    observations = client.list_connections()
 
+    assert all(isinstance(item, AdbListedConnection) for item in observations)
+    assert [item.connection.id for item in observations] == state._ordered_ids
     assert server._executor is not client._executor
     server_transport = server._executor.transport
     client_transport = client._executor.transport
@@ -155,16 +159,18 @@ def test_mock_facades_own_executors_and_keep_histories_independent() -> None:
     assert server_transport.state is state
     assert client_transport.state is state
     assert len(server.history) == server_history_size
-    assert list(client.history.values())[-1][0] is AdbCommands.GET_DEVICES
+    assert list(client.history.values())[-1][0] is AdbCommands.LIST_CONNECTIONS
 
 
 def test_mock_notification_succeeds_through_public_client_api() -> None:
     state = MockAdbState(seed=811, initial_devices=1)
     server = MockAdbServer(state=state)
     client = MockAdbClient(state=state)
-    phone = server.get_known_devices()[0]
+    connection = server.list_connections()[0].connection
 
-    assert client.send_notification(phone, "Private title", "Private message") is True
+    assert (
+        client.send_notification(connection, "Private title", "Private message") is True
+    )
 
 
 def test_mock_rejects_unregistered_spec_with_known_argv() -> None:
@@ -172,8 +178,8 @@ def test_mock_rejects_unregistered_spec_with_known_argv() -> None:
     lookalike = AdbCommandSpec(
         name="UNREGISTERED_DEVICES_LOOKALIKE",
         description="Not the canonical devices specification",
-        argv=AdbCommands.GET_DEVICES.argv,
-        parser=AdbCommands.GET_DEVICES.parser,
+        argv=AdbCommands.LIST_CONNECTIONS.argv,
+        parser=AdbCommands.LIST_CONNECTIONS.parser,
         retry_policy=AdbRetryPolicy.DAEMON,
     )
 

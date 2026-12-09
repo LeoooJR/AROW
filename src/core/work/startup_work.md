@@ -21,7 +21,10 @@ sequenceDiagram
     Entrypoint->>Entrypoint: resolve effective ADB mode and binary path
     Entrypoint->>Work: construct(use_mock_adb, adb_binary_path, simulations_dir) and run()
     Work->>Work: start real or mock ADB server/client
-    Work->>Work: enrich paired devices and load simulations
+    Work->>Work: list AdbListedConnection rows
+    Work->>Work: construct and enrich provisional Phone candidates
+    Work->>Work: reconcile into one canonical Phone per handset
+    Work->>Work: load simulations against canonical repository
     alt worker succeeds
         Work-->>Entrypoint: StartupOutcome
         Entrypoint-->>Runner: StartupOutcome
@@ -42,3 +45,9 @@ sequenceDiagram
 
 The host identity submission is connected after `apply_result`, so it cannot run
 until startup state and signals have been applied.
+
+The ADB listing never registers a phone by itself. Startup enriches every listed
+endpoint first, then uses the same complete-snapshot reconciliation as refresh.
+USB and Wi-Fi rows with one Tier-1 identity become one repository phone. If
+strong identity evidence conflicts, startup fails before assigning the runtime
+to the model or emitting `ADB_SERVER_STARTED` / `DEVICES_UPDATED`.

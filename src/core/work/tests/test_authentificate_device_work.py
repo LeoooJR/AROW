@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
+from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
 from core.adb.binary import AdbBinary
 from core.adb.exceptions import AdbClientException
@@ -16,8 +17,10 @@ from core.signals import (
     CoreSignals,
     DeviceAuthentificationFailedPayload,
     DeviceAuthentificationSucceededPayload,
+    DevicesUpdatedPayload,
     ErrorRaisedPayload,
 )
+from core.tests.phone_test_factory import make_phone
 from core.work.authentificate_device_work import (
     AuthenticateDeviceWork,
     AuthentificateDeviceOutcome,
@@ -40,10 +43,10 @@ class FakeAdbClient:
 
     def pair(self, ip: str, port: int, association_code: str) -> Phone:
         self.pair_calls.append(PairCall(ip, port, association_code))
-        return Phone(id="mock-phone", state="device")
+        return make_phone(id="mock-phone", state="device")
 
     def get_shell_enrichment_properties(
-        self, phone: Phone
+        self, connection: AdbConnection
     ) -> dict[str, str | int | None]:
         return {
             "manufacturer": "Google",
@@ -172,14 +175,16 @@ def test_authenticate_work_valid_input_pairs_and_returns_success() -> None:
         association_code="123456",
     ).run()
 
-    assert outcome.success_phone.descriptor.id == "mock-phone"
+    assert outcome.success_phone.connections[0].id == "mock-phone"
     assert client.pair_calls == [PairCall("192.168.1.10", 37777, "123456")]
     assert server.restart_calls == 0
 
 
 def test_authenticate_work_exact_paired_endpoint_fails_before_pair() -> None:
     server = FakeAdbServer()
-    server.paired_devices.append(Phone(id="existing", ip="192.168.1.10", port=37777))
+    server.paired_devices.append(
+        make_phone(id="existing", ip="192.168.1.10", port=37777)
+    )
     client = FakeAdbClient()
 
     with pytest.raises(DeviceAuthentificationError) as exc_info:
@@ -210,7 +215,9 @@ def test_authenticate_work_allows_nonmatching_paired_endpoint(
     ip: str, port: int
 ) -> None:
     server = FakeAdbServer()
-    server.paired_devices.append(Phone(id="existing", ip="192.168.1.10", port=37777))
+    server.paired_devices.append(
+        make_phone(id="existing", ip="192.168.1.10", port=37777)
+    )
     client = FakeAdbClient()
 
     outcome = AuthenticateDeviceWork(
@@ -221,7 +228,7 @@ def test_authenticate_work_allows_nonmatching_paired_endpoint(
         association_code="123456",
     ).run()
 
-    assert outcome.success_phone.id == "mock-phone"
+    assert outcome.success_phone.connections[0].id == "mock-phone"
     assert client.pair_calls == [PairCall(ip, port, "123456")]
 
 
@@ -238,7 +245,7 @@ def test_mock_pair_then_enrich() -> None:
         association_code="000000",
     ).run()
     p = outcome.success_phone
-    assert p.descriptor.state == "device"
+    assert p.connections[0].state == "device"
     assert p.descriptor.manufacturer.strip()
     assert p.descriptor.hardware_serial.strip()
 
@@ -347,7 +354,7 @@ def test_authenticate_apply_success_adds_phone_and_emits_signal(log_records) -> 
     server = MockAdbServer(state=state)
     model_entrypoint = ModelEntrypoint()
     model_entrypoint.adb_server = server
-    phone = Phone(id="paired-phone", state="device")
+    phone = make_phone(id="paired-phone", state="device")
     emitted: list[tuple[CoreSignal[Any], object]] = []
     model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
         (signal, payload)
@@ -360,11 +367,15 @@ def test_authenticate_apply_success_adds_phone_and_emits_signal(log_records) -> 
     assert server.paired_devices.get("paired-phone") is phone
     assert emitted == [
         (
+            CoreSignals.DEVICES_UPDATED,
+            DevicesUpdatedPayload(devices=[phone.serialize()]),
+        ),
+        (
             CoreSignals.DEVICE_AUTHENTIFICATION_SUCCEEDED,
             DeviceAuthentificationSucceededPayload(
                 device=phone.serialize(),
             ),
-        )
+        ),
     ]
     paired_records = [
         record for record in log_records if record["message"] == "Device paired"
@@ -372,3 +383,88 @@ def test_authenticate_apply_success_adds_phone_and_emits_signal(log_records) -> 
     assert len(paired_records) == 1
     assert paired_records[0]["level"].name == "INFO"
     assert paired_records[0]["extra"]["device_id"] == "paired-phone"
+
+
+def test_authenticate_apply_emits_canonical_existing_phone() -> None:
+    state = MockAdbState(seed=445, initial_devices=0)
+    server = MockAdbServer(state=state)
+    model_entrypoint = ModelEntrypoint()
+    model_entrypoint.adb_server = server
+    canonical = Phone(
+        AdbConnection.observed("usb-1", state="device"),
+        hardware_serial="SER-1",
+    )
+    server.paired_devices.add(canonical)
+    paired = Phone(
+        AdbConnection.observed("192.168.1.4:5555", state="device"),
+        hardware_serial="SER-1",
+    )
+    emitted: list[tuple[CoreSignal[Any], object]] = []
+    model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
+        (signal, payload)
+    )
+
+    AuthenticateDeviceWork.apply_main_thread(
+        model_entrypoint, AuthentificateDeviceOutcome(success_phone=paired)
+    )
+
+    assert len(server.paired_devices) == 1
+    assert server.paired_devices.get(canonical.id) is canonical
+    assert server.paired_devices.get_by_connection_id("192.168.1.4:5555") is canonical
+    assert [signal for signal, _ in emitted] == [
+        CoreSignals.DEVICES_UPDATED,
+        CoreSignals.DEVICE_AUTHENTIFICATION_SUCCEEDED,
+    ]
+    success = emitted[1][1]
+    assert isinstance(success, DeviceAuthentificationSucceededPayload)
+    assert success.device == canonical.serialize()
+    connections = cast(list[dict[str, object]], success.device["connections"])
+    assert {connection["id"] for connection in connections} == {
+        "usb-1",
+        "192.168.1.4:5555",
+    }
+
+
+def test_authenticate_apply_rejected_addition_never_emits_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A repository insertion rejection emits an error instead of success."""
+    server = MockAdbServer(state=MockAdbState(seed=446, initial_devices=0))
+    model_entrypoint = ModelEntrypoint()
+    model_entrypoint.adb_server = server
+    paired = Phone(AdbConnection.observed("usb-1"), hardware_serial="SER-1")
+    emitted: list[tuple[CoreSignal[Any], object]] = []
+    model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
+        (signal, payload)
+    )
+    monkeypatch.setattr(server.paired_devices, "add", lambda item: False)
+
+    AuthenticateDeviceWork.apply_main_thread(
+        model_entrypoint, AuthentificateDeviceOutcome(success_phone=paired)
+    )
+
+    assert [signal for signal, _ in emitted] == [CoreSignals.ERROR_RAISED]
+    assert len(server.paired_devices) == 0
+
+
+def test_authenticate_apply_rejected_registration_never_emits_success() -> None:
+    state = MockAdbState(seed=446, initial_devices=0)
+    server = MockAdbServer(state=state)
+    model_entrypoint = ModelEntrypoint()
+    model_entrypoint.adb_server = server
+    first = Phone(AdbConnection.observed("usb-1"), hardware_serial="SER-1")
+    second = Phone(AdbConnection.observed("usb-2"), hardware_serial="SER-2")
+    server.paired_devices.add(first)
+    server.paired_devices.add(second)
+    conflicting = Phone(AdbConnection.observed("usb-2"), hardware_serial="SER-1")
+    emitted: list[tuple[CoreSignal[Any], object]] = []
+    model_entrypoint.emit_core_signal = lambda signal, payload: emitted.append(  # type: ignore[method-assign]
+        (signal, payload)
+    )
+
+    AuthenticateDeviceWork.apply_main_thread(
+        model_entrypoint, AuthentificateDeviceOutcome(success_phone=conflicting)
+    )
+
+    assert [signal for signal, _ in emitted] == [CoreSignals.ERROR_RAISED]
+    assert isinstance(emitted[0][1], ErrorRaisedPayload)
