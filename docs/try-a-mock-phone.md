@@ -28,10 +28,10 @@ uv run python -m main run --mock-adb gui
 2. Select a mock phone and confirm the selection. Its row becomes **Active**.
 3. Open the map and click a railway milestone. Once AROW checks the marker, its coordinates appear under **Simulated position**.
 
-To follow what happens between the click and the coordinates appearing, read [how a phone selection becomes a simulation](HOW_TO_controller_and_signals.md).
+To follow what happens between the click and the coordinates appearing, read [how a phone selection becomes a simulation](choose-a-simulated-position.md).
 
 ## Change the launch settings
 
-- For different starting devices, change the integer in `AROW_MOCK_ADB_SEED`. Omitting the seed or supplying an invalid value lets the generated data vary. A different set of phones can affect [which saved simulations reopen](HOW_TO_simulation_persistence.md).
+- For different starting devices, change the integer in `AROW_MOCK_ADB_SEED`. Omitting the seed or supplying an invalid value lets the generated data vary. A different set of phones can affect [which saved simulations reopen](reopening-simulations.md).
 - To enable mock mode from an IDE or script, set `AROW_USE_MOCK_ADB=1` in its environment. It also accepts `true` or `yes`, ignoring case and surrounding spaces.
 - If startup looks for a real ADB binary, check that `--mock-adb` appears between `run` and `gui`, or that the launch environment enables mock mode.

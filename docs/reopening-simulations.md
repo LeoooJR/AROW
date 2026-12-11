@@ -1,6 +1,6 @@
 # What AROW remembers when you reopen a simulation
 
-Choose a phone, open its railway map, and select a milestone. Next time you select that phone, AROW reuses its simulation, including the saved position. To try this across two launches with a mock phone, use the [same seed on both launches](HOW_TO_mock_adb.md#launch-with-repeatable-devices).
+Choose a phone, open its railway map, and select a milestone. Next time you select that phone, AROW reuses its simulation, including the saved position. To try this across two launches with a mock phone, use the [same seed on both launches](try-a-mock-phone.md#launch-with-repeatable-devices).
 
 ## What gets saved?
 

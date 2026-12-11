@@ -32,7 +32,7 @@ Versions remain in `pyproject.toml`.
 - Run `uv run pytest src/core/work/tests` plus affected `src/core/tests` and domain
   controller tests.
 - Parent context: [`../CONTEXT.md`](../CONTEXT.md).
-- Complete async contract:
-  [`../../../docs/HOW_TO_async_jobs.md`](../../../docs/HOW_TO_async_jobs.md).
+- Background task behavior:
+  [`../../../docs/background-tasks.md`](../../../docs/background-tasks.md).
 - Persistence behavior:
-  [`../../../docs/HOW_TO_simulation_persistence.md`](../../../docs/HOW_TO_simulation_persistence.md).
+  [`../../../docs/reopening-simulations.md`](../../../docs/reopening-simulations.md).

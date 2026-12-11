@@ -1,6 +1,6 @@
 # Follow a phone selection onto the railway map
 
-In AROW, each phone has its own simulation. Choose a phone to tell the desktop which simulation you want to work on. Then choose a railway milestone to give that simulation a position. You can follow the whole sequence with a [mock phone](HOW_TO_mock_adb.md).
+In AROW, each phone has its own simulation. Choose a phone to tell the desktop which simulation you want to work on. Then choose a railway milestone to give that simulation a position. You can follow the whole sequence with a [mock phone](try-a-mock-phone.md).
 
 ## Choose the working phone
 
@@ -18,4 +18,4 @@ These steps let you choose a position on the desktop. Applying it on a handset t
 
 A signal is a notification that something happened. Clicking a marker sends a request to check that location. A second signal reports the outcome. The controller connects those two parts of the interaction, passing the request to the model that owns the simulation and passing the confirmed position back to the screen. If you switch phones while the check runs, the result belongs to the phone you originally chose.
 
-The same distinction explains a map error. **Map could not be generated** means the phone selection succeeded and the map failed to load. Check the activity log for details. For slow or repeated requests, see [what AROW does in the background](HOW_TO_async_jobs.md).
+The same distinction explains a map error. **Map could not be generated** means the phone selection succeeded and the map failed to load. Check the activity log for details. For slow or repeated requests, see [what AROW does in the background](background-tasks.md).

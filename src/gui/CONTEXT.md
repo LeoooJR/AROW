@@ -45,4 +45,4 @@ Versions remain in `pyproject.toml`.
 - Parent context: [`../CONTEXT.md`](../CONTEXT.md).
 - Design system: [`../../DESIGN.md`](../../DESIGN.md).
 - Signal flows:
-  [`../../docs/HOW_TO_controller_and_signals.md`](../../docs/HOW_TO_controller_and_signals.md).
+  [`../../docs/choose-a-simulated-position.md`](../../docs/choose-a-simulated-position.md).

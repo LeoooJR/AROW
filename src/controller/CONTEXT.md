@@ -33,6 +33,6 @@ Versions remain in `pyproject.toml`.
 - Run targeted tests under `src/controller/tests` plus the affected domain or
   orchestration tests. Cross-layer changes require `uv run pytest`.
 - Parent context: [`../CONTEXT.md`](../CONTEXT.md).
-- Async work contract: [`../../docs/HOW_TO_async_jobs.md`](../../docs/HOW_TO_async_jobs.md).
+- Background task behavior: [`../../docs/background-tasks.md`](../../docs/background-tasks.md).
 - Signal and controller flows:
-  [`../../docs/HOW_TO_controller_and_signals.md`](../../docs/HOW_TO_controller_and_signals.md).
+  [`../../docs/choose-a-simulated-position.md`](../../docs/choose-a-simulated-position.md).
