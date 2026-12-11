@@ -1,14 +1,6 @@
 # AROW Design System
 
-AROW is a desktop control surface for Android location spoofing. Its interface should feel precise, calm, and technical: a clean operator console rather than a playful consumer app. The design direction combines Shadcn-style component polish with a Warp-inspired developer-tool typographic voice, while keeping AROW's orange identity at the center.
-
-This document is the visual target for future GUI work. It complements the
-repository policy in [`AGENTS.md`](AGENTS.md) and the implementation rules in
-[`src/gui/CONTEXT.md`](src/gui/CONTEXT.md): colors belong in
-`src/gui/constants/colors.py`, cross-cutting sizing and spacing in
-`src/gui/constants/settings.py`, shared widget styles in
-`src/gui/constants/stylesheet.py`, icons in `src/gui/constants/icons.py`, and
-reusable view pieces in `src/gui/components/` and `src/gui/blocks/`.
+AROW interface should feel precise, calm, and technical: a clean operator console rather than a playful consumer app.
 
 ## Design Principles
 
@@ -297,7 +289,6 @@ Icons should remain simple, mostly monochrome, and functional.
 - Keep global styling in `src/gui/constants/stylesheet.py`.
 - Keep reusable GUI pieces in `src/gui/elements.py`.
 - Keep Qt resource updates in sync with `src/gui/ressources.qrc` and recompile `src/gui/ressources_rc.py` when assets change.
-- Preserve the MVC boundaries: GUI styling belongs in `src/gui`, device metadata in `src/gui/device.py`, ADB behavior in `src/core/adb.py`, and async work through `src/controller/runner.py`.
 
 ## Screenshot Test Architecture
 
