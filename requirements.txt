@@ -5,10 +5,10 @@ annotated-doc==0.0.4
 annotated-types==0.7.0
     # via pydantic
 bandit==1.9.4
-black==26.5.1
+black==26.12.0
 branca==0.8.2
     # via folium
-certifi==2026.6.17
+certifi==2026.11.20
     # via
     #   pyogrio
     #   pyproj
@@ -32,7 +32,7 @@ distlib==0.4.3
     # via virtualenv
 faker==40.15.0
     # via arow
-filelock==3.31.1
+filelock==4.5.0
     # via
     #   python-discovery
     #   virtualenv
@@ -85,13 +85,14 @@ numpy==2.5.1
     #   pandas
     #   pyogrio
     #   shapely
-packaging==26.2
+packaging==26.4
     # via
     #   black
     #   geopandas
     #   pandera
     #   pyogrio
     #   pytest
+    #   virtualenv
 pandas==3.0.0
     # via
     #   arow
@@ -105,7 +106,6 @@ pathspec==1.1.1
 platformdirs==4.10.1
     # via
     #   black
-    #   python-discovery
     #   textual
     #   virtualenv
 pluggy==1.6.0
@@ -139,7 +139,7 @@ pytest==9.0.3
 pytest-qt==4.5.0
 python-dateutil==2.9.0.post0
     # via pandas
-python-discovery==1.4.4
+python-discovery==1.9.11
     # via virtualenv
 pytokens==0.4.1
     # via black
@@ -205,9 +205,9 @@ tzdata==2026.3 ; sys_platform == 'emscripten' or sys_platform == 'win32'
     #   pandas
 uc-micro-py==2.0.0
     # via linkify-it-py
-urllib3==2.7.0
+urllib3==2.8.0
     # via requests
-virtualenv==21.6.1
+virtualenv==21.17.3
     # via pre-commit
 win32-setctime==1.2.0 ; sys_platform == 'win32'
     # via loguru
