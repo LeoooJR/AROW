@@ -156,12 +156,12 @@ context.
 
 ## Developer guides
 
-- [Agent-oriented design workflow](docs/HOW_TO_agent_design_workflow.md)
-- [Asynchronous jobs and process-backed map rendering](docs/HOW_TO_async_jobs.md)
-- [Controllers, signals, and user-driven flows](docs/HOW_TO_controller_and_signals.md)
-- [Simulation persistence](docs/HOW_TO_simulation_persistence.md)
-- [Desktop and mobile communication](docs/HOW_TO_mobile_communication.md)
-- [Mock ADB development](docs/HOW_TO_mock_adb.md)
+- [Try the desktop app with a mock phone](docs/HOW_TO_mock_adb.md)
+- [Choose a phone and set a position on the railway map](docs/HOW_TO_controller_and_signals.md)
+- [Understand what happens while a map or device list loads](docs/HOW_TO_async_jobs.md)
+- [See how AROW recognizes one phone across USB and Wi-Fi](docs/HOW_TO_device_reconciliation.md)
+- [Find out which simulations reopen after a restart](docs/HOW_TO_simulation_persistence.md)
+- [Read the desktop and mobile communication contract](docs/HOW_TO_mobile_communication.md)
 - [GUI design and screenshot workflow](DESIGN.md)
 
 ## License

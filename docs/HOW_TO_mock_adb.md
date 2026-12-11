@@ -1,77 +1,37 @@
-# How to run AROW with mock ADB
+# Try AROW without a phone
 
-## What this is for
+You can open the railway map and choose a simulated position with just the desktop app. AROW normally uses Android Debug Bridge (ADB) to discover and communicate with phones. In mock mode, a set of synthetic Android devices answers those requests. You can try device selection and pairing without installing ADB or connecting a phone.
 
-Mock ADB lets you run the full application **without** the Android Debug Bridge daemon and **without** a real `adb` binary on disk. Device listing, pairing, and common “ADB shell style” replies are simulated with realistic-looking fake data so you can work on UI, flows, and demos without a phone or a working toolchain.
+If you already use AROW, mock mode shares the usual simulation folder. At startup, AROW deletes saved simulations whose phones it cannot match to the mock devices.
 
-Mock mode is optional and off by default.
+## Launch with repeatable devices
 
-## Important limitation
+From the repository root, install the dependencies once with `uv sync --dev`. Then run the command for your shell. The seed gives you the same starting devices the next time you launch, so AROW can recognize the phone you selected.
 
-Mock ADB applies only when the **full app** starts (controller + model).
-## CLI (recommended while developing)
-
-From the repository root, put `src` on the Python path and run the `main` module (same layout as pytest in this repo):
+**macOS or Linux**
 
 ```bash
-PYTHONPATH=src python -m main run --mock-adb gui
+PYTHONPATH=src AROW_MOCK_ADB_SEED=42 uv run python -m main run --mock-adb gui
 ```
 
-If you normally start the UI from **`src/`** instead, **`python -m main run --mock-adb gui`** works there too.
-
-To see Typer options and short help:
-
-```bash
-PYTHONPATH=src python -m main run gui --help
-```
-
-Use the **`--mock-adb`** flag before the selected run interface in your IDE or shell run configuration.
-
-## Environment variables
-
-| Variable             | Accepted “true” values (case-insensitive, trimmed) | Purpose |
-|----------------------|---------------------------------------------------|---------|
-| **`AROW_USE_MOCK_ADB`** | `1`, `true`, `yes`                            | Enables mock ADB **without** passing `--mock-adb`. Handy for scripts, CI, or one-shot shells. |
-
-If either **`--mock-adb`** **or** **`AROW_USE_MOCK_ADB`** is enabled, the app starts in mock ADB mode.
-
-| Variable               | Meaning |
-|------------------------|---------|
-| **`AROW_MOCK_ADB_SEED`** | Optional integer. When set (and parseable), makes fake device details **repeatable** across runs — useful when you need stable screenshots or debugging. Leave unset for random-ish data each time. Invalid values are ignored as if unset. |
-
-### Examples
-
-**macOS / Linux (current shell only):**
-
-```bash
-export AROW_USE_MOCK_ADB=1
-PYTHONPATH=src python -m main run gui
-```
-
-**Repeatable synthetic devices:**
-
-```bash
-export AROW_USE_MOCK_ADB=1
-export AROW_MOCK_ADB_SEED=42
-PYTHONPATH=src python -m main run gui
-```
-
-**Windows (PowerShell):**
+**Windows PowerShell**
 
 ```powershell
-$env:AROW_USE_MOCK_ADB = "1"
-python -m main run gui
+$env:PYTHONPATH = "src"
+$env:AROW_MOCK_ADB_SEED = "42"
+uv run python -m main run --mock-adb gui
 ```
 
-You can combine CLI and env: **`--mock-adb`** is enough on its own; **`AROW_USE_MOCK_ADB`** is mainly for automation when you prefer not to change the command line.
+## Open your first map
 
-## Quick troubleshooting
+1. Open **Available devices**. If the map says **Choose a device to open the map**, use **Open device list** to get there.
+2. Select a mock phone and confirm the selection. Its row becomes **Active**.
+3. Open the map and click a railway milestone. Once AROW checks the marker, its coordinates appear under **Simulated position**.
 
-| Symptom | What to check |
-|--------|----------------|
-| Still looks for real ADB files | Use **`--mock-adb`** or **`AROW_USE_MOCK_ADB=1`**. |
-| Data changes every launch | Expected unless you set **`AROW_MOCK_ADB_SEED`**. |
+To follow what happens between the click and the coordinates appearing, read [how a phone selection becomes a simulation](HOW_TO_controller_and_signals.md).
 
-## Automated tests
+## Change the launch settings
 
-Core tests exercise mock startup without a real adb binary; CI can rely on **`StartupCoreRuntimeWork(use_mock_adb=True)`** or equivalent from code — you do **not** need these env vars for that unless your harness starts the GUI entrypoint itself.
+- For different starting devices, change the integer in `AROW_MOCK_ADB_SEED`. Omitting the seed or supplying an invalid value lets the generated data vary. A different set of phones can affect [which saved simulations reopen](HOW_TO_simulation_persistence.md).
+- To enable mock mode from an IDE or script, set `AROW_USE_MOCK_ADB=1` in its environment. It also accepts `true` or `yes`, ignoring case and surrounding spaces.
+- If startup looks for a real ADB binary, check that `--mock-adb` appears between `run` and `gui`, or that the launch environment enables mock mode.
