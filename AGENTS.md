@@ -2,9 +2,7 @@
 
 AROW is a PySide6 desktop app for railway geolocation. A user selects a phone,
 opens its railway map, and chooses a milestone as the simulated position for
-that phone. For a first run, follow the [mock phone walkthrough](README.md#try-it-with-a-mock-phone).
-Sending the position to the companion app is planned. For work involving both
-apps, check the [communication contract and its current status](docs/HOW_TO_mobile_communication.md#current-status).
+that phone.
 
 ## Find the instructions for your change
 
