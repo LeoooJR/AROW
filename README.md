@@ -68,8 +68,9 @@ PYTHONPATH=src uv run python -m main query railway 001000 1
 PYTHONPATH=src uv run python -m main query milestone 001000 1 1
 ```
 
-A matching railway returns its details and a QR code. A matching milestone
-also shows its coordinates.
+For these examples, the railway label is **Ligne de Paris-Est à Mulhouse-Ville**.
+The milestone result shows **001+000** with its latitude and longitude. Both
+results include a QR code.
 
 ## Write structured logs to a chosen directory
 

@@ -287,8 +287,7 @@ Icons should remain simple, mostly monochrome, and functional.
 - Add or adjust color tokens in `src/gui/constants/colors.py`; do not hardcode new hex values in widgets.
 - Add dimensions, spacing, font, and radius values in `src/gui/constants/settings.py` before using them elsewhere.
 - Keep global styling in `src/gui/constants/stylesheet.py`.
-- Keep reusable GUI pieces in `src/gui/elements.py`.
-- Keep Qt resource updates in sync with `src/gui/ressources.qrc` and recompile `src/gui/ressources_rc.py` when assets change.
+- After changing an icon or another Qt resource, run the [GUI resource rebuild command](src/gui/CONTEXT.md).
 
 ## Design Checklist
 

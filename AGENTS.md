@@ -28,6 +28,6 @@ data. For changes to discovery or phone identity, see the
 Keep tests deterministic. Use a real device, live service, or user-specific
 state in a test only when the user explicitly authorizes that integration test.
 
-## Verify the change
+## Project checks and visual design
 
-- **Visual changes.** Follow the [design guide](DESIGN.md).
+For a visual change, use the [design checklist](DESIGN.md#design-checklist) to review the result.

@@ -6,7 +6,7 @@ If you already use AROW, mock mode shares the usual simulation folder. At startu
 
 ## Launch with repeatable devices
 
-From the repository root, install the dependencies once with `uv sync --dev`. Then run the command for your shell. The seed gives you the same starting devices the next time you launch, so AROW can recognize the phone you selected.
+Start on a graphical desktop with Python 3.12 or later and `uv`. From the repository root, install the dependencies with `uv sync --dev`, then run the command for your shell. The seed gives you the same starting devices the next time you launch, so AROW can recognize the phone you selected.
 
 **macOS or Linux**
 
