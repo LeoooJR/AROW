@@ -86,9 +86,8 @@ explicit `--log-dir` must succeed for the app to start.
 
 ## Contributing
 
-Start with the [repository instructions](AGENTS.md). For a code change, read
-the [application overview](src/CONTEXT.md) and the package guidance on the path
-to your change. For a visual change, follow the [design and screenshot guide](DESIGN.md).
+Follow the [repository instructions](AGENTS.md) to find the guidance for your
+change. For visual changes, see the [design guide](DESIGN.md).
 
 Run the test suite and repository checks from the root of your checkout.
 

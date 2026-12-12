@@ -1,28 +1,8 @@
-# Command package context
+# Command-line interface
 
-## Purpose
+Treat option names, defaults, and exit status as a public interface. Scripts
+may depend on them even when a repository search finds no callers.
 
-`commands` defines AROW's Typer command tree and delegates execution to focused
-command packages.
-
-## Boundaries and philosophy
-
-- Keep command registration declarative and command handlers thin.
-- Parse CLI intent here, but construct domain services through application
-  entrypoints rather than implementing business logic in commands.
-- Preserve stable option names and defaults unless a CLI behavior change is
-  explicitly requested.
-
-## Primary dependencies
-
-- **Typer** defines commands, groups, options, and CLI context.
-- **pytest** and Typer's `CliRunner` verify command behavior without launching
-  external services.
-
-Versions remain in `pyproject.toml`.
-
-## Validation and references
-
-- Run `uv run pytest src/commands/tests` for command-tree changes.
-- Parent context: [`../CONTEXT.md`](../CONTEXT.md).
-- Launch modes: [`../../README.md`](../../README.md).
+Import styled widgets only after the Qt application exists and bundled fonts
+are registered. Importing the window earlier can fix the stylesheet's font
+choices before those fonts are available.
