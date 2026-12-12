@@ -1,8 +1,7 @@
 # AsyncRunner internals
 
 Companion to [`runner.py`](runner.py). Start with
-[`HOW_TO_async_jobs.md`](../../docs/HOW_TO_async_jobs.md) for the application-level
-contract; this guide focuses on the runner's concurrency, state ownership, and
+[`background-tasks.md`](../../docs/background-tasks.md) for the behavior visible in the desktop app; this guide focuses on the runner's concurrency, state ownership, and
 terminal-event races.
 
 ## Mental model

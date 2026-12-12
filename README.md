@@ -4,165 +4,98 @@
   <img src="logo.png" alt="AROW logo" width="220">
 </p>
 
-**Advanced Railway geOlocation Workflow** is a PySide6 desktop application for
-railway research and development. It combines railway-specific geographic data
-with controlled Android GPS simulation: explore railways, stations, and
-milestones, then send a selected location to a companion phone through Android
-Debug Bridge (ADB).
+AROW (Advanced Railway geOlocation Workflow) is a desktop app for exploring
+railway lines, stations, and milestones. Click a milestone on the map to see
+where that point on the line falls in latitude and longitude. You can use those
+coordinates as the simulated position for a phone and reopen its simulation
+later.
 
-## Features
+## Try it with a mock phone
 
-- Explore railway infrastructure on Folium-based interactive maps.
-- Query bundled railway and milestone referentials from the command line.
-- Simulate Android GPS coordinates through ADB-managed workflows.
-- Develop and demonstrate the complete desktop flow safely with a seedable,
-  faker-backed mock ADB implementation.
-- Capture human-readable or structured JSON Lines logs across the application
-  and map-rendering workers.
+You'll need a graphical desktop, Python 3.12 or later, and `uv`. Mock mode
+supplies the Android phones, so you can follow the walkthrough without a handset
+or an Android Debug Bridge (ADB) installation.
 
-## Requirements
+From a terminal, clone the repository and install its dependencies. If you
+already have a checkout, run just `uv sync --dev` from its root.
 
-- Python 3.12 or later
-- [`uv`](https://docs.astral.sh/uv/) for dependency and environment management
-- A graphical desktop environment for the PySide6 interface
-
-A real Android device is not required for development. The recommended first
-run uses mock ADB and does not start an ADB daemon or interact with a phone.
-
-## Installation
-
-Clone the repository, enter its root directory, and install the application and
-development dependencies:
-
-```bash
-git clone git@github.com:LeoooJR/AROW.git
+```sh
+git clone https://github.com/LeoooJR/AROW.git
 cd AROW
 uv sync --dev
 ```
 
-## Quick start
+On macOS or Linux, launch the app with the command below. The seed gives you
+the same mock phones each time. If you already have saved simulations, mock
+startup deletes any it cannot match to the mock phones. For PowerShell or IDE
+launch settings, see [Try a mock phone](docs/try-a-mock-phone.md).
 
-Launch the complete desktop application with mock ADB:
-
-```bash
-PYTHONPATH=src uv run python -m main run --mock-adb gui
+```sh
+PYTHONPATH=src AROW_MOCK_ADB_SEED=42 uv run python -m main run --mock-adb gui
 ```
 
-Mock mode provides synthetic device discovery, pairing, and ADB responses. For
-repeatable mock-device data, set `AROW_MOCK_ADB_SEED` to an integer before
-launching. See [How to run AROW with mock ADB](docs/HOW_TO_mock_adb.md) for the
-full behavior and troubleshooting guide.
+1. Under **Available devices**, select a phone and confirm. If you started on
+   the map, **Open device list** takes you there.
+2. Open the map for the selected phone. On the first visit you may see
+   **Preparing map** while AROW builds it.
+3. Click a railway milestone. When its latitude and longitude appear under
+   **Simulated position**, you've set the position for this desktop simulation.
 
-## Command-line workflows
+To see how a marker becomes a confirmed position, follow [the map walkthrough](docs/choose-a-simulated-position.md).
+Sending that position to a handset through the companion app is planned.
+See the [desktop–mobile communication contract](docs/HOW_TO_mobile_communication.md#current-status).
 
-Run `PYTHONPATH=src uv run python -m main --help` to inspect the command tree.
+## Explore the simulation
 
-### Launch the desktop application
+- **Close AROW and reopen it with the same seed.** AROW can recognize the last
+  selected phone and reopen its simulation. See [what gets saved and when a simulation reopens](docs/reopening-simulations.md).
+- **Use a phone over USB and Wi-Fi.** A single handset can have two connections.
+  See [how AROW recognizes the phone and chooses a connection](docs/recognizing-phones.md).
+- **Refresh the device list while a scan is running.** The current scan supplies
+  the result. See [how AROW handles repeated requests, map loading, and shutdown](docs/background-tasks.md).
 
-Running without `--mock-adb` uses the real ADB-backed workflow and may interact
-with configured Android devices:
+For a session with configured Android devices, omit `--mock-adb` and leave
+`AROW_USE_MOCK_ADB` unset. AROW then uses real ADB connections.
 
-```bash
-PYTHONPATH=src uv run python -m main run gui
-```
+## Look up a railway or milestone from the terminal
 
-### Write structured logs to a chosen directory
+From the repository root, query a line by its six-digit code and section
+number. To find a milestone on that section, add its kilometer number. These
+examples look up section 1 of line `001000`, then kilometer 1 on that section.
 
-```bash
-PYTHONPATH=src uv run python -m main run \
-  --mock-adb \
-  --json-logs \
-  --log-dir ./arow-logs \
-  gui
-```
-
-The main application writes to a UUID4-named log file. Process-backed workers
-write `<run_identifier>.worker-<pid>.log` siblings in the same directory. Read
-every file sharing the run identifier to reconstruct a complete trace.
-
-### Query a milestone
-
-Provide a six-digit railway code, section number, and positive integer kilometer
-code:
-
-```bash
+```sh
+PYTHONPATH=src uv run python -m main query railway 001000 1
 PYTHONPATH=src uv run python -m main query milestone 001000 1 1
 ```
 
-When the milestone exists, AROW displays its canonical primary-key label,
-coordinates, railway metadata, and a QR code.
+For these examples, the railway label is **Ligne de Paris-Est à Mulhouse-Ville**.
+The milestone result shows **001+000** with its latitude and longitude. Both
+results include a QR code.
 
-### Query a railway
+## Write structured logs to a chosen directory
 
-Provide the railway's six-digit line code and positive section number:
+To capture a mock session for debugging, add `--json-logs` and `--log-dir` to
+the launch command. Use a writable directory.
 
-```bash
-PYTHONPATH=src uv run python -m main query railway 001000 1
+```sh
+PYTHONPATH=src AROW_MOCK_ADB_SEED=42 uv run python -m main run --mock-adb --json-logs --log-dir ./arow-logs gui
 ```
 
-When the railway exists, AROW displays its metadata and a QR code encoding the
-composite key, such as `001000-1`.
-
-## Configuration
-
-| Variable | Purpose |
-| --- | --- |
-| `AROW_USE_MOCK_ADB` | Enable mock ADB when set to `1`, `true`, or `yes` (case-insensitive). |
-| `AROW_MOCK_ADB_SEED` | Use an integer seed for repeatable mock-device data. |
-| `AROW_LOG_FALLBACK_DIR` | Choose a fallback when the default log directory is not writable. |
-
-The equivalent command-line options are available under
-`PYTHONPATH=src uv run python -m main run --help`. An explicit `--log-dir` must
-be writable; AROW reports a startup error instead of redirecting it to the
-fallback directory.
-
-## Architecture
-
-AROW follows a model-view-controller split:
-
-- `src/core/` owns domain logic, ADB/runtime work, persistence, and map
-  generation. Its `geo` package owns railway datasets, validation, and
-  Folium-based rendering.
-- `src/gui/` owns the PySide6 view layer, reusable components, pages, panels,
-  and GUI signals.
-- `src/controller/` translates GUI intents into model work and applies model
-  events to the view.
-- `src/commands/` composes the CLI and application bootstrap.
-
-The GUI bootstrap creates `MainWindow`, `ModelEntrypoint`, `AppController`, and
-the simulation, ADB, and map subcontrollers. `AppController` owns the shared
-`AsyncRunner`; blocking ADB and map jobs flow through it instead of ad hoc
-threads.
+The main log and map worker logs share a run identifier. If the default log
+directory is unwritable, `AROW_LOG_FALLBACK_DIR` can supply a fallback. An
+explicit `--log-dir` must succeed for the app to start.
 
 ## Contributing
 
-Install the development dependencies with `uv sync --dev`, then run the test
-suite and repository checks:
+Follow the [repository instructions](AGENTS.md) to find the guidance for your
+change. For visual changes, see the [design guide](DESIGN.md).
 
-```bash
+Run the test suite and repository checks from the root of your checkout.
+
+```sh
 uv run pytest
 uv run pre-commit run --all-files
 ```
-
-Before changing production code, follow the repository's context hierarchy:
-
-1. Read [`AGENTS.md`](AGENTS.md) for repository-wide policy.
-2. Read [`src/CONTEXT.md`](src/CONTEXT.md) for application-layer boundaries.
-3. Continue through each `CONTEXT.md` on the path to the package being changed.
-
-The nearest context describes package responsibilities, dependencies, and
-validation. Tests and non-Python assets inherit the nearest production-package
-context.
-
-## Developer guides
-
-- [Agent-oriented design workflow](docs/HOW_TO_agent_design_workflow.md)
-- [Asynchronous jobs and process-backed map rendering](docs/HOW_TO_async_jobs.md)
-- [Controllers, signals, and user-driven flows](docs/HOW_TO_controller_and_signals.md)
-- [Simulation persistence](docs/HOW_TO_simulation_persistence.md)
-- [Desktop and mobile communication](docs/HOW_TO_mobile_communication.md)
-- [Mock ADB development](docs/HOW_TO_mock_adb.md)
-- [GUI design and screenshot workflow](DESIGN.md)
 
 ## License
 

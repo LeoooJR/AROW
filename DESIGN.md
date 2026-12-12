@@ -1,14 +1,6 @@
 # AROW Design System
 
-AROW is a desktop control surface for Android location spoofing. Its interface should feel precise, calm, and technical: a clean operator console rather than a playful consumer app. The design direction combines Shadcn-style component polish with a Warp-inspired developer-tool typographic voice, while keeping AROW's orange identity at the center.
-
-This document is the visual target for future GUI work. It complements the
-repository policy in [`AGENTS.md`](AGENTS.md) and the implementation rules in
-[`src/gui/CONTEXT.md`](src/gui/CONTEXT.md): colors belong in
-`src/gui/constants/colors.py`, cross-cutting sizing and spacing in
-`src/gui/constants/settings.py`, shared widget styles in
-`src/gui/constants/stylesheet.py`, icons in `src/gui/constants/icons.py`, and
-reusable view pieces in `src/gui/components/` and `src/gui/blocks/`.
+AROW interface should feel precise, calm, and technical: a clean operator console rather than a playful consumer app.
 
 ## Design Principles
 
@@ -295,38 +287,7 @@ Icons should remain simple, mostly monochrome, and functional.
 - Add or adjust color tokens in `src/gui/constants/colors.py`; do not hardcode new hex values in widgets.
 - Add dimensions, spacing, font, and radius values in `src/gui/constants/settings.py` before using them elsewhere.
 - Keep global styling in `src/gui/constants/stylesheet.py`.
-- Keep reusable GUI pieces in `src/gui/elements.py`.
-- Keep Qt resource updates in sync with `src/gui/ressources.qrc` and recompile `src/gui/ressources_rc.py` when assets change.
-- Preserve the MVC boundaries: GUI styling belongs in `src/gui`, device metadata in `src/gui/device.py`, ADB behavior in `src/core/adb.py`, and async work through `src/controller/runner.py`.
-
-## Screenshot Test Architecture
-
-Use offscreen screenshot tests to verify visual design with production styling from `src/gui/constants/stylesheet.py`.
-
-### When to use each level
-
-- **Wide GUI design tasks:** iterate with a whole-application offscreen screenshot when the change affects layout, panels, shell spacing, navigation, theme behavior, or multiple areas at once. Use the existing full-window tests under `src/gui/tests/` (for example `test_main_window_offscreen.py`) or capture `MainWindow` after startup.
-- **Focused component or block design tasks:** iterate by running the dedicated `test_*_screenshot.py` for the specific component or block category under `src/gui/components/` or `src/gui/blocks/`.
-
-### Shared harness
-
-- Helpers live in `src/gui/tests/screenshot_helpers.py`.
-- Screenshot tests apply `stylesheet_light` or `stylesheet_dark` explicitly, register bundled fonts, and load Qt resources before capture.
-- Each screenshot test is marked with `@pytest.mark.screenshot`.
-- Screenshot files use stable names and are written in override mode: each run replaces the previous PNG so the current iteration always analyzes up-to-date images.
-
-### Running screenshot tests
-
-```bash
-pytest src/gui/components src/gui/blocks -m screenshot -v
-```
-
-To persist artifacts for side-by-side review:
-
-```bash
-mkdir -p tasks/gui-screenshots
-AROW_GUI_SCREENSHOT_DIR=tasks/gui-screenshots pytest src/gui/components src/gui/blocks -m screenshot -v
-```
+- After changing an icon or another Qt resource, run the [GUI resource rebuild command](src/gui/CONTEXT.md).
 
 ## Design Checklist
 

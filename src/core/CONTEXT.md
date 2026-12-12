@@ -1,37 +1,23 @@
-# Core context
+# Model and domain state
 
-## Purpose
+Keep domain updates usable without a window. A background worker can finish
+after cancellation. Apply changes to live model state and publish typed events
+in the main-thread outcome handler. When a workflow sequence changes, update
+its companion specification if it has one.
 
-`core` contains AROW's model entrypoint, domain state, signal bus, persistence,
-network boundary, Qt-facing models, and executable work definitions.
+## Phones and saved simulations
 
-## Boundaries and philosophy
+ADB reports connections. Return each observation to the device repository,
+which has the history needed to recognize a handset across USB and Wi-Fi.
+Keep mock replies on the same parsing path as real replies.
 
-- Keep model and domain behavior independent of concrete GUI widgets and panels.
-- Keep network logic in `network.py`, device behavior in `devices`, ADB protocol
-  and subprocess calls in `adb`, geospatial work in `geo`, and blocking operations
-  in `work`.
-- Publish model changes through the core signal bus and typed payloads rather than
-  importing GUI signals.
-- Prefer Qt model classes in `qt_models.py` when views need list, table, or tree
-  ownership; avoid passing mutable plain collections across the controller
-  boundary when a model is clearer.
-- Preserve explicit persistence and stale-state cleanup semantics.
+Two handsets can share a model and descriptive fingerprint. Merging phones on
+that evidence alone can give one phone another's simulation. Matching also
+determines which saved files startup deletes. See the
+[restore and cleanup rules](../../docs/reopening-simulations.md).
 
-## Primary dependencies
+## Railway geometry
 
-- **PySide6** supplies Qt models used at the view boundary.
-- **Loguru** supplies model and repository logging.
-- Domain subpackages add their own ADB and geospatial dependencies.
-- **pytest** verifies entrypoint, signal, simulation, and repository behavior.
-
-Versions remain in `pyproject.toml`.
-
-## Validation and references
-
-- Run affected tests under `src/core/tests` and the owning subpackage. Shared API
-  changes require `uv run pytest`.
-- Parent context: [`../CONTEXT.md`](../CONTEXT.md).
-- Architecture: [`../../README.md`](../../README.md).
-- Simulation persistence:
-  [`../../docs/HOW_TO_simulation_persistence.md`](../../docs/HOW_TO_simulation_persistence.md).
+Prefer columnar or spatial operations for railway datasets. Isolate per-row
+loops where an external API requires them. Simplify geometry for display
+separately from the geometry used to validate milestones.

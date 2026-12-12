@@ -1,36 +1,20 @@
-# GUI blocks context
+# GUI blocks
 
-## Purpose
+Expose feature-level actions to panels. A panel should be able to request an
+update without knowing which child widget currently renders it.
 
-`gui.blocks` contains reusable, multi-component view units that own a coherent
-piece of presentation and interaction behavior.
+Preserve the user's place during background updates. A device refresh can
+replace a provisional phone identity while that phone is selected. An activity
+update can regroup the timeline while a filter and selection are in effect.
 
-## Boundaries and philosophy
+A highlighted phone becomes the working phone only when the model confirms
+selection. Apply a map result or render failure only to the simulation that
+requested it, even when the newly selected simulation is waiting for a map.
 
-- Put a block in the category that owns its behavior and keep owner-specific
-  helpers and frozen settings beside it.
-- Lifecycle-aware blocks inherit `Block`, implement its hooks, and call
-  `_finalize_ui_hooks()` only after children and state are initialized.
-- Blocks own filtering, selection, placeholders, theme propagation, rendering,
-  and local signal handlers. Panels interact through explicit public methods
-  rather than chained access to block internals.
-- Prefer owner-local `Text` and `UI` dataclasses for stable copy and meaningful
-  child references.
-- Export reusable blocks from the owning category and this package when they are
-  intended for project-wide use.
+Treat omitted card fields as partial updates and retain their previous
+values. For missing milestone coordinates, preserve the unknown value through
+formatting. Zero is a valid coordinate. Keep demonstration rows separate from
+sessions the user can actually reopen.
 
-## Primary dependencies
-
-- **PySide6** provides widget composition, painting, models, signals, and slots.
-- `gui.components`, shared wrappers, settings, icons, colors, and signals provide
-  reusable GUI primitives.
-- **pytest** and **pytest-qt** test block behavior and screenshots.
-
-Versions remain in `pyproject.toml`.
-
-## Validation and references
-
-- Keep block-internal tests in the owning category's `tests` directory; panel and
-  cross-block integration tests remain under `src/gui/tests`.
-- Parent context: [`../CONTEXT.md`](../CONTEXT.md).
-- Design system: [`../../../DESIGN.md`](../../../DESIGN.md).
+Use explicit show and hide requests for sidebars so repeated actions remain
+predictable when more than one control can change visibility.

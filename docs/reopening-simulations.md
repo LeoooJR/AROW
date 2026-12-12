@@ -1,0 +1,25 @@
+# What AROW remembers when you reopen a simulation
+
+Choose a phone, open its railway map, and select a milestone. Next time you select that phone, AROW reuses its simulation, including the saved position. To try this across two launches with a mock phone, use the [same seed on both launches](try-a-mock-phone.md#launch-with-repeatable-devices).
+
+## What gets saved?
+
+AROW remembers the last phone you selected. For each simulation, it saves the phone identity and connections, the real and simulated positions, whether the desktop simulation is active, and where its map and log live. It saves changes as you work and tries to save everything again when you close the app. If a write fails, you can keep working, but the latest change may be missing on the next launch.
+
+## Which simulation opens on startup?
+
+AROW first discovers the phones it can see. For each saved simulation, it looks for the phone by its saved identity, then by a known connection, then by a hardware serial. This is how a phone you used over USB yesterday can reopen its simulation on Wi-Fi today.
+
+| What AROW finds | What happens |
+| --- | --- |
+| Your last selected phone has an active connection | AROW selects it again and reopens its simulation. A saved milestone is checked against the railway data. |
+| A matching phone is listed but offline or unauthorized | AROW restores its simulation but skips automatic selection for that phone. |
+| A saved simulation has no matching phone, or its saved data is invalid | AROW removes the simulation from the index and deletes its directory, including its map and log. |
+
+If the saved map file is missing, opening the map builds it again. The simulation keeps its saved position.
+
+## Where are the files?
+
+On macOS and Linux, look in `~/.arow/simulations/`. On Windows, look in `%LOCALAPPDATA%\arow\simulations\`. The top-level `index.json` lists the simulations AROW will try to restore. Each listed simulation has its own directory containing `simulation.json`, a log, and, once generated, an HTML file under `map/`.
+
+A directory can exist without appearing in the index. Startup skips these directories. If the index contains invalid JSON or uses an unsupported format, AROW starts with an empty index and leaves the unlisted directories on disk.
