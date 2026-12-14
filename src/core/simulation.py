@@ -170,23 +170,17 @@ class PersistedSimulationState:
     last_active_device_id: str | None = None
 
 
-def match_saved_phone(
-    saved: Phone, devices: PhoneRepository
-) -> tuple[int, Phone] | None:
-    """Find a canonical phone by identity, known connection, or hardware serial."""
-    paired = devices.get(saved.id)
-    if paired is not None:
-        return 0, paired
-    for connection in saved.connections:
-        paired = devices.get_by_connection_id(connection.id)
-        if paired is not None:
-            return 1, paired
+def match_saved_phone(saved: Phone, devices: PhoneRepository) -> Phone | None:
+    """Find the canonical phone using only its saved Tier-1 hardware identity."""
+    identity = StableKey.from_value(saved.id)
     stable_key = StableKey.from_value(saved.stable_key)
-    if isinstance(stable_key, FirstTierStableKey):
-        paired = devices.index_by_stable_identity().get(stable_key)
-        if paired is not None:
-            return 2, paired
-    return None
+    if isinstance(identity, FirstTierStableKey):
+        if isinstance(stable_key, FirstTierStableKey) and identity != stable_key:
+            return None
+        stable_key = identity
+    if not isinstance(stable_key, FirstTierStableKey):
+        return None
+    return devices.index_by_stable_identity().get(stable_key)
 
 
 def _belongs_to_device(simulation: Simulation, device_id: str | None) -> bool:
@@ -422,7 +416,7 @@ class SimulationDiskStore:
             assert saved is not None  # Valid indexed records have a phone.
             was_last_active = _belongs_to_device(simulation, last_active)
             match = match_saved_phone(saved, devices)
-            phone = match[1] if match is not None else saved
+            phone = match if match is not None else saved
             simulation.device = phone
             if was_last_active or phone.id == last_active:
                 restored_last_active = phone.id

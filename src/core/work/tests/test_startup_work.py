@@ -424,17 +424,20 @@ def test_mock_startup_prunes_only_its_own_saves_and_keeps_absent_phones(
 ) -> None:
     monkeypatch.setenv("AROW_MOCK_ADB_SEED", "111")
     mock_dir = application_paths.application_dir / "mock-simulations"
+    returning_phone = make_phone("absent-50", state="device", hardware_serial="SER-50")
     for save_dir in (application_paths.simulations_dir, mock_dir):
         SimulationDiskStore(save_dir).write_all(
             [
                 Simulation(
                     id=f"sim-{index}",
-                    device=make_phone(f"absent-{index}"),
+                    device=make_phone(
+                        f"absent-{index}", hardware_serial=f"SER-{index}"
+                    ),
                     last_used_at_ns=index,
                 )
                 for index in range(51)
             ],
-            last_active_device_id="absent-50",
+            last_active_device_id=returning_phone.id,
         )
     real_index = application_paths.simulation_index_file.read_bytes()
 
@@ -442,7 +445,7 @@ def test_mock_startup_prunes_only_its_own_saves_and_keeps_absent_phones(
     outcome = model.startup()
     model.apply_result(outcome)
 
-    assert outcome.last_active_device_id == "absent-50"
+    assert outcome.last_active_device_id == returning_phone.id
     assert [simulation.id for simulation in outcome.simulations] == [
         f"sim-{index}" for index in range(1, 51)
     ]
@@ -451,7 +454,6 @@ def test_mock_startup_prunes_only_its_own_saves_and_keeps_absent_phones(
     assert application_paths.simulation_index_file.read_bytes() == real_index
     retained = model.get_simulation("sim-50")
     assert retained is not None
-    returning_phone = make_phone("absent-50", state="device")
     model.reconcile_paired_devices([returning_phone])
     assert retained.device is not returning_phone
     model.create_simulation(returning_phone.id)
@@ -514,6 +516,59 @@ def test_startup_apply_restores_last_active_device_when_online(
     working_device = second_outcome.adb_server.get_working_device()
     assert working_device is not None
     assert working_device.id == phone.id
+
+
+@pytest.mark.parametrize(
+    ("saved_serial", "observed_serial"),
+    [("SERIAL-A", "SERIAL-B"), ("", "")],
+    ids=["different-hardware", "same-legacy-id-without-hardware"],
+)
+def test_startup_does_not_restore_by_reused_endpoint(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    saved_serial: str,
+    observed_serial: str,
+) -> None:
+    endpoint = "10.0.0.1:5555"
+    saved_phone = make_phone(endpoint, state="device", hardware_serial=saved_serial)
+    repository = SimulationRepository(application_paths.simulations_dir)
+    repository.add(Simulation(id="saved", device=saved_phone))
+    repository.last_active_device_id = saved_phone.id
+    metadata_file = repository.simulation_metadata_file("saved")
+    expected_metadata = metadata_file.read_bytes()
+
+    observed_phone = make_phone(
+        endpoint, state="device", hardware_serial=observed_serial
+    )
+    state = MockAdbState(seed=222, initial_devices=0)
+    state.ensure_profile_for_id(endpoint)
+    server = MockAdbServer(state=state)
+    server.paired_devices.add(observed_phone)
+    monkeypatch.setattr(startup_work, "_start_adb_server", lambda _path: server)
+    monkeypatch.setattr(
+        startup_work, "_create_adb_client", lambda _path: MockAdbClient(state=state)
+    )
+    monkeypatch.setattr(
+        startup_work,
+        "enrich_phones_with_adb_shell_properties",
+        lambda _client, _phones: None,
+    )
+
+    model = ModelEntrypoint(paths=application_paths)
+    restored: list[SimulationRestoredPayload] = []
+    created: list[SimulationCreatedPayload] = []
+    model.signal_bus.subscribe(CoreSignals.SIMULATION_RESTORED, restored.append)
+    model.signal_bus.subscribe(CoreSignals.SIMULATION_CREATED, created.append)
+    outcome = model.startup()
+    model.apply_result(outcome)
+
+    assert server.paired_devices.get(observed_phone.id) is observed_phone
+    assert outcome.last_active_device_id == saved_phone.id
+    assert restored == []
+    assert created == []
+    (retained,) = outcome.simulations
+    assert retained.device is not observed_phone
+    assert metadata_file.read_bytes() == expected_metadata
 
 
 def test_startup_apply_restores_last_active_device_after_adb_id_rebind(

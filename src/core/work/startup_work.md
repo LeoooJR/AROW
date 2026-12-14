@@ -24,7 +24,7 @@ sequenceDiagram
     Work->>Work: list AdbListedConnection rows
     Work->>Work: construct and enrich provisional Phone candidates
     Work->>Work: reconcile into one canonical Phone per handset
-    Work->>Work: load retained simulations and bind matching phones
+    Work->>Work: load retained simulations and bind phones by hardware identity
     alt worker succeeds
         Work-->>Entrypoint: StartupOutcome
         Entrypoint-->>Runner: StartupOutcome
@@ -32,7 +32,7 @@ sequenceDiagram
         Entrypoint->>Work: apply_main_thread(entrypoint, outcome)
         Work->>Entrypoint: assign ADB server/client and restore simulations
         Work->>Bus: emit ADB_SERVER_STARTED and DEVICES_UPDATED
-        Work->>Entrypoint: sync last active device and restore simulation selection
+        Work->>Entrypoint: sync last active device and reopen its hardware-matched save
         Runner->>Controller: Completed(outcome), after apply_result
         Controller->>Controller: enqueue host_install_identity
     else worker raises

@@ -8,13 +8,13 @@ AROW remembers the last phone you selected. For each simulation, it saves the ph
 
 ## Which simulation opens on startup?
 
-AROW first discovers the phones it can see and checks the saves for the current mode. For each saved simulation, it looks for the phone by its saved identity, then by a known connection, then by a hardware serial. This is how a phone you used over USB yesterday can reopen its simulation on Wi-Fi today.
+AROW first discovers the phones it can see and checks the saves for the current mode. It uses the hardware identity to match a saved simulation to a phone, including when the same phone switches from USB to Wi-Fi. A save without a verified hardware identity stays on disk under the same retention limit.
 
 | What AROW finds | What happens |
 | --- | --- |
 | Your last selected phone has an active connection | AROW selects it again and reopens its simulation. A saved milestone is checked against the railway data. |
 | A matching phone is listed but offline or unauthorized | AROW restores its simulation but skips automatic selection for that phone. |
-| A saved simulation has no matching phone | AROW keeps the save. When the phone returns, select it to reopen its simulation. |
+| A saved simulation has no verified hardware match | AROW keeps the save. When the phone returns with the same hardware identity, select it to reopen its simulation. |
 | A saved simulation has invalid data | AROW removes the simulation from the index and deletes its directory, including its map and log. |
 
 If the saved map file is missing, opening the map builds it again. The simulation keeps its saved position.

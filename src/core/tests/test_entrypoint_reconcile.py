@@ -164,10 +164,7 @@ def test_reconcile_retains_simulation_until_phone_is_selected_again(
     tmp_path: Path, returning_connection: str
 ) -> None:
     model_entrypoint, server = _model_with_server(tmp_path)
-    stale_phone = _phone(
-        "usb-phone",
-        hardware_serial="" if returning_connection == "usb-phone" else "SERIAL",
-    )
+    stale_phone = _phone("usb-phone", hardware_serial="SERIAL")
     server.paired_devices.add(stale_phone)
     simulation_id = _create_simulation_id(model_entrypoint, stale_phone.id)
     map_path = model_entrypoint.paths.simulation_map_file(simulation_id)
@@ -189,8 +186,6 @@ def test_reconcile_retains_simulation_until_phone_is_selected_again(
     assert server.paired_devices.get(stale_phone.id) is None
     assert model_entrypoint.get_simulation(simulation_id) is not None
     returning = _phone(returning_connection, hardware_serial="SERIAL")
-    if returning_connection == "usb-phone":
-        assert returning.id != stale_phone.id
     model_entrypoint.reconcile_paired_devices([returning])
     assert restored == []
     model_entrypoint.create_simulation(returning.id)
@@ -204,6 +199,27 @@ def test_reconcile_retains_simulation_until_phone_is_selected_again(
     assert (map_path.read_bytes(), log_path.read_bytes()) == saved_artifacts
     index = json.loads(model_entrypoint.paths.simulation_index_file.read_text())
     assert index["simulations"] == [simulation_id]
+
+
+@pytest.mark.parametrize("saved_serial", ["SERIAL-A", ""])
+def test_reused_endpoint_creates_a_separate_simulation(
+    tmp_path: Path, saved_serial: str
+) -> None:
+    model, server = _model_with_server(tmp_path)
+    endpoint = "10.0.0.1:5555"
+    original = _phone(endpoint, hardware_serial=saved_serial)
+    server.paired_devices.add(original)
+    original_id = _create_simulation_id(model, original.id)
+    model.reconcile_paired_devices([])
+
+    replacement = _phone(endpoint, hardware_serial="SERIAL-B")
+    model.reconcile_paired_devices([replacement])
+    replacement_id = _create_simulation_id(model, replacement.id)
+
+    assert replacement_id != original_id
+    retained = model.get_simulation(original_id)
+    assert retained is not None
+    assert retained.device is original
 
 
 @pytest.mark.parametrize("recent_use", ["edit", "reopen"])

@@ -191,18 +191,22 @@ class SimulationService:
             )
 
     def _find_saved_simulation(self, device: Phone) -> Simulation | None:
-        """Match retained saves by the same evidence used during startup."""
+        """Reuse the live owner or match a retained save by hardware identity."""
         server = self._adb_server
         assert server is not None
-        candidates: list[tuple[int, int, str, Simulation]] = []
+        candidates: list[tuple[bool, int, str, Simulation]] = []
         for simulation in self._simulations:
-            if simulation.device is None:
+            owner = simulation.device
+            if owner is None:
                 continue
-            match = match_saved_phone(simulation.device, server.paired_devices)
-            if match is not None and match[1] is device:
+            already_bound = owner is device
+            if (
+                already_bound
+                or match_saved_phone(owner, server.paired_devices) is device
+            ):
                 candidates.append(
                     (
-                        match[0],
+                        not already_bound,
                         -(simulation.last_used_at_ns or 0),
                         simulation.id,
                         simulation,

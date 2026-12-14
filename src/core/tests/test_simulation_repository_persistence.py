@@ -122,7 +122,9 @@ def test_add_updates_index_and_writes_metadata(tmp_path: Path) -> None:
 
 def test_add_only_survives_reload_without_write_all(tmp_path: Path) -> None:
     repository = SimulationRepository(tmp_path / "simulations")
-    paired_phone = make_phone(id="device-1", name="Pixel", state="device")
+    paired_phone = make_phone(
+        id="device-1", name="Pixel", state="device", hardware_serial="SER-123"
+    )
     simulation = Simulation(id="sim-1", device=paired_phone, active=False)
     repository.add(simulation)
 
@@ -229,7 +231,9 @@ def test_simulation_payload_round_trips_external_artifact_paths(
 
 def test_disk_store_load_for_devices_binds_paired_phone(tmp_path: Path) -> None:
     repository = SimulationRepository(tmp_path / "simulations")
-    paired_phone = make_phone(id="device-1", name="Pixel", state="device")
+    paired_phone = make_phone(
+        id="device-1", name="Pixel", state="device", hardware_serial="SER-123"
+    )
     simulation = Simulation(id="sim-1", device=paired_phone, active=False)
     repository.add(simulation)
     repository.write_all()
@@ -247,7 +251,9 @@ def test_disk_store_load_for_devices_binds_paired_phone(tmp_path: Path) -> None:
 
 def test_load_all_for_devices_binds_existing_phone_instance(tmp_path: Path) -> None:
     repository = SimulationRepository(tmp_path / "simulations")
-    paired_phone = make_phone(id="device-1", name="Pixel", state="device")
+    paired_phone = make_phone(
+        id="device-1", name="Pixel", state="device", hardware_serial="SER-123"
+    )
     simulation = Simulation(
         id="sim-1",
         device=paired_phone,
@@ -276,6 +282,9 @@ def test_load_all_for_devices_rebinds_simulation_by_stable_key_when_adb_id_chang
         state="device",
         hardware_serial="SER-123",
     )
+    legacy_phone = persisted_phone.serialize(json_compatible=True)
+    legacy_phone["id"] = "legacy-phone-id"
+    persisted_phone = Phone.deserialize(legacy_phone)
     simulation = Simulation(id="sim-1", device=persisted_phone, active=True)
     repository.add(simulation)
     repository.last_active_device_id = persisted_phone.id
@@ -288,6 +297,7 @@ def test_load_all_for_devices_rebinds_simulation_by_stable_key_when_adb_id_chang
         hardware_serial="SER-123",
     )
     paired_devices = PhoneRepository()
+    paired_devices.add(make_phone("device-old", hardware_serial="SER-OTHER"))
     paired_devices.add(rebound_phone)
 
     loaded_repository = SimulationRepository(tmp_path / "simulations")
