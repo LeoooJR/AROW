@@ -1,5 +1,6 @@
 import os
 from abc import ABC
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable, Literal, Tuple, TypeVar
 
@@ -157,14 +158,19 @@ class ModelEntrypoint(Entrypoint):
         """Initialize the model runtime and its domain services.
 
         Args:
-            use_mock_adb: Whether startup should use the in-memory ADB backend.
+            use_mock_adb: Enable the in-memory ADB backend and its simulation store.
+                The launch environment can also enable mock mode.
             paths: Application paths override, or ``None`` to use the default.
         """
+        effective_mock_adb = _use_mock_adb_effective(use_mock_adb)
+        paths = paths or APPLICATION_PATHS
+        if paths.mock_simulations != effective_mock_adb:
+            paths = replace(paths, mock_simulations=effective_mock_adb)
         super().__init__(paths=paths)
         self._host: Computer = Computer(id="host-1")
         self._adb_server: AdbServer | None = None
         self._adb_client: AdbClient | None = None
-        self._use_mock_adb: bool = use_mock_adb
+        self._use_mock_adb: bool = effective_mock_adb
         self._activity_log_file: Path | None = None
         self._reconciliation_engine = ReconciliationEngine()
         self._resolve_activity_log_file()
@@ -280,12 +286,11 @@ class ModelEntrypoint(Entrypoint):
         """
         Initialize runtime core services at application startup (worker thread).
         """
-        use_mock_adb = _use_mock_adb_effective(self._use_mock_adb)
         adb_binary_path = (
-            self.paths.mock_adb_binary if use_mock_adb else self.paths.adb_binary
+            self.paths.mock_adb_binary if self._use_mock_adb else self.paths.adb_binary
         )
         return StartupCoreRuntimeWork(
-            use_mock_adb=use_mock_adb,
+            use_mock_adb=self._use_mock_adb,
             adb_binary_path=adb_binary_path,
             simulations_dir=self.paths.simulations_dir,
         ).run()
@@ -382,8 +387,8 @@ class ModelEntrypoint(Entrypoint):
 
         Existing physical ``Phone`` instances are updated in place when their
         identity, an owned ADB connection, or a Tier-1 stable key matches.
-        Handsets absent from ``phones`` are removed and any linked simulation is
-        dropped best-effort.
+        Handsets absent from ``phones`` are removed from discovery. Their
+        simulations remain available for the next selection.
 
         Returns:
             Ordered domain events describing repository-visible changes.
@@ -392,6 +397,7 @@ class ModelEntrypoint(Entrypoint):
             raise AttributeError(
                 "ADB server must be initialized before reconciling paired devices"
             )
+        working_device = self._adb_server.get_working_device()
         result = self._reconciliation_engine.reconcile(
             self._adb_server.paired_devices,
             phones,
@@ -409,8 +415,10 @@ class ModelEntrypoint(Entrypoint):
             self._simulation_service.rebind_merged_phone(
                 merge.absorbed_phone_id, canonical
             )
-        for removal in result.removals:
-            self.delete_simulation_for_device(removal.phone_id)
+        if working_device is not None and any(
+            removal.phone_id == working_device.id for removal in result.removals
+        ):
+            self._simulation_service.on_device_unavailable(working_device.id)
         return result
 
     def create_simulation(self, device_id: str) -> None:

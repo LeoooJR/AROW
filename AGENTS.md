@@ -17,10 +17,9 @@ the parent. Fold a short rule into the parent when its scope is clear there.
 
 ## Work with phones and test data
 
-Use `MockAdb` by default for development and automated checks. For interactive
-checks, follow [Try a mock phone](docs/try-a-mock-phone.md) to keep saves
-separate. On its own, `--mock-adb` uses the normal simulation folder.
-Startup can delete saved simulations that have no matching mock phone.
+Use `MockAdb` by default for development and automated checks.
+Mock mode uses its own simulation folder. For repeatable interactive checks,
+follow [Try a mock phone](docs/try-a-mock-phone.md) and reuse the same seed.
 
 Pairing, connecting, disconnecting, starting or stopping location spoofing, or
 otherwise altering a real device requires an explicit user request for that

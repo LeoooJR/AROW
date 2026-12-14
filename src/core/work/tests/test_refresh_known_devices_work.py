@@ -17,7 +17,6 @@ from core.signals import (
     CoreSignal,
     CoreSignals,
     DevicesUpdatedPayload,
-    SimulationDeleteSkippedPayload,
 )
 from core.work.refresh_known_devices_work import (
     RefreshKnownDevicesOutcome,
@@ -243,13 +242,6 @@ def test_refresh_known_devices_apply_replaces_devices_and_emits_update() -> None
     assert server.paired_devices.get(stale_phone.id) is None
     assert server.paired_devices.get(refreshed_phone.id) is refreshed_phone
     assert emitted == [
-        (
-            CoreSignals.SIMULATION_DELETE_SKIPPED,
-            SimulationDeleteSkippedPayload(
-                device_id=stale_phone.id,
-                reason=f"Simulation for device with id {stale_phone.id} not found",
-            ),
-        ),
         (
             CoreSignals.DEVICES_UPDATED,
             DevicesUpdatedPayload(

@@ -134,6 +134,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self._device_selection_dialog_open: bool = False
+        self._active_simulation_id: str | None = None
         self._managed_shutdown_enabled = False
         self._shutdown_pending = False
         self._shutdown_permitted = False
@@ -363,6 +364,7 @@ class MainWindow(QMainWindow):
         self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Handle the device selection succeeded without adding a new list entry."""
+        self._active_simulation_id = simulation_id
         signals.DEVICE.DeviceSelectionSucceeded.emit(
             simulation_id, device_id, device_name
         )
@@ -386,6 +388,8 @@ class MainWindow(QMainWindow):
         label: str,
     ) -> None:
         """Forward validated simulation location to map consumers."""
+        if simulation_id != self._active_simulation_id:
+            return
         signals.SIMULATION.SimulationLocationValidated.emit(
             simulation_id,
             km,
@@ -407,6 +411,8 @@ class MainWindow(QMainWindow):
         reason: str,
     ) -> None:
         """Notify the user when map milestone validation fails."""
+        if simulation_id != self._active_simulation_id:
+            return
         signals.SIMULATION.SimulationLocationRejected.emit(
             simulation_id,
             km,
@@ -466,10 +472,18 @@ class MainWindow(QMainWindow):
 
     def forward_simulation_deleted(self, simulation_id: str) -> None:
         """Forward simulation deletion to map and simulation UI consumers."""
+        if self._active_simulation_id == simulation_id:
+            self._active_simulation_id = None
         signals.SIMULATION.SimulationDeleted.emit(simulation_id)
 
+    def forward_active_device_cleared(self, device_id: str) -> None:
+        """Reset the workspace when its phone is no longer selected."""
+        self._active_simulation_id = None
+        signals.DEVICE.ActiveDeviceCleared.emit(device_id)
+
     def forward_remove_active_device_succeeded(self, device_id: str) -> None:
-        """Handle the active device removed."""
+        """Reset the workspace and confirm explicit removal."""
+        self.forward_active_device_cleared(device_id)
         signals.DEVICE.RemoveActiveDeviceSucceeded.emit(device_id)
         self.ui.app_shell.post_toast(
             self.texts.active_device_removed_success_toast.format(device=device_id),

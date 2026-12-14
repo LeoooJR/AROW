@@ -152,9 +152,7 @@ class WorkspaceLayout(QWidget):
         signals.DEVICE.DeviceSelectionSucceeded.connect(
             self._on_device_selection_succeeded
         )
-        signals.DEVICE.RemoveActiveDeviceSucceeded.connect(
-            self._on_remove_active_device_succeeded
-        )
+        signals.DEVICE.ActiveDeviceCleared.connect(self._on_active_device_cleared)
         signals.UI.TargetSelectionRequested.connect(self._on_target_selection_requested)
         signals.SIMULATION.SimulationLocationValidated.connect(
             self._on_simulation_location_validated
@@ -256,7 +254,7 @@ class WorkspaceLayout(QWidget):
         self.ui.router.navigate(PageRoute.MAP)
 
     @Slot(str)
-    def _on_remove_active_device_succeeded(self, device_id: str) -> None:
+    def _on_active_device_cleared(self, device_id: str) -> None:
         self.ui.progress_bar.setValue(0)
         self.ui.router.navigate(PageRoute.WELCOME)
 

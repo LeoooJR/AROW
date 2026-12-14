@@ -21,8 +21,14 @@ from core.devices.reconciliation import (
     PhoneUpdated,
 )
 from core.entrypoint import ModelEntrypoint
-from core.signals import CoreSignals, SimulationCreatedPayload
+from core.signals import (
+    CoreSignals,
+    SimulationCreatedPayload,
+    SimulationRestoredPayload,
+)
+from core.simulation import Simulation
 from core.tests.signal_test_helpers import seed_adb_startup_for_entrypoint
+from core.work.render_map_work import RenderMapOutcome
 
 pytestmark = [pytest.mark.devices]
 
@@ -153,18 +159,125 @@ def test_create_simulation_persists_last_active_device_id(tmp_path: Path) -> Non
     assert index_payload["last_active_device_id"] == phone.id
 
 
-def test_reconcile_removes_stale_device_and_simulation(tmp_path: Path) -> None:
-    """Handsets missing from discovery are removed and their simulation is dropped."""
+@pytest.mark.parametrize("returning_connection", ["usb-phone", "wifi-phone"])
+def test_reconcile_retains_simulation_until_phone_is_selected_again(
+    tmp_path: Path, returning_connection: str
+) -> None:
     model_entrypoint, server = _model_with_server(tmp_path)
-    stale_phone = _phone("stale-device")
+    stale_phone = _phone("usb-phone", hardware_serial="SERIAL")
     server.paired_devices.add(stale_phone)
     simulation_id = _create_simulation_id(model_entrypoint, stale_phone.id)
+    map_path = model_entrypoint.paths.simulation_map_file(simulation_id)
+    map_path.parent.mkdir()
+    map_path.write_text("<html>saved map</html>", encoding="utf-8")
+    model_entrypoint.set_simulation_map_file(simulation_id, map_path)
+    model_entrypoint.set_simulation_spoofed_location(simulation_id, 48.2, 2.2)
+    log_path = model_entrypoint.paths.simulation_log_file(simulation_id)
+    saved_artifacts = (map_path.read_bytes(), log_path.read_bytes())
+    restored: list[SimulationRestoredPayload] = []
+    model_entrypoint.signal_bus.subscribe(
+        CoreSignals.SIMULATION_RESTORED, restored.append
+    )
 
     result = model_entrypoint.reconcile_paired_devices([])
+    model_entrypoint.persist_simulations()
 
     assert result.changes == (PhoneRemoved(stale_phone.id),)
     assert server.paired_devices.get(stale_phone.id) is None
-    assert model_entrypoint.get_simulation(simulation_id) is None
+    assert model_entrypoint.get_simulation(simulation_id) is not None
+    returning = _phone(returning_connection, hardware_serial="SERIAL")
+    model_entrypoint.reconcile_paired_devices([returning])
+    assert restored == []
+    model_entrypoint.create_simulation(returning.id)
+
+    assert [payload.simulation_id for payload in restored] == [simulation_id]
+    saved = model_entrypoint.get_simulation(simulation_id)
+    assert saved is not None
+    assert saved.device is returning
+    assert saved.spoofed_location.lat == 48.2
+    assert saved.spoofed_location.lon == 2.2
+    assert (map_path.read_bytes(), log_path.read_bytes()) == saved_artifacts
+    index = json.loads(model_entrypoint.paths.simulation_index_file.read_text())
+    assert index["simulations"] == [simulation_id]
+
+
+@pytest.mark.parametrize("saved_serial", ["SERIAL-A", ""])
+def test_reused_endpoint_creates_a_separate_simulation(
+    tmp_path: Path, saved_serial: str
+) -> None:
+    model, server = _model_with_server(tmp_path)
+    endpoint = "10.0.0.1:5555"
+    original = _phone(endpoint, hardware_serial=saved_serial)
+    server.paired_devices.add(original)
+    original_id = _create_simulation_id(model, original.id)
+    model.reconcile_paired_devices([])
+
+    replacement = _phone(endpoint, hardware_serial="SERIAL-B")
+    model.reconcile_paired_devices([replacement])
+    replacement_id = _create_simulation_id(model, replacement.id)
+
+    assert replacement_id != original_id
+    retained = model.get_simulation(original_id)
+    assert retained is not None
+    assert retained.device is original
+
+
+@pytest.mark.parametrize("recent_use", ["edit", "reopen"])
+def test_51st_save_evicts_oldest_unused_simulation(
+    tmp_path: Path,
+    recent_use: str,
+) -> None:
+    model, server = _model_with_server(tmp_path)
+    first_phone = _phone("first")
+    victim_phone = _phone("oldest-unused")
+    server.paired_devices.add(first_phone)
+    server.paired_devices.add(victim_phone)
+    first_id = _create_simulation_id(model, first_phone.id)
+    first_save = model.get_simulation(first_id)
+    assert first_save is not None
+    first_save.last_used_at_ns = 1
+    model.restore_persisted_simulation(
+        Simulation(id="victim", device=victim_phone, last_used_at_ns=2)
+    )
+    for index in range(3, 51):
+        model.restore_persisted_simulation(
+            Simulation(
+                id=f"save-{index}",
+                device=_phone(f"phone-{index}"),
+                last_used_at_ns=index,
+            )
+        )
+    model.persist_simulations()
+    index_before = json.loads(model.paths.simulation_index_file.read_text())
+    assert len(index_before["simulations"]) == 50
+    assert first_save.last_used_at_ns == 1
+    assert model.paths.simulation_metadata_file("victim").exists()
+    victim_map = model.paths.simulation_map_file("victim")
+    victim_map.parent.mkdir()
+    victim_map.write_text("<html>old map</html>", encoding="utf-8")
+    model.paths.simulation_log_file("victim").write_text("old log", encoding="utf-8")
+
+    if recent_use == "edit":
+        model.set_simulation_real_location(first_id, 48.2, 2.2)
+    else:
+        model.create_simulation(first_phone.id)
+    assert first_save.last_used_at_ns > 50
+    fresh_phone = _phone("fresh")
+    server.paired_devices.add(fresh_phone)
+    fresh_id = _create_simulation_id(model, fresh_phone.id)
+
+    assert model.get_simulation(first_id) is first_save
+    assert model.get_simulation("victim") is None
+    assert not model.paths.simulation_dir("victim").exists()
+    victim_map.parent.mkdir(parents=True)
+    victim_map.write_text("<html>late render</html>", encoding="utf-8")
+    model.apply_result(RenderMapOutcome(simulation_id="victim", html_path=victim_map))
+    assert not model.paths.simulation_dir("victim").exists()
+    model.persist_simulations()
+    index_after = json.loads(model.paths.simulation_index_file.read_text())
+    assert len(index_after["simulations"]) == 50
+    assert "victim" not in index_after["simulations"]
+    assert fresh_id in index_after["simulations"]
 
 
 def test_conflicting_refresh_preserves_repository_and_simulation(

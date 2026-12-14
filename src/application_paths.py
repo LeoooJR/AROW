@@ -45,6 +45,7 @@ class ApplicationPaths:
     config_dir: Path
     source_dir: Path
     platform: str
+    mock_simulations: bool = False
 
     @classmethod
     def from_environment(
@@ -122,7 +123,8 @@ class ApplicationPaths:
     @property
     def simulations_dir(self) -> Path:
         """Root directory for persisted simulations."""
-        return self.application_dir / "simulations"
+        directory = "mock-simulations" if self.mock_simulations else "simulations"
+        return self.application_dir / directory
 
     @property
     def simulation_index_file(self) -> Path:

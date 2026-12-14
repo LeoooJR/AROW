@@ -77,7 +77,11 @@ def test_connect_model_signals_subscribes_to_simulation_events(tmp_path: Path) -
 
     subcontroller.connect_model_signals()
 
-    assert subscribe.call_count == 5
+    assert subscribe.call_count == 6
+    subscribe.assert_any_call(
+        CoreSignals.ACTIVE_DEVICE_UNAVAILABLE,
+        subcontroller._on_active_device_unavailable,
+    )
     subscribe.assert_any_call(
         CoreSignals.SIMULATION_CREATED,
         subcontroller._on_simulation_created,
@@ -217,6 +221,24 @@ def test_remove_device_requested_ignores_devices_without_active_simulation(
 
     subcontroller._on_remove_device_requested("device-1")
 
+    _view_mock(subcontroller).forward_remove_active_device_succeeded.assert_not_called()
+
+
+def test_disappearing_selected_phone_clears_workspace_without_deleting_save(
+    tmp_path: Path,
+) -> None:
+    phone = make_phone(id="device-1", state="device")
+    model = _make_model(tmp_path, device=phone)
+    simulation_id = _create_simulation_id(model, phone.id)
+    subcontroller = _make_subcontroller(model)
+    subcontroller.connect_model_signals()
+
+    model.reconcile_paired_devices([])
+
+    assert model.get_simulation(simulation_id) is not None
+    _view_mock(subcontroller).forward_active_device_cleared.assert_called_once_with(
+        phone.id
+    )
     _view_mock(subcontroller).forward_remove_active_device_succeeded.assert_not_called()
 
 

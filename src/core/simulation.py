@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +19,7 @@ from core.payload import Payload
 from logger import logger
 
 SIMULATION_REPOSITORY_SCHEMA_VERSION: Final[int] = 1  # JSON file schema version
+MAX_SAVED_SIMULATIONS: Final[int] = 50
 INDEX_FILENAME: Final[str] = (
     "index.json"  # File name of the index file; This file contains the list of all simulation IDs
 )
@@ -54,6 +57,12 @@ class Simulation(Payload):
     active: bool = field(
         default=False, metadata={"description": "Whether the simulation is active"}
     )
+    last_used_at_ns: int | None = field(
+        default=None,
+        compare=False,
+        hash=False,
+        metadata={"description": "Last use as Unix time in nanoseconds"},
+    )
     # When True, ``__setattr__`` logs changes to the public simulation fields.
     _fields_ready: bool = field(init=False, repr=False, compare=False, default=False)
 
@@ -78,6 +87,7 @@ class Simulation(Payload):
             "map_file": _relative_to_simulation_dir(self.map_file, simulation_dir),
             "log_file": _relative_to_simulation_dir(self.log_file, simulation_dir),
             "active": self.active,
+            "last_used_at_ns": self.last_used_at_ns,
         }
 
     @classmethod
@@ -115,6 +125,7 @@ class Simulation(Payload):
         )
         active_raw = payload.get("active", False)
         active = active_raw if isinstance(active_raw, bool) else bool(active_raw)
+        last_used = payload.get("last_used_at_ns")
         return cls(
             id=simulation_id,
             device=device,
@@ -123,7 +134,12 @@ class Simulation(Payload):
             map_file=map_file,
             log_file=log_file,
             active=active,
+            last_used_at_ns=last_used if type(last_used) is int else None,
         )
+
+    def mark_used(self) -> None:
+        """Record use separately from writing metadata."""
+        self.last_used_at_ns = time.time_ns()
 
     # Setting _fields_ready to True to allow __setattr__ to log changes to the public simulation fields
     # This is done in __post_init__ to avoid logging the initial values of the public simulation fields
@@ -152,6 +168,28 @@ class PersistedSimulationState:
 
     simulations: list[Simulation] = field(default_factory=list)
     last_active_device_id: str | None = None
+
+
+def match_saved_phone(saved: Phone, devices: PhoneRepository) -> Phone | None:
+    """Find the canonical phone using only its saved Tier-1 hardware identity."""
+    identity = StableKey.from_value(saved.id)
+    stable_key = StableKey.from_value(saved.stable_key)
+    if isinstance(identity, FirstTierStableKey):
+        if isinstance(stable_key, FirstTierStableKey) and identity != stable_key:
+            return None
+        stable_key = identity
+    if not isinstance(stable_key, FirstTierStableKey):
+        return None
+    return devices.index_by_stable_identity().get(stable_key)
+
+
+def _belongs_to_device(simulation: Simulation, device_id: str | None) -> bool:
+    phone = simulation.device
+    return (
+        phone is not None
+        and device_id is not None
+        and (phone.id == device_id or any(c.id == device_id for c in phone.connections))
+    )
 
 
 def _relative_to_simulation_dir(path: Path | None, simulation_dir: Path) -> str | None:
@@ -273,7 +311,7 @@ class SimulationDiskStore:
                 path=str(self.index_file),
             )
             return None
-        simulation_ids = [str(simulation_id) for simulation_id in simulation_ids_raw]
+        simulation_ids = list(dict.fromkeys(str(item) for item in simulation_ids_raw))
         last_active_raw = payload.get("last_active_device_id")
         if last_active_raw is None:
             last_active_device_id: str | None = None
@@ -319,13 +357,18 @@ class SimulationDiskStore:
             )
             return None
         simulation_dir = self.simulation_dir(simulation_id)
-        return Simulation.deserialize(payload, simulation_dir)
+        simulation = Simulation.deserialize(payload, simulation_dir)
+        if simulation.id != simulation_id:
+            raise ValueError("Simulation metadata ID does not match the index")
+        if simulation.last_used_at_ns is None:
+            simulation.last_used_at_ns = metadata_path.stat().st_mtime_ns
+        return simulation
 
     def _delete_persisted_simulation_dir(self, simulation_id: str) -> None:
         """Delete a simulation directory from disk."""
         simulation_dir = self.simulation_dir(simulation_id)
         if simulation_dir.is_dir():
-            shutil.rmtree(simulation_dir)
+            self.delete_simulation_dir(simulation_id)
             logger.info(
                 "Stale persisted simulation directory deleted",
                 simulation_id=simulation_id,
@@ -333,24 +376,23 @@ class SimulationDiskStore:
             )
 
     def load_for_devices(self, devices: PhoneRepository) -> PersistedSimulationState:
-        """
-        Load persisted simulations from disk and bind each to a paired device instance.
-
-        Simulations whose device is not in ``devices`` are deleted from disk.
-        """
-        loaded: list[Simulation] = []
-        paired_by_stable_identity = devices.index_by_stable_identity()
+        """Load retained saves and bind those whose phones are present."""
+        loaded: dict[str, Simulation] = {}
         for simulation_id in self._index_simulation_ids:
+            if not self._is_local_simulation_path(simulation_id):
+                logger.warning(
+                    "Skipping invalid simulation path", simulation_id=simulation_id
+                )
+                continue
             try:
                 simulation = self._load_simulation_from_disk(simulation_id)
-            except (TypeError, ValueError) as error:
+            except (KeyError, TypeError, ValueError) as error:
                 logger.warning(
                     "Persisted simulation could not be deserialized",
                     simulation_id=simulation_id,
                     error=str(error),
                 )
-                self._delete_persisted_simulation_dir(simulation_id)
-                continue
+                simulation = None
             if simulation is None:
                 self._delete_persisted_simulation_dir(simulation_id)
                 continue
@@ -361,64 +403,50 @@ class SimulationDiskStore:
                 )
                 self._delete_persisted_simulation_dir(simulation_id)
                 continue
-            persisted_device_id = simulation.device.identity.value
-            paired_device = devices.get(persisted_device_id)
-            if paired_device is None:
-                paired_device = next(
-                    (
-                        devices.get_by_connection_id(connection.id)
-                        for connection in simulation.device.connections
-                        if devices.get_by_connection_id(connection.id) is not None
-                    ),
-                    None,
-                )
-            if paired_device is None:
-                stable_identity = StableKey.from_value(simulation.device.stable_key)
-                if isinstance(stable_identity, FirstTierStableKey):
-                    paired_device = paired_by_stable_identity.get(stable_identity)
-            if paired_device is None:
-                logger.info(
-                    "Persisted simulation deleted because its device is unavailable",
-                    simulation_id=simulation_id,
-                    device_id=persisted_device_id,
-                )
-                self._delete_persisted_simulation_dir(simulation_id)
-                continue
-            persisted_connection_ids = {
-                connection.id for connection in simulation.device.connections
-            }
-            simulation.device = paired_device
-            if self._last_active_device_id in {
-                persisted_device_id,
-                *persisted_connection_ids,
-            }:
-                self._last_active_device_id = (
-                    paired_device.identity.value
-                )  # Update the last active device id
-            loaded.append(simulation)
-        if (
-            self._last_active_device_id is not None
-            and devices.get(self._last_active_device_id) is None
-            and devices.get_by_connection_id(self._last_active_device_id) is None
-        ):
-            logger.info(
-                "Last active device cleared because it is not paired",
-                device_id=self._last_active_device_id,
-            )
-            self._last_active_device_id = None
-            self.write_index(
-                [simulation.id for simulation in loaded],
-                self._last_active_device_id,
-            )
-        else:
-            self.write_index(
-                [simulation.id for simulation in loaded],
-                self._last_active_device_id,
-            )
+            loaded[simulation.id] = simulation
+        last_active = self._last_active_device_id
+        for simulation in self.evict_over_limit(loaded.values()):
+            del loaded[simulation.id]
+            if _belongs_to_device(simulation, last_active):
+                last_active = None
+
+        restored_last_active = None
+        for simulation in loaded.values():
+            saved = simulation.device
+            assert saved is not None  # Valid indexed records have a phone.
+            was_last_active = _belongs_to_device(simulation, last_active)
+            match = match_saved_phone(saved, devices)
+            phone = match if match is not None else saved
+            simulation.device = phone
+            if was_last_active or phone.id == last_active:
+                restored_last_active = phone.id
+        self.write_index(loaded, restored_last_active)
         return PersistedSimulationState(
-            simulations=loaded,
-            last_active_device_id=self._last_active_device_id,
+            simulations=list(loaded.values()),
+            last_active_device_id=restored_last_active,
         )
+
+    def evict_over_limit(
+        self, simulations: Iterable[Simulation]
+    ) -> Iterator[Simulation]:
+        """Delete the oldest saves first and stop if a deletion fails."""
+        oldest_first = sorted(
+            simulations,
+            key=lambda simulation: (simulation.last_used_at_ns or 0, simulation.id),
+        )
+        excess = len(oldest_first) - MAX_SAVED_SIMULATIONS
+        for simulation in oldest_first[: max(0, excess)]:
+            try:
+                self.delete_simulation_dir(simulation.id)
+            except OSError:
+                logger.exception(
+                    "Simulation eviction failed", simulation_id=simulation.id
+                )
+                return
+            logger.info(
+                "Least recently used simulation evicted", simulation_id=simulation.id
+            )
+            yield simulation
 
     def write_index(
         self,
@@ -426,14 +454,15 @@ class SimulationDiskStore:
         last_active_device_id: str | None,
     ) -> Path:
         """Write the index file from explicit simulation ids and last active device id."""
-        self._index_simulation_ids = list(simulation_ids)
-        self._last_active_device_id = last_active_device_id
+        ids = list(simulation_ids)
         payload: dict[str, object] = {
             "schema_version": SIMULATION_REPOSITORY_SCHEMA_VERSION,
-            "simulations": self._index_simulation_ids,
-            "last_active_device_id": self._last_active_device_id,
+            "simulations": ids,
+            "last_active_device_id": last_active_device_id,
         }
         _write_json_atomic(self.index_file, payload)
+        self._index_simulation_ids = ids
+        self._last_active_device_id = last_active_device_id
         return self.index_file
 
     def write_simulation(self, simulation: Simulation) -> Path:
@@ -459,9 +488,24 @@ class SimulationDiskStore:
 
     def delete_simulation_dir(self, simulation_id: str) -> None:
         """Remove a simulation directory from disk."""
+        if not self._is_local_simulation_path(simulation_id):
+            raise OSError("Simulation path is outside the save directory or is a link")
         simulation_dir = self.simulation_dir(simulation_id)
-        if simulation_dir.is_dir():
+        try:
             shutil.rmtree(simulation_dir)
+        except FileNotFoundError:
+            if simulation_dir.exists():
+                raise
+
+    def _is_local_simulation_path(self, simulation_id: str) -> bool:
+        path = self.simulation_dir(simulation_id)
+        return (
+            path.parent == self._save_dir
+            and path.name == simulation_id
+            and simulation_id != ".."
+            and not path.is_symlink()
+            and not path.is_junction()
+        )
 
 
 class SimulationRepository(Repository[Simulation]):
@@ -505,11 +549,7 @@ class SimulationRepository(Repository[Simulation]):
         )
 
     def load_all_for_devices(self, devices: PhoneRepository) -> list[Simulation]:
-        """
-        Load persisted simulations from disk into this repository.
-
-        Simulations whose device id is not in ``devices`` are deleted from disk.
-        """
+        """Load retained simulations, including saves for unavailable phones."""
         state = self._store.load_for_devices(devices)
         for simulation in state.simulations:
             try:
@@ -556,6 +596,21 @@ class SimulationRepository(Repository[Simulation]):
         """Write all simulations and the index."""
         self._store.write_all(self, self._last_active_device_id)
 
+    def evict_over_limit(self) -> list[Simulation]:
+        """Apply retention to the committed saves and update memory and index."""
+        evicted: list[Simulation] = []
+        for simulation in self._store.evict_over_limit(self):
+            super().remove(simulation)
+            if _belongs_to_device(simulation, self._last_active_device_id):
+                self.sync_last_active_device_id(None)
+            evicted.append(simulation)
+        if evicted:
+            try:
+                self.write_index()
+            except OSError:
+                logger.exception("Simulation index could not be updated after eviction")
+        return evicted
+
     def add(self, item: Simulation) -> bool:
         """Add a simulation and persist its artifacts.
 
@@ -569,14 +624,40 @@ class SimulationRepository(Repository[Simulation]):
             ValueError: If the identifier is already stored.
             OSError: If writing persisted artifacts fails.
         """
-        super().add(item)
+        if self.get(item.id) is not None:
+            raise ValueError(f"Item with id {item.id} already exists")
+        if item.last_used_at_ns is None:
+            item.mark_used()
         simulation_dir = self.simulation_dir(item.id)
-        simulation_dir.mkdir(parents=True, exist_ok=True)
-        item.log_file = simulation_dir / f"{item.id}.log"
-        with open(item.log_file, "w") as f:
-            f.write(f"Simulation {item.id} created at {datetime.now().isoformat()}\n")
-        self.write_simulation(item)
-        self.write_index()
+        try:
+            simulation_dir.mkdir()
+        except FileExistsError:
+            if not simulation_dir.is_dir():
+                raise
+            created_directory = False
+        else:
+            created_directory = True
+        try:
+            item.log_file = simulation_dir / f"{item.id}.log"
+            item.log_file.write_text(
+                f"Simulation {item.id} created at {datetime.now().isoformat()}\n",
+                encoding="utf-8",
+            )
+            self.write_simulation(item)
+            self._store.write_index(
+                [*self._repository, item.id], self._last_active_device_id
+            )
+        except OSError:
+            if created_directory:
+                try:
+                    self._store.delete_simulation_dir(item.id)
+                except OSError:
+                    logger.exception(
+                        "Incomplete simulation could not be removed",
+                        simulation_id=item.id,
+                    )
+            raise
+        super().add(item)
         return True
 
     def remove(self, item: Simulation) -> bool:

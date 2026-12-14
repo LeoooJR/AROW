@@ -24,7 +24,7 @@ def test_device_selection_and_removal_route_by_name(qtbot) -> None:
     assert workspace.ui.router.current_route is PageRoute.MAP
     assert workspace.ui.progress_bar.value() == 1
 
-    signals.DEVICE.RemoveActiveDeviceSucceeded.emit("device-1")
+    signals.DEVICE.ActiveDeviceCleared.emit("device-1")
 
     assert workspace.ui.router.current_route is PageRoute.WELCOME
     assert workspace.ui.progress_bar.value() == 0

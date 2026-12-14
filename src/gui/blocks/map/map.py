@@ -887,9 +887,7 @@ class MapBlock(QWidget):
         )
         signals.DEVICE.AuthentificationFailed.connect(self._on_authentification_failed)
         signals.DEVICE.DeviceSelectionFailed.connect(self._on_device_selection_failed)
-        signals.DEVICE.RemoveActiveDeviceSucceeded.connect(
-            self._on_remove_active_device_succeeded
-        )
+        signals.DEVICE.ActiveDeviceCleared.connect(self._on_active_device_cleared)
         signals.UI.MapRendered.connect(self._on_map_rendered)
         signals.UI.MapRenderFailed.connect(self._on_map_render_failed)
         signals.UI.MapMarkerClicked.connect(self._on_map_marker_clicked)
@@ -1097,8 +1095,8 @@ class MapBlock(QWidget):
         self._on_run_helper_animation()
 
     @Slot(str)
-    def _on_remove_active_device_succeeded(self, device_id: str) -> None:
-        """Reset placeholder when the active device is removed."""
+    def _on_active_device_cleared(self, device_id: str) -> None:
+        """Reset the placeholder when the phone selection clears."""
         self._reset_to_device_required_placeholder()
         self.ui.coordinates.lock_play_button()
 

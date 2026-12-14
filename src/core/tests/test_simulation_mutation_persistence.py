@@ -60,6 +60,8 @@ def test_simulation_mutations_persist_without_controller_wiring(tmp_path: Path) 
         "lon": 2.2,
         "poi": None,
     }
+    last_used = _read_metadata(metadata_path)["last_used_at_ns"]
+    assert isinstance(last_used, int)
 
     map_path = tmp_path / "simulations" / simulation.id / "map" / "sim-1.html"
     model_entrypoint.set_simulation_map_file(simulation.id, map_path)
@@ -67,6 +69,8 @@ def test_simulation_mutations_persist_without_controller_wiring(tmp_path: Path) 
 
     model_entrypoint.clear_simulation_map_file(simulation.id)
     assert _read_metadata(metadata_path)["map_file"] is None
+    model_entrypoint.persist_simulations()
+    assert _read_metadata(metadata_path)["last_used_at_ns"] == last_used
 
 
 def test_unchanged_mutation_does_not_write_or_emit(

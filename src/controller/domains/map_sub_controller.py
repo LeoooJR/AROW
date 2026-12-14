@@ -78,6 +78,10 @@ class MapSubController(AppSubController):
             self._on_simulation_deleted,
         )
         self.model_entrypoint.signal_bus.subscribe(
+            CoreSignals.SIMULATION_EVICTED,
+            self._on_simulation_evicted,
+        )
+        self.model_entrypoint.signal_bus.subscribe(
             CoreSignals.SIMULATION_LOCATION_VALIDATION_REQUESTED,
             self._on_simulation_location_validation_requested,
         )
@@ -304,3 +308,8 @@ class MapSubController(AppSubController):
             )
             self._app.runner.cancel(handle.job_id)
         self.view.forward_simulation_deleted(simulation_id)
+
+    def _on_simulation_evicted(self, payload: SimulationDeletedPayload) -> None:
+        # A render already running is allowed to deliver its outcome so the
+        # model can discard the file it wrote after eviction.
+        self.view.forward_simulation_deleted(payload.simulation_id)

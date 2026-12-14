@@ -157,9 +157,7 @@ class WelcomePage(QFrame):
         signals.DEVICE.DeviceSelectionSucceeded.connect(
             self._on_device_selection_succeeded
         )
-        signals.DEVICE.RemoveActiveDeviceSucceeded.connect(
-            self._on_remove_active_device_succeeded
-        )
+        signals.DEVICE.ActiveDeviceCleared.connect(self._on_active_device_cleared)
 
     def _set_alignment(self) -> None:
         """Centralize layout alignment for the panel and its UI widgets."""
@@ -205,9 +203,7 @@ class WelcomePage(QFrame):
         self.ui.milestone_card.show()
 
     @Slot(str)
-    def _on_remove_active_device_succeeded(self, device_id: str) -> None:
-        """Handle the remove active device succeeded.
-        Hide the milestone card and show the connection card.
-        """
+    def _on_active_device_cleared(self, device_id: str) -> None:
+        """Return to the connection card when the phone selection clears."""
         self.ui.milestone_card.hide()
         self.ui.connection_card.show()

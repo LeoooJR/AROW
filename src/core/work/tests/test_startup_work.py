@@ -24,7 +24,7 @@ from core.signals import (
     SimulationCreatedPayload,
     SimulationRestoredPayload,
 )
-from core.simulation import Simulation, SimulationRepository
+from core.simulation import Simulation, SimulationDiskStore, SimulationRepository
 from core.tests.phone_test_factory import make_phone
 from core.work import startup_work
 from core.work.refresh_known_devices_work import phones_from_adb_listing
@@ -313,6 +313,69 @@ def test_startup_conflict_does_not_publish_devices(
     assert CoreSignals.DEVICES_UPDATED not in emitted
 
 
+@pytest.mark.parametrize("use_mock_adb", [True, False], ids=["flag", "environment"])
+def test_model_startup_keeps_real_saves_and_reopens_mock_saves(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    use_mock_adb: bool,
+) -> None:
+    if use_mock_adb:
+        monkeypatch.delenv("AROW_USE_MOCK_ADB", raising=False)
+    else:
+        monkeypatch.setenv("AROW_USE_MOCK_ADB", " YeS ")
+    monkeypatch.setenv("AROW_MOCK_ADB_SEED", "111")
+
+    real_phone = make_phone("real-phone", hardware_serial="REAL123", state="device")
+    real_simulation_id = "real-simulation"
+    real_map_file = application_paths.simulation_map_file(real_simulation_id)
+    real_map_file.parent.mkdir(parents=True)
+    real_map_file.write_text("<html>Real phone map</html>", encoding="utf-8")
+    real_repository = SimulationRepository(application_paths.simulations_dir)
+    real_repository.add(
+        Simulation(id=real_simulation_id, device=real_phone, map_file=real_map_file)
+    )
+    real_repository.last_active_device_id = real_phone.id
+    real_files = (
+        application_paths.simulation_index_file,
+        application_paths.simulation_metadata_file(real_simulation_id),
+        application_paths.simulation_log_file(real_simulation_id),
+        real_map_file,
+    )
+    real_contents = [path.read_bytes() for path in real_files]
+
+    model = ModelEntrypoint(use_mock_adb=use_mock_adb, paths=application_paths)
+    outcome = model.startup()
+    assert [path.read_bytes() for path in real_files] == real_contents
+    assert outcome.simulations == []
+    model.apply_result(outcome)
+
+    created_ids: list[str] = []
+
+    def capture_created(payload: SimulationCreatedPayload) -> None:
+        created_ids.append(payload.simulation_id)
+
+    model.signal_bus.subscribe(CoreSignals.SIMULATION_CREATED, capture_created)
+    mock_phone = next(phone for phone in outcome.devices if phone.target_connection)
+    model.create_simulation(mock_phone.id)
+    (simulation_id,) = created_ids
+    mock_simulation_dir = (
+        application_paths.application_dir / "mock-simulations" / simulation_id
+    )
+    assert model.simulation_map_output_dir(simulation_id) == mock_simulation_dir / "map"
+    mock_map_file = mock_simulation_dir / "map" / f"{simulation_id}.html"
+    mock_map_file.parent.mkdir()
+    mock_map_file.write_text("<html>Mock phone map</html>", encoding="utf-8")
+    model.set_simulation_map_file(simulation_id, mock_map_file)
+    model.persist_simulations()
+
+    reopened = ModelEntrypoint(use_mock_adb=use_mock_adb, paths=application_paths)
+    reopened_outcome = reopened.startup()
+    reopened.apply_result(reopened_outcome)
+    assert reopened_outcome.last_active_device_id == mock_phone.id
+    assert reopened.get_map_file_for_simulation(simulation_id) == mock_map_file
+    assert [path.read_bytes() for path in real_files] == real_contents
+
+
 def test_startup_run_loads_persisted_simulations_for_paired_devices(
     application_paths: ApplicationPaths,
     monkeypatch: pytest.MonkeyPatch,
@@ -338,6 +401,66 @@ def test_startup_run_loads_persisted_simulations_for_paired_devices(
         for paired_phone in second_outcome.adb_server.paired_devices
     }
     assert loaded_phone is paired_from_outcome[phone.id]
+
+
+def test_shutdown_before_startup_applies_preserves_saved_index(
+    application_paths: ApplicationPaths,
+) -> None:
+    repository = SimulationRepository(application_paths.simulations_dir)
+    phone = make_phone("temporarily-unavailable", state="device")
+    repository.add(Simulation(id="saved", device=phone))
+    repository.last_active_device_id = phone.id
+    expected_index = application_paths.simulation_index_file.read_bytes()
+
+    model = ModelEntrypoint(paths=application_paths)
+    model.persist_simulations()
+
+    assert application_paths.simulation_index_file.read_bytes() == expected_index
+
+
+def test_mock_startup_prunes_only_its_own_saves_and_keeps_absent_phones(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AROW_MOCK_ADB_SEED", "111")
+    mock_dir = application_paths.application_dir / "mock-simulations"
+    returning_phone = make_phone("absent-50", state="device", hardware_serial="SER-50")
+    for save_dir in (application_paths.simulations_dir, mock_dir):
+        SimulationDiskStore(save_dir).write_all(
+            [
+                Simulation(
+                    id=f"sim-{index}",
+                    device=make_phone(
+                        f"absent-{index}", hardware_serial=f"SER-{index}"
+                    ),
+                    last_used_at_ns=index,
+                )
+                for index in range(51)
+            ],
+            last_active_device_id=returning_phone.id,
+        )
+    real_index = application_paths.simulation_index_file.read_bytes()
+
+    model = ModelEntrypoint(use_mock_adb=True, paths=application_paths)
+    outcome = model.startup()
+    model.apply_result(outcome)
+
+    assert outcome.last_active_device_id == returning_phone.id
+    assert [simulation.id for simulation in outcome.simulations] == [
+        f"sim-{index}" for index in range(1, 51)
+    ]
+    assert not (mock_dir / "sim-0").exists()
+    assert application_paths.simulation_dir("sim-0").exists()
+    assert application_paths.simulation_index_file.read_bytes() == real_index
+    retained = model.get_simulation("sim-50")
+    assert retained is not None
+    model.reconcile_paired_devices([returning_phone])
+    assert retained.device is not returning_phone
+    model.create_simulation(returning_phone.id)
+
+    assert retained.device is returning_phone
+    assert model.get_simulation("sim-50") is retained
+    assert len(list(mock_dir.glob("*/simulation.json"))) == 50
 
 
 def test_startup_run_includes_last_active_device_id_in_outcome(
@@ -393,6 +516,59 @@ def test_startup_apply_restores_last_active_device_when_online(
     working_device = second_outcome.adb_server.get_working_device()
     assert working_device is not None
     assert working_device.id == phone.id
+
+
+@pytest.mark.parametrize(
+    ("saved_serial", "observed_serial"),
+    [("SERIAL-A", "SERIAL-B"), ("", "")],
+    ids=["different-hardware", "same-legacy-id-without-hardware"],
+)
+def test_startup_does_not_restore_by_reused_endpoint(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    saved_serial: str,
+    observed_serial: str,
+) -> None:
+    endpoint = "10.0.0.1:5555"
+    saved_phone = make_phone(endpoint, state="device", hardware_serial=saved_serial)
+    repository = SimulationRepository(application_paths.simulations_dir)
+    repository.add(Simulation(id="saved", device=saved_phone))
+    repository.last_active_device_id = saved_phone.id
+    metadata_file = repository.simulation_metadata_file("saved")
+    expected_metadata = metadata_file.read_bytes()
+
+    observed_phone = make_phone(
+        endpoint, state="device", hardware_serial=observed_serial
+    )
+    state = MockAdbState(seed=222, initial_devices=0)
+    state.ensure_profile_for_id(endpoint)
+    server = MockAdbServer(state=state)
+    server.paired_devices.add(observed_phone)
+    monkeypatch.setattr(startup_work, "_start_adb_server", lambda _path: server)
+    monkeypatch.setattr(
+        startup_work, "_create_adb_client", lambda _path: MockAdbClient(state=state)
+    )
+    monkeypatch.setattr(
+        startup_work,
+        "enrich_phones_with_adb_shell_properties",
+        lambda _client, _phones: None,
+    )
+
+    model = ModelEntrypoint(paths=application_paths)
+    restored: list[SimulationRestoredPayload] = []
+    created: list[SimulationCreatedPayload] = []
+    model.signal_bus.subscribe(CoreSignals.SIMULATION_RESTORED, restored.append)
+    model.signal_bus.subscribe(CoreSignals.SIMULATION_CREATED, created.append)
+    outcome = model.startup()
+    model.apply_result(outcome)
+
+    assert server.paired_devices.get(observed_phone.id) is observed_phone
+    assert outcome.last_active_device_id == saved_phone.id
+    assert restored == []
+    assert created == []
+    (retained,) = outcome.simulations
+    assert retained.device is not observed_phone
+    assert metadata_file.read_bytes() == expected_metadata
 
 
 def test_startup_apply_restores_last_active_device_after_adb_id_rebind(

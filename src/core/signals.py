@@ -72,6 +72,13 @@ class DevicesUpdatedPayload:
 
 
 @dataclass(frozen=True, slots=True)
+class ActiveDeviceUnavailablePayload:
+    """The selected phone disappeared from discovery."""
+
+    device_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class DeviceAuthentificationSucceededPayload:
     """Payload emitted when a device is connected successfully."""
 
@@ -262,9 +269,13 @@ class CoreSignals:
         DeviceAuthentificationFailedPayload,
     )
     DEVICES_UPDATED = CoreSignal("devices.updated", DevicesUpdatedPayload)
+    ACTIVE_DEVICE_UNAVAILABLE = CoreSignal(
+        "device.active.unavailable", ActiveDeviceUnavailablePayload
+    )
     SIMULATION_CREATED = CoreSignal("simulation.created", SimulationCreatedPayload)
     SIMULATION_RESTORED = CoreSignal("simulation.restored", SimulationRestoredPayload)
     SIMULATION_DELETED = CoreSignal("simulation.deleted", SimulationDeletedPayload)
+    SIMULATION_EVICTED = CoreSignal("simulation.evicted", SimulationDeletedPayload)
     SIMULATION_CREATION_FAILED = CoreSignal(
         "simulation.creation.failed",
         SimulationCreationFailedPayload,

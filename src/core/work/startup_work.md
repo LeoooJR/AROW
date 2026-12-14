@@ -18,13 +18,13 @@ sequenceDiagram
     App->>Controller: run_startup()
     Controller->>Runner: submit startup_core_runtime<br/>thread, coalesce startup
     Runner->>Entrypoint: startup() in worker thread
-    Entrypoint->>Entrypoint: resolve effective ADB mode and binary path
+    Entrypoint->>Entrypoint: select binary path for the runtime mode
     Entrypoint->>Work: construct(use_mock_adb, adb_binary_path, simulations_dir) and run()
     Work->>Work: start real or mock ADB server/client
     Work->>Work: list AdbListedConnection rows
     Work->>Work: construct and enrich provisional Phone candidates
     Work->>Work: reconcile into one canonical Phone per handset
-    Work->>Work: load simulations against canonical repository
+    Work->>Work: load retained simulations and bind phones by hardware identity
     alt worker succeeds
         Work-->>Entrypoint: StartupOutcome
         Entrypoint-->>Runner: StartupOutcome
@@ -32,7 +32,7 @@ sequenceDiagram
         Entrypoint->>Work: apply_main_thread(entrypoint, outcome)
         Work->>Entrypoint: assign ADB server/client and restore simulations
         Work->>Bus: emit ADB_SERVER_STARTED and DEVICES_UPDATED
-        Work->>Entrypoint: sync last active device and restore simulation selection
+        Work->>Entrypoint: sync last active device and reopen its hardware-matched save
         Runner->>Controller: Completed(outcome), after apply_result
         Controller->>Controller: enqueue host_install_identity
     else worker raises

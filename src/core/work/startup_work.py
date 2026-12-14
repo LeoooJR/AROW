@@ -296,6 +296,10 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
             if (
                 paired_device is not None
                 and paired_device.target_connection is not None
+                and any(
+                    simulation.device is paired_device
+                    for simulation in result.simulations
+                )
             ):
                 try:
                     startup_entrypoint.create_simulation(result.last_active_device_id)
