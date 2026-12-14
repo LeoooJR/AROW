@@ -4,18 +4,41 @@ In AROW, each phone has its own simulation. Choose a phone to tell the desktop w
 
 ## Choose the working phone
 
-At startup, AROW looks for phones and checks whether it can reopen the one you used last. If the map asks you to choose a device, click **Open device list**. Select a phone under **Available devices** and confirm. AROW creates a simulation on the first selection and reopens the existing one on later selections. The **Active** badge beside the phone tells you which phone you are working with.
+If the phone you want already has the **Active** badge, open **Map**.
+Otherwise, click **Open device list** if the list is hidden. Click a phone
+under **Available devices** and choose **Yes** in **Connecting to device**.
+Wait for **Active** to appear beside the phone. AROW creates a simulation
+the first time you select that phone and reopens it on later selections.
 
 ## Choose a position
 
-1. Open the map. On the first visit you may see **Preparing map** while AROW builds the railway map for this simulation.
-2. Click a milestone marker. A milestone identifies a point along a particular railway line and section. AROW checks the marker against its railway data.
-3. Look at **Simulated position**. Once AROW accepts the milestone, this row shows its latitude and longitude and the **Start simulation** control becomes available. **Real position** is a separate reading for the phone's own location.
+1. Open **Map**. If you see **Preparing map**, wait for the railway lines to appear.
+2. Zoom in along a line until you see orange circles. Each circle marks a
+   milestone on a particular line and section. If you hid **Railway Features**,
+   turn it back on to see the markers.
+3. Click a circle. AROW checks the milestone against its railway data.
+   When AROW accepts it, **Simulated position** shows its latitude and
+   longitude and **Start simulation** becomes available. **Real position**
+   is a separate reading for the phone's own location.
 
-These steps let you choose a position on the desktop. Applying it on a handset through the companion app is part of the [planned desktop–mobile exchange](HOW_TO_mobile_communication.md#current-status).
+These steps set the position on the desktop. Applying it on a handset is part
+of the [planned desktop–mobile exchange](HOW_TO_mobile_communication.md#current-status).
+
+## What if I switch phones before the coordinates appear?
+
+The result belongs to the phone you had selected when you clicked the marker.
+Switch back to that phone to see its position. If you click another milestone
+for the same phone while the first check is running, the latest choice wins.
+See [how AROW handles repeated requests](background-tasks.md#what-if-i-ask-again).
+
+## What if the map fails to load?
+
+**Map could not be generated** means phone selection succeeded but the map
+failed to load. Check the [activity log and map worker logs](background-tasks.md#where-can-i-see-why-a-map-failed).
 
 ## What a signal tells you
 
-A signal is a notification that something happened. Clicking a marker sends a request to check that location. A second signal reports the outcome. The controller connects those two parts of the interaction, passing the request to the model that owns the simulation and passing the confirmed position back to the screen. If you switch phones while the check runs, the result belongs to the phone you originally chose.
-
-The same distinction explains a map error. **Map could not be generated** means the phone selection succeeded and the map failed to load. Check the activity log for details. For slow or repeated requests, see [what AROW does in the background](background-tasks.md).
+A signal reports an event. The first signal from a marker click requests a
+location check. The controller forwards the request to the model that owns
+the simulation. A later signal carries the result back to the screen.
+For the sequence of events, see the [marker validation diagram](../src/core/work/validate_simulation_marker_location_work.md).

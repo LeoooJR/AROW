@@ -1,6 +1,6 @@
 # What AROW remembers when you reopen a simulation
 
-Choose a phone, open its railway map, and select a milestone. Next time you select that phone, AROW reuses its simulation, including the saved position. To try this across two launches with a mock phone, use the [same seed on both launches](try-a-mock-phone.md#launch-with-repeatable-devices).
+Choose a phone, open its railway map, and select a milestone. Next time you select that phone, AROW reuses its simulation, including the saved position. To try this across two launches with a mock phone, reuse the [same demo folder and seed](try-a-mock-phone.md#launch-with-repeatable-devices).
 
 ## What gets saved?
 
@@ -20,6 +20,12 @@ If the saved map file is missing, opening the map builds it again. The simulatio
 
 ## Where are the files?
 
-On macOS and Linux, look in `~/.arow/simulations/`. On Windows, look in `%LOCALAPPDATA%\arow\simulations\`. The top-level `index.json` lists the simulations AROW will try to restore. Each listed simulation has its own directory containing `simulation.json`, a log, and, once generated, an HTML file under `map/`.
+If you followed the mock walkthrough, look in the demo folder for
+[macOS or Linux](try-a-mock-phone.md#macos-or-linux) or
+[Windows PowerShell](try-a-mock-phone.md#windows-powershell).
+
+With the default settings on macOS and Linux, look in `~/.arow/simulations/`. On Windows, look in `%LOCALAPPDATA%\arow\simulations\`.
+
+In the simulation folder, `index.json` lists the simulations AROW will try to restore. Each listed simulation has its own directory containing `simulation.json`, a log, and, once generated, an HTML file under `map/`.
 
 A directory can exist without appearing in the index. Startup skips these directories. If the index contains invalid JSON or uses an unsupported format, AROW starts with an empty index and leaves the unlisted directories on disk.

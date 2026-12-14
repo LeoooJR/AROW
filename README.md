@@ -25,37 +25,27 @@ cd AROW
 uv sync --dev
 ```
 
-On macOS or Linux, launch the app with the command below. The seed gives you
-the same mock phones each time. If you already have saved simulations, mock
-startup deletes any it cannot match to the mock phones. For PowerShell or IDE
-launch settings, see [Try a mock phone](docs/try-a-mock-phone.md).
-
-```sh
-PYTHONPATH=src AROW_MOCK_ADB_SEED=42 uv run python -m main run --mock-adb gui
-```
-
-1. Under **Available devices**, select a phone and confirm. If you started on
-   the map, **Open device list** takes you there.
-2. Open the map for the selected phone. On the first visit you may see
-   **Preparing map** while AROW builds it.
-3. Click a railway milestone. When its latitude and longitude appear under
-   **Simulated position**, you've set the position for this desktop simulation.
-
-To see how a marker becomes a confirmed position, follow [the map walkthrough](docs/choose-a-simulated-position.md).
-Sending that position to a handset through the companion app is planned.
-See the [desktop–mobile communication contract](docs/HOW_TO_mobile_communication.md#current-status).
+[Launch AROW with a mock phone](docs/try-a-mock-phone.md#launch-with-repeatable-devices)
+on macOS, Linux, or Windows. The walkthrough keeps mock saves separate from
+your usual simulations. Select a phone and click a milestone on its map.
+When **Simulated position** shows the coordinates, you've set the position
+on the desktop. Sending it to a handset is part of the
+[planned desktop–mobile exchange](docs/HOW_TO_mobile_communication.md#current-status).
 
 ## Explore the simulation
 
-- **Close AROW and reopen it with the same seed.** AROW can recognize the last
+- **Find a milestone on the map.** See [which markers to click and how to tell when AROW accepts a position](docs/choose-a-simulated-position.md).
+- **Relaunch with the same folder and seed.** AROW can recognize the last
   selected phone and reopen its simulation. See [what gets saved and when a simulation reopens](docs/reopening-simulations.md).
 - **Use a phone over USB and Wi-Fi.** A single handset can have two connections.
   See [how AROW recognizes the phone and chooses a connection](docs/recognizing-phones.md).
 - **Refresh the device list while a scan is running.** The current scan supplies
   the result. See [how AROW handles repeated requests, map loading, and shutdown](docs/background-tasks.md).
 
-For a session with configured Android devices, omit `--mock-adb` and leave
-`AROW_USE_MOCK_ADB` unset. AROW then uses real ADB connections.
+To use configured Android devices, run `PYTHONPATH=src uv run python -m main run gui`
+on macOS or Linux with `AROW_USE_MOCK_ADB` unset. This uses real ADB and
+your usual saves. Check [which saves startup deletes](docs/reopening-simulations.md#which-simulation-opens-on-startup)
+before launching with phones disconnected.
 
 ## Look up a railway or milestone from the terminal
 
@@ -74,12 +64,10 @@ results include a QR code.
 
 ## Write structured logs to a chosen directory
 
-To capture a mock session for debugging, add `--json-logs` and `--log-dir` to
-the launch command. Use a writable directory.
-
-```sh
-PYTHONPATH=src AROW_MOCK_ADB_SEED=42 uv run python -m main run --mock-adb --json-logs --log-dir ./arow-logs gui
-```
+In the [mock launch command](docs/try-a-mock-phone.md#launch-with-repeatable-devices),
+insert `--json-logs --log-dir ./arow-logs` between `--mock-adb` and `gui`.
+Choose a writable directory. Changing the log directory leaves the simulation
+folder unchanged.
 
 The main log and map worker logs share a run identifier. If the default log
 directory is unwritable, `AROW_LOG_FALLBACK_DIR` can supply a fallback. An
@@ -90,7 +78,9 @@ explicit `--log-dir` must succeed for the app to start.
 Follow the [repository instructions](AGENTS.md) to find the guidance for your
 change. For visual changes, see the [design guide](DESIGN.md).
 
-Run the test suite and repository checks from the root of your checkout.
+From the repository root, run `uv sync --dev` once to install the development
+tools. Run the full suite and repository checks with the commands below.
+Some hooks edit files in place, so review the diff afterward.
 
 ```sh
 uv run pytest
