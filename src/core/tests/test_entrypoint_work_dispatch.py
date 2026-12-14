@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from application_paths import ApplicationPaths
 from core import entrypoint
 from core.entrypoint import ModelEntrypoint
@@ -20,8 +22,8 @@ def test_every_registered_work_uses_its_main_thread_appliers() -> None:
         )
 
 
-def test_startup_selects_platform_adb_path_for_real_runtime(
-    monkeypatch,
+def test_startup_keeps_real_paths_when_mock_env_changes_after_construction(
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     paths = ApplicationPaths(
@@ -43,7 +45,10 @@ def test_startup_selects_platform_adb_path_for_real_runtime(
     monkeypatch.delenv("AROW_USE_MOCK_ADB", raising=False)
     monkeypatch.setattr(entrypoint, "StartupCoreRuntimeWork", FakeStartupWork)
 
-    result = ModelEntrypoint(paths=paths).startup()
+    model = ModelEntrypoint(paths=paths)
+    monkeypatch.setenv("AROW_USE_MOCK_ADB", "1")
+
+    result = model.startup()
 
     assert result is expected
     assert captured == {

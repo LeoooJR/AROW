@@ -313,6 +313,69 @@ def test_startup_conflict_does_not_publish_devices(
     assert CoreSignals.DEVICES_UPDATED not in emitted
 
 
+@pytest.mark.parametrize("use_mock_adb", [True, False], ids=["flag", "environment"])
+def test_model_startup_keeps_real_saves_and_reopens_mock_saves(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    use_mock_adb: bool,
+) -> None:
+    if use_mock_adb:
+        monkeypatch.delenv("AROW_USE_MOCK_ADB", raising=False)
+    else:
+        monkeypatch.setenv("AROW_USE_MOCK_ADB", " YeS ")
+    monkeypatch.setenv("AROW_MOCK_ADB_SEED", "111")
+
+    real_phone = make_phone("real-phone", hardware_serial="REAL123", state="device")
+    real_simulation_id = "real-simulation"
+    real_map_file = application_paths.simulation_map_file(real_simulation_id)
+    real_map_file.parent.mkdir(parents=True)
+    real_map_file.write_text("<html>Real phone map</html>", encoding="utf-8")
+    real_repository = SimulationRepository(application_paths.simulations_dir)
+    real_repository.add(
+        Simulation(id=real_simulation_id, device=real_phone, map_file=real_map_file)
+    )
+    real_repository.last_active_device_id = real_phone.id
+    real_files = (
+        application_paths.simulation_index_file,
+        application_paths.simulation_metadata_file(real_simulation_id),
+        application_paths.simulation_log_file(real_simulation_id),
+        real_map_file,
+    )
+    real_contents = [path.read_bytes() for path in real_files]
+
+    model = ModelEntrypoint(use_mock_adb=use_mock_adb, paths=application_paths)
+    outcome = model.startup()
+    assert [path.read_bytes() for path in real_files] == real_contents
+    assert outcome.simulations == []
+    model.apply_result(outcome)
+
+    created_ids: list[str] = []
+
+    def capture_created(payload: SimulationCreatedPayload) -> None:
+        created_ids.append(payload.simulation_id)
+
+    model.signal_bus.subscribe(CoreSignals.SIMULATION_CREATED, capture_created)
+    mock_phone = next(phone for phone in outcome.devices if phone.target_connection)
+    model.create_simulation(mock_phone.id)
+    (simulation_id,) = created_ids
+    mock_simulation_dir = (
+        application_paths.application_dir / "mock-simulations" / simulation_id
+    )
+    assert model.simulation_map_output_dir(simulation_id) == mock_simulation_dir / "map"
+    mock_map_file = mock_simulation_dir / "map" / f"{simulation_id}.html"
+    mock_map_file.parent.mkdir()
+    mock_map_file.write_text("<html>Mock phone map</html>", encoding="utf-8")
+    model.set_simulation_map_file(simulation_id, mock_map_file)
+    model.persist_simulations()
+
+    reopened = ModelEntrypoint(use_mock_adb=use_mock_adb, paths=application_paths)
+    reopened_outcome = reopened.startup()
+    reopened.apply_result(reopened_outcome)
+    assert reopened_outcome.last_active_device_id == mock_phone.id
+    assert reopened.get_map_file_for_simulation(simulation_id) == mock_map_file
+    assert [path.read_bytes() for path in real_files] == real_contents
+
+
 def test_startup_run_loads_persisted_simulations_for_paired_devices(
     application_paths: ApplicationPaths,
     monkeypatch: pytest.MonkeyPatch,

@@ -26,7 +26,7 @@ uv sync --dev
 ```
 
 [Launch AROW with a mock phone](docs/try-a-mock-phone.md#launch-with-repeatable-devices)
-on macOS, Linux, or Windows. The walkthrough keeps mock saves separate from
+on macOS, Linux, or Windows. Mock mode keeps its saves separate from
 your usual simulations. Select a phone and click a milestone on its map.
 When **Simulated position** shows the coordinates, you've set the position
 on the desktop. Sending it to a handset is part of the
@@ -35,7 +35,7 @@ on the desktop. Sending it to a handset is part of the
 ## Explore the simulation
 
 - **Find a milestone on the map.** See [which markers to click and how to tell when AROW accepts a position](docs/choose-a-simulated-position.md).
-- **Relaunch with the same folder and seed.** AROW can recognize the last
+- **Relaunch with the same mock seed.** AROW can recognize the last
   selected phone and reopen its simulation. See [what gets saved and when a simulation reopens](docs/reopening-simulations.md).
 - **Use a phone over USB and Wi-Fi.** A single handset can have two connections.
   See [how AROW recognizes the phone and chooses a connection](docs/recognizing-phones.md).

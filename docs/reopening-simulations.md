@@ -1,6 +1,6 @@
 # What AROW remembers when you reopen a simulation
 
-Choose a phone, open its railway map, and select a milestone. Next time you select that phone, AROW reuses its simulation, including the saved position. To try this across two launches with a mock phone, reuse the [same demo folder and seed](try-a-mock-phone.md#launch-with-repeatable-devices).
+Choose a phone, open its railway map, and select a milestone. Next time you select that phone, AROW reuses its simulation, including the saved position. To try this across two launches with a mock phone, reuse the [same seed](try-a-mock-phone.md#launch-with-repeatable-devices).
 
 ## What gets saved?
 
@@ -8,7 +8,7 @@ AROW remembers the last phone you selected. For each simulation, it saves the ph
 
 ## Which simulation opens on startup?
 
-AROW first discovers the phones it can see. For each saved simulation, it looks for the phone by its saved identity, then by a known connection, then by a hardware serial. This is how a phone you used over USB yesterday can reopen its simulation on Wi-Fi today.
+AROW first discovers the phones it can see and checks the saves for the current mode. For each saved simulation, it looks for the phone by its saved identity, then by a known connection, then by a hardware serial. This is how a phone you used over USB yesterday can reopen its simulation on Wi-Fi today.
 
 | What AROW finds | What happens |
 | --- | --- |
@@ -20,11 +20,14 @@ If the saved map file is missing, opening the map builds it again. The simulatio
 
 ## Where are the files?
 
-If you followed the mock walkthrough, look in the demo folder for
-[macOS or Linux](try-a-mock-phone.md#macos-or-linux) or
-[Windows PowerShell](try-a-mock-phone.md#windows-powershell).
+| Platform | Real phones | Mock phones |
+| --- | --- | --- |
+| macOS and Linux | `~/.arow/simulations/` | `~/.arow/mock-simulations/` |
+| Windows | `%LOCALAPPDATA%\arow\simulations\` | `%LOCALAPPDATA%\arow\mock-simulations\` |
 
-With the default settings on macOS and Linux, look in `~/.arow/simulations/`. On Windows, look in `%LOCALAPPDATA%\arow\simulations\`.
+Earlier versions may have stored mock saves in a regular `simulations/`
+folder. Upgrading starts mock mode with its separate folder and leaves
+existing files in place.
 
 In the simulation folder, `index.json` lists the simulations AROW will try to restore. Each listed simulation has its own directory containing `simulation.json`, a log, and, once generated, an HTML file under `map/`.
 

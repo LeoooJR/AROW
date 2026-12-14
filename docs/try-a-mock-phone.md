@@ -9,36 +9,26 @@ Android Debug Bridge (ADB) installation.
 On a graphical desktop with Python 3.12 or later and `uv`, run `uv sync --dev`
 from the repository root if you haven't already. Stay in that directory.
 
-**Keep mock saves separate.** By default, mock and real phones share a
-simulation folder. Startup deletes saves it can't match to a phone. The
-commands below give AROW a separate folder and use seed `42` to generate
-the same starting phones each time.
+Mock mode uses its own [simulation folder](reopening-simulations.md#where-are-the-files).
+The commands below use seed `42` to generate the same starting phones each time.
 
 ### macOS or Linux
 
 ```sh
-mkdir -p "$HOME/.arow-demo"
-uv run env HOME="$HOME/.arow-demo" XDG_CONFIG_HOME="$HOME/.arow-demo/.config" \
-  PYTHONPATH=src AROW_MOCK_ADB_SEED=42 python -m main run --mock-adb gui
+PYTHONPATH=src AROW_MOCK_ADB_SEED=42 uv run python -m main run --mock-adb gui
 ```
 
-The saves are in `~/.arow-demo/.arow/simulations/`. The changes to `HOME`
-and `XDG_CONFIG_HOME` apply only to the launched process and its children.
+Mock saves are in `~/.arow/mock-simulations/`.
 
 ### Windows PowerShell
 
-Open a new PowerShell window in the repository root. Close that window
-after the walkthrough so other commands don't inherit the demo settings.
-
 ```powershell
-$env:LOCALAPPDATA = "$HOME\.arow-demo\Local"
-$env:APPDATA = "$HOME\.arow-demo\Roaming"
 $env:PYTHONPATH = "src"
 $env:AROW_MOCK_ADB_SEED = "42"
-.\.venv\Scripts\python.exe -m main run --mock-adb gui
+uv run python -m main run --mock-adb gui
 ```
 
-The saves are in `$HOME\.arow-demo\Local\arow\simulations\`.
+Mock saves are in `%LOCALAPPDATA%\arow\mock-simulations\`.
 
 ## Open your first map
 
@@ -50,18 +40,19 @@ The saves are in `$HOME\.arow-demo\Local\arow\simulations\`.
    Click one and check that **Simulated position** shows its latitude and
    longitude. See [how AROW checks the milestone](choose-a-simulated-position.md#choose-a-position).
 
-Close AROW and repeat the launch command with the same folder and seed.
+Close AROW and repeat the launch command with the same seed.
 Check for the same active phone and coordinates. If either is missing,
 see [which simulations reopen](reopening-simulations.md). If the map fails
 to load, see [where to find the error](background-tasks.md#where-can-i-see-why-a-map-failed).
 
 ## Change the launch settings
 
-- For different phones, use a fresh demo folder and change the integer in
-  `AROW_MOCK_ADB_SEED`. Missing or invalid seeds let the phones vary.
-- In an IDE, use the same environment settings for your platform. You can
-  set `AROW_USE_MOCK_ADB=1` instead of passing `--mock-adb`. It also accepts
-  `true` or `yes`, ignoring case and surrounding spaces.
+- Change the integer in `AROW_MOCK_ADB_SEED` to generate different phones.
+  Missing or invalid seeds let the phones vary. Startup removes mock saves
+  for phones it no longer finds.
+- In an IDE, set `AROW_USE_MOCK_ADB=1` to enable mock mode through the
+  environment. It also accepts `true` or `yes`, ignoring case and
+  surrounding spaces.
 - If startup looks for a real ADB binary, check that `--mock-adb` appears
   between `run` and `gui`, or that the launch environment enables mock mode.
   The seed alone doesn't enable it.
