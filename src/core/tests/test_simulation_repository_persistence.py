@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
+from core import simulation as simulation_module
 from core.devices.phone import Phone
 from core.devices.phone_repository import PhoneRepository
 from core.geo.location import Location
@@ -334,15 +336,19 @@ def test_load_all_for_devices_does_not_rebind_by_collision_prone_stable_key(
     loaded_repository = SimulationRepository(tmp_path / "simulations")
     loaded = loaded_repository.load_all_for_devices(paired_devices)
 
-    assert loaded == []
-    assert loaded_repository.last_active_device_id is None
-    assert not loaded_repository.simulation_dir("sim-1").exists()
+    (retained,) = loaded
+    assert retained.device is not None
+    assert retained.device.id == persisted_phone.id
+    assert loaded_repository.last_active_device_id == persisted_phone.id
+    assert loaded_repository.simulation_dir("sim-1").exists()
     index_payload = json.loads(loaded_repository.index_file.read_text(encoding="utf-8"))
-    assert index_payload["simulations"] == []
-    assert index_payload["last_active_device_id"] is None
+    assert index_payload["simulations"] == ["sim-1"]
+    assert index_payload["last_active_device_id"] == persisted_phone.id
 
 
-def test_load_all_for_devices_deletes_stale_simulation(tmp_path: Path) -> None:
+def test_load_all_for_devices_retains_absent_phone_through_shutdown(
+    tmp_path: Path,
+) -> None:
     repository = SimulationRepository(tmp_path / "simulations")
     stale_device = make_phone(id="missing-device", name="Ghost", state="device")
     simulation = Simulation(id="sim-stale", device=stale_device)
@@ -352,10 +358,105 @@ def test_load_all_for_devices_deletes_stale_simulation(tmp_path: Path) -> None:
     loaded_repository = SimulationRepository(tmp_path / "simulations")
     loaded = loaded_repository.load_all_for_devices(PhoneRepository())
 
-    assert loaded == []
-    assert not loaded_repository.simulation_dir("sim-stale").exists()
+    assert [item.id for item in loaded] == ["sim-stale"]
+    loaded_repository.write_all()
+    assert loaded_repository.simulation_dir("sim-stale").exists()
     index_payload = json.loads(loaded_repository.index_file.read_text(encoding="utf-8"))
-    assert index_payload["simulations"] == []
+    assert index_payload["simulations"] == ["sim-stale"]
+
+
+def test_startup_evicts_legacy_saves_using_metadata_mtime_and_id(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(simulation_module, "MAX_SAVED_SIMULATIONS", 1)
+    phone = make_phone("absent", state="device")
+    store = SimulationDiskStore(tmp_path)
+    store.write_all(
+        [Simulation(id=id, device=phone) for id in ("b", "a", "older")], phone.id
+    )
+    newest_mtime = 3_000_000_000
+    for id, mtime in (
+        ("a", newest_mtime),
+        ("b", newest_mtime),
+        ("older", 1_000_000_000),
+    ):
+        file = store.simulation_metadata_file(id)
+        payload = json.loads(file.read_text(encoding="utf-8"))
+        del payload["last_used_at_ns"]
+        file.write_text(json.dumps(payload), encoding="utf-8")
+        os.utime(file, ns=(mtime, mtime))
+    unindexed = tmp_path / "unindexed"
+    unindexed.mkdir()
+
+    repository = SimulationRepository(tmp_path)
+    (retained,) = repository.load_all_for_devices(PhoneRepository())
+    repository.write_all()
+
+    assert retained.id == "b"
+    assert retained.last_used_at_ns == newest_mtime
+    assert not (tmp_path / "a").exists()
+    assert not (tmp_path / "older").exists()
+    assert unindexed.exists()
+    payload = json.loads(
+        store.simulation_metadata_file("b").read_text(encoding="utf-8")
+    )
+    assert payload["last_used_at_ns"] == newest_mtime
+
+
+def test_eviction_failure_leaves_newer_saves_and_retries_oldest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(simulation_module, "MAX_SAVED_SIMULATIONS", 2)
+    repository = SimulationRepository(tmp_path)
+    for index in range(3):
+        repository.add(
+            Simulation(
+                id=f"sim-{index}",
+                device=make_phone(f"phone-{index}"),
+                last_used_at_ns=index,
+            )
+        )
+    repository.last_active_device_id = "phone-0"
+
+    def deny_deletion(self: SimulationDiskStore, simulation_id: str) -> None:
+        assert simulation_id == "sim-0"
+        raise PermissionError("locked")
+
+    with monkeypatch.context() as mocked:
+        mocked.setattr(SimulationDiskStore, "delete_simulation_dir", deny_deletion)
+        assert repository.evict_over_limit() == []
+    assert len(repository) == 3
+    assert all(repository.simulation_dir(f"sim-{n}").exists() for n in range(3))
+
+    assert [simulation.id for simulation in repository.evict_over_limit()] == ["sim-0"]
+    assert repository.last_active_device_id is None
+    assert not repository.simulation_dir("sim-0").exists()
+    assert json.loads(repository.index_file.read_text(encoding="utf-8"))[
+        "simulations"
+    ] == ["sim-1", "sim-2"]
+
+
+def test_failed_new_save_keeps_committed_simulations_and_index(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(simulation_module, "MAX_SAVED_SIMULATIONS", 1)
+    repository = SimulationRepository(tmp_path)
+    existing = Simulation(id="existing", device=make_phone("phone"))
+    repository.add(existing)
+    committed_index = repository.index_file.read_bytes()
+
+    def fail_index(self: SimulationDiskStore, *args: object) -> Path:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(SimulationDiskStore, "write_index", fail_index)
+    with pytest.raises(PermissionError, match="locked"):
+        repository.add(Simulation(id="failed", device=make_phone("new-phone")))
+
+    assert list(repository) == [existing]
+    assert repository.evict_over_limit() == []
+    assert repository.index_file.read_bytes() == committed_index
+    assert repository.simulation_metadata_file(existing.id).is_file()
+    assert not repository.simulation_dir("failed").exists()
 
 
 def test_load_all_for_devices_deletes_invalid_persisted_simulation(
@@ -470,6 +571,7 @@ def test_write_all_writes_simulation_json_and_index_last(tmp_path: Path) -> None
         "map_file": "map/sim-1.html",
         "log_file": "sim-1.log",
         "active": True,
+        "last_used_at_ns": simulation_one.last_used_at_ns,
     }
 
     index_payload = json.loads(repository.index_file.read_text(encoding="utf-8"))

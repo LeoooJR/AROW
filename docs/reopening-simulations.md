@@ -14,9 +14,17 @@ AROW first discovers the phones it can see and checks the saves for the current 
 | --- | --- |
 | Your last selected phone has an active connection | AROW selects it again and reopens its simulation. A saved milestone is checked against the railway data. |
 | A matching phone is listed but offline or unauthorized | AROW restores its simulation but skips automatic selection for that phone. |
-| A saved simulation has no matching phone, or its saved data is invalid | AROW removes the simulation from the index and deletes its directory, including its map and log. |
+| A saved simulation has no matching phone | AROW keeps the save. When the phone returns, select it to reopen its simulation. |
+| A saved simulation has invalid data | AROW removes the simulation from the index and deletes its directory, including its map and log. |
 
 If the saved map file is missing, opening the map builds it again. The simulation keeps its saved position.
+
+## How many simulations are kept?
+
+AROW keeps up to 50 simulations for real phones and 50 for mock phones.
+When a folder goes over its limit, AROW removes the least recently used
+simulation and its files. Creating or reopening a simulation, changing its
+position, and starting or stopping it all count as use.
 
 ## Where are the files?
 

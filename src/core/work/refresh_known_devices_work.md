@@ -53,3 +53,5 @@ Shell property reads are best-effort inside `AdbClient`; degraded enrichment can
 still produce a successful outcome. Device listing failures fail the job.
 The worker returns phone candidates, not canonical repository instances; the
 main-thread reconciliation decides which endpoints belong to each handset.
+When the selected phone disappears, the model clears the active workspace
+and retains the save for the next selection.

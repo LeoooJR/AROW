@@ -325,9 +325,7 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
         signals.DEVICE.DeviceSelectionSucceeded.connect(
             self._on_device_selection_succeeded
         )
-        signals.DEVICE.RemoveActiveDeviceSucceeded.connect(
-            self._on_remove_active_device_succeeded
-        )
+        signals.DEVICE.ActiveDeviceCleared.connect(self._on_active_device_cleared)
         signals.SIMULATION.SimulationLocationValidated.connect(
             self._on_simulation_location_validated
         )
@@ -413,8 +411,8 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
         self.clear_target_values()
 
     @Slot(str)
-    def _on_remove_active_device_succeeded(self, device_id: str) -> None:
-        """Update the milestone target block when the active device is removed."""
+    def _on_active_device_cleared(self, device_id: str) -> None:
+        """Clear the milestone target when the phone selection clears."""
         self.clear_target_values()
 
     def set_placeholder_values(self) -> None:

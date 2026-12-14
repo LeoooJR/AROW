@@ -227,9 +227,7 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
         signals.DEVICE.DeviceSelectionSucceeded.connect(
             self._on_device_selection_succeeded
         )
-        signals.DEVICE.RemoveActiveDeviceSucceeded.connect(
-            self._on_remove_active_device_succeeded
-        )
+        signals.DEVICE.ActiveDeviceCleared.connect(self._on_active_device_cleared)
         signals.SIMULATION.SimulationLocationValidated.connect(
             self._on_simulation_location_validated
         )
@@ -279,8 +277,8 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
         )
 
     @Slot(str)
-    def _on_remove_active_device_succeeded(self, device_id: str) -> None:
-        """Update the readiness row when the active device is removed."""
+    def _on_active_device_cleared(self, device_id: str) -> None:
+        """Reset readiness when the phone selection clears."""
         self.ui.rows[self.ROWS_INDEX_MAPPING["device"]].update(
             *self.texts.default_rows[self.ROWS_INDEX_MAPPING["device"]]
         )

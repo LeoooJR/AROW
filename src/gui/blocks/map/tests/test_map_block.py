@@ -339,7 +339,7 @@ def test_map_block_active_device_removed_resets_placeholder_and_animates(
     block._active_simulation_id = "sim-1"
     block._pending_render_simulation_id = "sim-1"
 
-    signals.DEVICE.RemoveActiveDeviceSucceeded.emit("d1")
+    signals.DEVICE.ActiveDeviceCleared.emit("d1")
     qtbot.wait(0)
 
     assert block.placeholder.currentWidget() is block.ui.device_required_placeholder

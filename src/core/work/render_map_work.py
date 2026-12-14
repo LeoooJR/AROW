@@ -4,6 +4,7 @@ Folium / geo map HTML generation on a worker process; core-bus emit on the Qt ma
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -123,6 +124,13 @@ class RenderMapWork(CoreRuntimeWork[RenderMapOutcome]):
                     html_path=str(outcome.html_path),
                     error=str(error),
                 )
+            map_dir = outcome.html_path.parent
+            simulation_dir = map_dir.parent
+            if map_dir.name == "map" and simulation_dir.name == outcome.simulation_id:
+                # The worker may have recreated empty directories after eviction.
+                with suppress(OSError):
+                    map_dir.rmdir()
+                    simulation_dir.rmdir()
             logger.warning(
                 "Rendered map discarded because the simulation no longer exists",
                 simulation_id=outcome.simulation_id,

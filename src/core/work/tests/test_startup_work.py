@@ -24,7 +24,7 @@ from core.signals import (
     SimulationCreatedPayload,
     SimulationRestoredPayload,
 )
-from core.simulation import Simulation, SimulationRepository
+from core.simulation import Simulation, SimulationDiskStore, SimulationRepository
 from core.tests.phone_test_factory import make_phone
 from core.work import startup_work
 from core.work.refresh_known_devices_work import phones_from_adb_listing
@@ -401,6 +401,64 @@ def test_startup_run_loads_persisted_simulations_for_paired_devices(
         for paired_phone in second_outcome.adb_server.paired_devices
     }
     assert loaded_phone is paired_from_outcome[phone.id]
+
+
+def test_shutdown_before_startup_applies_preserves_saved_index(
+    application_paths: ApplicationPaths,
+) -> None:
+    repository = SimulationRepository(application_paths.simulations_dir)
+    phone = make_phone("temporarily-unavailable", state="device")
+    repository.add(Simulation(id="saved", device=phone))
+    repository.last_active_device_id = phone.id
+    expected_index = application_paths.simulation_index_file.read_bytes()
+
+    model = ModelEntrypoint(paths=application_paths)
+    model.persist_simulations()
+
+    assert application_paths.simulation_index_file.read_bytes() == expected_index
+
+
+def test_mock_startup_prunes_only_its_own_saves_and_keeps_absent_phones(
+    application_paths: ApplicationPaths,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AROW_MOCK_ADB_SEED", "111")
+    mock_dir = application_paths.application_dir / "mock-simulations"
+    for save_dir in (application_paths.simulations_dir, mock_dir):
+        SimulationDiskStore(save_dir).write_all(
+            [
+                Simulation(
+                    id=f"sim-{index}",
+                    device=make_phone(f"absent-{index}"),
+                    last_used_at_ns=index,
+                )
+                for index in range(51)
+            ],
+            last_active_device_id="absent-50",
+        )
+    real_index = application_paths.simulation_index_file.read_bytes()
+
+    model = ModelEntrypoint(use_mock_adb=True, paths=application_paths)
+    outcome = model.startup()
+    model.apply_result(outcome)
+
+    assert outcome.last_active_device_id == "absent-50"
+    assert [simulation.id for simulation in outcome.simulations] == [
+        f"sim-{index}" for index in range(1, 51)
+    ]
+    assert not (mock_dir / "sim-0").exists()
+    assert application_paths.simulation_dir("sim-0").exists()
+    assert application_paths.simulation_index_file.read_bytes() == real_index
+    retained = model.get_simulation("sim-50")
+    assert retained is not None
+    returning_phone = make_phone("absent-50", state="device")
+    model.reconcile_paired_devices([returning_phone])
+    assert retained.device is not returning_phone
+    model.create_simulation(returning_phone.id)
+
+    assert retained.device is returning_phone
+    assert model.get_simulation("sim-50") is retained
+    assert len(list(mock_dir.glob("*/simulation.json"))) == 50
 
 
 def test_startup_run_includes_last_active_device_id_in_outcome(

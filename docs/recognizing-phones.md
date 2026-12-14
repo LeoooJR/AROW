@@ -16,4 +16,4 @@ If a later scan establishes that two entries represent one handset, AROW combine
 
 ## What if the phone disappears?
 
-A phone still listed as offline can remain known. If a completed scan no longer sees the phone through **any** connection, AROW removes it and attempts to delete its simulation and saved files. To understand what happens when the phone is missing at launch, see [which simulations reopen](reopening-simulations.md).
+A phone still listed as offline can remain known. If a completed scan no longer sees the phone through **any** connection, it disappears from the device list and AROW keeps its simulation. When the phone returns, select it again to reopen the saved position and map. See [which simulations reopen at launch](reopening-simulations.md#which-simulation-opens-on-startup).

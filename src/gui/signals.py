@@ -69,6 +69,7 @@ class DeviceSignals(QObject):
     RemoveDeviceSucceeded = Signal(str)
     RemoveDeviceFailed = Signal(str)
     RemoveActiveDeviceSucceeded = Signal(str)
+    ActiveDeviceCleared = Signal(str)
 
 
 class HostSignals(QObject):

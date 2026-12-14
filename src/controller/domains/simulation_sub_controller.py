@@ -10,6 +10,7 @@ from PySide6.QtCore import Slot
 
 from controller.domains.app_sub_controller import AppSubController
 from core.signals import (
+    ActiveDeviceUnavailablePayload,
     CoreSignals,
     SimulationCreatedPayload,
     SimulationCreationFailedPayload,
@@ -42,6 +43,10 @@ class SimulationSubController(AppSubController):
 
     def connect_model_signals(self) -> None:
         """Subscribe to simulation lifecycle events from the core signal bus."""
+        self.model_entrypoint.signal_bus.subscribe(
+            CoreSignals.ACTIVE_DEVICE_UNAVAILABLE,
+            self._on_active_device_unavailable,
+        )
         self.model_entrypoint.signal_bus.subscribe(
             CoreSignals.SIMULATION_CREATED,
             self._on_simulation_created,
@@ -182,6 +187,11 @@ class SimulationSubController(AppSubController):
             )
             return
         self.view.forward_remove_active_device_succeeded(payload.device_id)
+
+    def _on_active_device_unavailable(
+        self, payload: ActiveDeviceUnavailablePayload
+    ) -> None:
+        self.view.forward_active_device_cleared(payload.device_id)
 
     def _on_simulation_delete_skipped(
         self, payload: SimulationDeleteSkippedPayload

@@ -387,8 +387,8 @@ class ModelEntrypoint(Entrypoint):
 
         Existing physical ``Phone`` instances are updated in place when their
         identity, an owned ADB connection, or a Tier-1 stable key matches.
-        Handsets absent from ``phones`` are removed and any linked simulation is
-        dropped best-effort.
+        Handsets absent from ``phones`` are removed from discovery. Their
+        simulations remain available for the next selection.
 
         Returns:
             Ordered domain events describing repository-visible changes.
@@ -397,6 +397,7 @@ class ModelEntrypoint(Entrypoint):
             raise AttributeError(
                 "ADB server must be initialized before reconciling paired devices"
             )
+        working_device = self._adb_server.get_working_device()
         result = self._reconciliation_engine.reconcile(
             self._adb_server.paired_devices,
             phones,
@@ -414,8 +415,10 @@ class ModelEntrypoint(Entrypoint):
             self._simulation_service.rebind_merged_phone(
                 merge.absorbed_phone_id, canonical
             )
-        for removal in result.removals:
-            self.delete_simulation_for_device(removal.phone_id)
+        if working_device is not None and any(
+            removal.phone_id == working_device.id for removal in result.removals
+        ):
+            self._simulation_service.on_device_unavailable(working_device.id)
         return result
 
     def create_simulation(self, device_id: str) -> None:

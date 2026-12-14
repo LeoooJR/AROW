@@ -44,8 +44,7 @@ on the desktop. Sending it to a handset is part of the
 
 To use configured Android devices, run `PYTHONPATH=src uv run python -m main run gui`
 on macOS or Linux with `AROW_USE_MOCK_ADB` unset. This uses real ADB and
-your usual saves. Check [which saves startup deletes](docs/reopening-simulations.md#which-simulation-opens-on-startup)
-before launching with phones disconnected.
+your usual saves. See [which simulation opens on startup](docs/reopening-simulations.md#which-simulation-opens-on-startup).
 
 ## Look up a railway or milestone from the terminal
 

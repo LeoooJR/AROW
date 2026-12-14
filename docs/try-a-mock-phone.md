@@ -48,8 +48,8 @@ to load, see [where to find the error](background-tasks.md#where-can-i-see-why-a
 ## Change the launch settings
 
 - Change the integer in `AROW_MOCK_ADB_SEED` to generate different phones.
-  Missing or invalid seeds let the phones vary. Startup removes mock saves
-  for phones it no longer finds.
+  Missing or invalid seeds let the phones vary. The mock folder holds up to
+  50 saves, including saves for phones absent from the current run.
 - In an IDE, set `AROW_USE_MOCK_ADB=1` to enable mock mode through the
   environment. It also accepts `true` or `yes`, ignoring case and
   surrounding spaces.

@@ -12,9 +12,10 @@ which has the history needed to recognize a handset across USB and Wi-Fi.
 Keep mock replies on the same parsing path as real replies.
 
 Two handsets can share a model and descriptive fingerprint. Merging phones on
-that evidence alone can give one phone another's simulation. Matching also
-determines which saved files startup deletes. See the
-[restore and cleanup rules](../../docs/reopening-simulations.md).
+that evidence alone can give one phone another's simulation. Keep absent
+phones' saves available for the next selection and apply the
+[retention limit](../../docs/reopening-simulations.md#how-many-simulations-are-kept)
+according to recorded use.
 
 ## Railway geometry
 
