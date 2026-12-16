@@ -20,5 +20,5 @@ according to recorded use.
 ## Railway geometry
 
 Prefer columnar or spatial operations for railway datasets. Isolate per-row
-loops where an external API requires them. Simplify geometry for display
-separately from the geometry used to validate milestones.
+loops where an external API requires them. Use the packaged railway GeoJSON for display and the contract repository for
+exact PK lookup and recorded coordinates.

@@ -46,34 +46,17 @@ def on_marker_clicked_js_code(js_object_name: str) -> Element:
             if (!feature || !feature.properties) {{
                 return;
             }}
-            var km = feature.properties.km;
-            if (km == null) {{
+            var props = feature.properties;
+            if (props.positionMeters == null || props.lineCode == null || props.sectionRank == null) {{
                 return;
             }}
-            var lineCode = feature.properties.code_ligne;
-            if (lineCode == null) {{
-                return;
-            }}
-            var lineTroncon = feature.properties.rg_troncon;
-            if (lineTroncon == null) {{
-                return;
-            }}
-            var latlng = e.latlng;
-            if (!latlng && feature.geometry && feature.geometry.coordinates) {{
-                latlng = {{
-                    lat: feature.geometry.coordinates[1],
-                    lng: feature.geometry.coordinates[0],
-                }};
-            }}
-            if (!latlng) {{
-                return;
-            }}
+            var coordinates = feature.geometry.coordinates;
             window.bridge.onMarkerClicked(
-                String(km),
-                String(lineCode),
-                Number(lineTroncon),
-                latlng.lat,
-                latlng.lng
+                String(props.positionMeters),
+                String(props.lineCode),
+                String(props.sectionRank),
+                coordinates[1],
+                coordinates[0]
             );
         }});
     }}

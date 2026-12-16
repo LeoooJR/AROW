@@ -5,14 +5,12 @@ Map milestone validation on a worker thread; core-bus emit on the Qt main thread
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
-from shapely.geometry import Point
+from arow_contract.domain import MilestoneId, RailwaySectionId
 
 from core.entrypoint_protocol import CoreSignalEmitter, SimulationMutationEntrypoint
-from core.geo.exceptions import MilestoneValidationError, RailwayValidationError
-from core.geo.milestone import Milestone
-from core.geo.railway import Railway
+from core.geo.reference_data import find_milestone
 from core.signals import (
     CoreSignals,
     SimulationLocationRejectedPayload,
@@ -40,7 +38,7 @@ class ValidateSimulationMarkerLocationOutcome(CoreRuntimeWorkOutcome):
 def _rejected_payload(
     *,
     simulation_id: str,
-    km: int,
+    position_m: int,
     line_code: str,
     line_troncon: int,
     latitude: float,
@@ -51,7 +49,7 @@ def _rejected_payload(
     return ValidateSimulationMarkerLocationOutcome(
         rejected=SimulationLocationRejectedPayload(
             simulation_id=simulation_id,
-            km=km,
+            position_m=position_m,
             line_code=line_code,
             line_troncon=line_troncon,
             lat=latitude,
@@ -72,7 +70,7 @@ class ValidateSimulationMarkerLocationWork(
         self,
         *,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -82,14 +80,14 @@ class ValidateSimulationMarkerLocationWork(
 
         Args:
             simulation_id: Simulation that owns the selected marker.
-            km: Selected integer kilometer point.
+            position_m: Selected position in integer metres.
             line_code: Selected six-digit railway code.
             line_troncon: Selected railway segment number.
             latitude: Selected WGS84 latitude.
             longitude: Selected WGS84 longitude.
         """
         self._simulation_id = simulation_id
-        self._km = km
+        self._position_m = position_m
         self._line_code = line_code
         self._line_troncon = line_troncon
         self._latitude = latitude
@@ -106,33 +104,31 @@ class ValidateSimulationMarkerLocationWork(
         Raises:
             Exception: Unexpected failures propagate to AsyncRunner.
         """
-        try:
-            validated_line = Railway.validate(
-                code=self._line_code,
-                troncon=self._line_troncon,
-            )
-            validated_milestone = Milestone.validate(
-                self._km,
-                validated_line,
-                Point(self._longitude, self._latitude),
-            )
-            return ValidateSimulationMarkerLocationOutcome(
-                validated=Milestone.to_validated_payload(
-                    simulation_id=self._simulation_id,
-                    milestone=validated_milestone,
-                    line=validated_line,
-                ),
-            )
-        except (MilestoneValidationError, RailwayValidationError) as error:
+        identity = MilestoneId(
+            RailwaySectionId(self._line_code, self._line_troncon), self._position_m
+        )
+        point = find_milestone(identity)
+        if point is None:
             return _rejected_payload(
                 simulation_id=self._simulation_id,
-                km=self._km,
+                position_m=self._position_m,
                 line_code=self._line_code,
                 line_troncon=self._line_troncon,
                 latitude=self._latitude,
                 longitude=self._longitude,
-                reason=str(error),
+                reason=f"No recorded PK for {identity.value}",
             )
+        return ValidateSimulationMarkerLocationOutcome(
+            validated=SimulationLocationValidatedPayload(
+                simulation_id=self._simulation_id,
+                lat=point.coordinates.latitude,
+                lon=point.coordinates.longitude,
+                position_m=point.position_meters,
+                line_code=point.line_code,
+                line_troncon=point.section_rank,
+                label=point.label,
+            )
+        )
 
     @staticmethod
     def apply_main_thread(
@@ -165,7 +161,7 @@ class ValidateSimulationMarkerLocationWork(
             logger.info(
                 "Simulation location validated",
                 simulation_id=outcome.validated.simulation_id,
-                km=outcome.validated.km,
+                position_m=outcome.validated.position_m,
                 line_code=outcome.validated.line_code,
                 line_troncon=outcome.validated.line_troncon,
             )
@@ -188,14 +184,14 @@ class ValidateSimulationMarkerLocationWork(
                 outcome.rejected.simulation_id,
                 lat=outcome.rejected.lat,
                 lon=outcome.rejected.lon,
-                km=outcome.rejected.km,
+                position_m=outcome.rejected.position_m,
                 line_code=outcome.rejected.line_code,
                 line_troncon=outcome.rejected.line_troncon,
             )
             logger.warning(
                 "Simulation location rejected",
                 simulation_id=outcome.rejected.simulation_id,
-                km=outcome.rejected.km,
+                position_m=outcome.rejected.position_m,
                 line_code=outcome.rejected.line_code,
                 line_troncon=outcome.rejected.line_troncon,
                 reason=outcome.rejected.reason,

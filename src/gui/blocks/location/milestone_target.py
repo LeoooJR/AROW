@@ -379,11 +379,11 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
 
     ### Slots ###
 
-    @Slot(str, int, str, int, float, float, str)
+    @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -391,13 +391,13 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
         label: str,
     ) -> None:
         """Update the milestone target block when a simulation location is validated."""
-        _ = simulation_id
+        _ = simulation_id, position_m
         self.set_target_values(
             line=f"{line_code}-{line_troncon}",
-            km=km,
+            km=label,
             latitude=latitude,
             longitude=longitude,
-            type_=label,
+            type_=None,
             source=None,
             status_text="Ready",
             status_kind="ready",

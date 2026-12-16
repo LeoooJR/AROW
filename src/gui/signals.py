@@ -38,8 +38,8 @@ class UISignals(QObject):
     MapRendered = Signal(str, object)  # simulation_id, html_path
     MapRenderFailed = Signal(str, str)  # simulation_id, reason
     MapMarkerClicked = Signal(
-        int, str, int, float, float
-    )  # km, line_code, line_troncon, latitude, longitude
+        object, str, object, float, float
+    )  # position_m, line_code, line_troncon, latitude, longitude
 
 
 class ADBServerSignals(QObject):
@@ -93,12 +93,12 @@ class SimulationSignals(QObject):
     SimulationDeleted = Signal(str)
     SimulationContextChanged = Signal(str, int)
     SimulationLocationRequested = Signal(
-        str, int, str, int, float, float
-    )  # simulation_id, km, line_code, line_troncon, latitude, longitude
-    SimulationLocationValidated = Signal(str, int, str, int, float, float, str)
-    # simulation_id, km, line_code, line_troncon, lat, lon, label (str | None)
-    SimulationLocationRejected = Signal(str, int, str, int, float, float, str)
-    # simulation_id, km, line_code, line_troncon, lat, lon, reason
+        str, object, str, object, float, float
+    )  # simulation_id, position_m, line_code, line_troncon, latitude, longitude
+    SimulationLocationValidated = Signal(str, object, str, object, float, float, str)
+    # simulation_id, position_m, line_code, line_troncon, lat, lon, label (str | None)
+    SimulationLocationRejected = Signal(str, object, str, object, float, float, str)
+    # simulation_id, position_m, line_code, line_troncon, lat, lon, reason
     SimulationPositionChanged = Signal(float, float)
 
 

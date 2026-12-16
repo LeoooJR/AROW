@@ -472,7 +472,7 @@ class ModelEntrypoint(Entrypoint):
         *,
         lat: float,
         lon: float,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
     ) -> None:
@@ -481,7 +481,7 @@ class ModelEntrypoint(Entrypoint):
             simulation_id,
             lat=lat,
             lon=lon,
-            km=km,
+            position_m=position_m,
             line_code=line_code,
             line_troncon=line_troncon,
         )
@@ -489,7 +489,7 @@ class ModelEntrypoint(Entrypoint):
     def validate_simulation_marker_location(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -502,7 +502,7 @@ class ModelEntrypoint(Entrypoint):
 
         return ValidateSimulationMarkerLocationWork(
             simulation_id=simulation_id,
-            km=km,
+            position_m=position_m,
             line_code=line_code,
             line_troncon=line_troncon,
             latitude=latitude,
@@ -575,7 +575,9 @@ class ModelEntrypoint(Entrypoint):
         simulation = self.get_simulation(simulation_id)
         if simulation is None:
             return False
-        return simulation.map_file is not None and simulation.map_file.exists()
+        path = simulation.map_file
+        expected_name = self.paths.simulation_map_file(simulation_id).name
+        return path is not None and path.name == expected_name and path.is_file()
 
     def apply_result(self, result: CoreRuntimeWorkOutcome) -> None:
         """

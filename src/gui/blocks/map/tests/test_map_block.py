@@ -442,18 +442,18 @@ def test_location_set_coordinates_preserves_title_labels(qtbot) -> None:
     assert location.ui.longitude_value_label.text() == location.texts.empty_value
 
 
-def test_bridge_normalizes_numeric_line_code() -> None:
+def test_bridge_parses_exact_marker_identity() -> None:
     bridge = Bridge()
     received: list[tuple[int, str, int, float, float]] = []
     bridge.markerClicked.connect(
-        lambda km, line_code, line_troncon, latitude, longitude: received.append(
-            (km, line_code, line_troncon, latitude, longitude)
+        lambda position_m, line_code, line_troncon, latitude, longitude: received.append(
+            (position_m, line_code, line_troncon, latitude, longitude)
         )
     )
 
-    bridge.onMarkerClicked(1, "1000", 1, 48.885333, 2.363530)
+    bridge.onMarkerClicked("499752", "001000", "1", 48.885333, 2.363530)
 
-    assert received == [(1, "001000", 1, 48.885333, 2.363530)]
+    assert received == [(499752, "001000", 1, 48.885333, 2.363530)]
 
 
 def test_canvas_logs_marker_selection_as_user_intent(qtbot, log_records) -> None:
@@ -466,7 +466,7 @@ def test_canvas_logs_marker_selection_as_user_intent(qtbot, log_records) -> None
     assert record["level"].name == "INFO"
     assert record["message"] == "Simulation location selected"
     assert record["extra"] == {
-        "km": 1000,
+        "position_m": 1000,
         "line_code": "001000",
         "line_troncon": 2,
         "latitude": 48.885333,
@@ -474,18 +474,18 @@ def test_canvas_logs_marker_selection_as_user_intent(qtbot, log_records) -> None
     }
 
 
-def test_bridge_preserves_non_numeric_line_code() -> None:
+def test_bridge_rejects_noncanonical_line_code() -> None:
     bridge = Bridge()
     received: list[tuple[int, str, int, float, float]] = []
     bridge.markerClicked.connect(
-        lambda km, line_code, line_troncon, latitude, longitude: received.append(
-            (km, line_code, line_troncon, latitude, longitude)
+        lambda position_m, line_code, line_troncon, latitude, longitude: received.append(
+            (position_m, line_code, line_troncon, latitude, longitude)
         )
     )
 
-    bridge.onMarkerClicked(1, " ABC ", 2, 48.0, 2.0)
+    bridge.onMarkerClicked("1", " ABC ", "2", 48.0, 2.0)
 
-    assert received == [(1, "ABC", 2, 48.0, 2.0)]
+    assert received == []
 
 
 def test_map_block_simulation_location_validated_updates_simulated_row(qtbot) -> None:

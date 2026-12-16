@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Generic, Literal, TypeVar
+from typing import Any, Generic, TypeVar
 
 PayloadT = TypeVar("PayloadT")
 
@@ -158,7 +158,7 @@ class SimulationLocationValidationRequestedPayload:
     """Payload requesting async validation of a map milestone for a simulation."""
 
     simulation_id: str
-    km: int
+    position_m: int
     line_code: str
     line_troncon: int
     lat: float
@@ -172,15 +172,10 @@ class SimulationLocationValidatedPayload:
     simulation_id: str
     lat: float
     lon: float
-    km: int
-    line_id: str
+    position_m: int
     line_code: str
     line_troncon: int
-    line_type: str
-    line_label: str
     label: str
-    milestone_type: Literal["Kilometer", "Hectometer"]
-    line_geometry_wkb_b64: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,7 +183,7 @@ class SimulationLocationRejectedPayload:
     """Payload emitted when a map milestone location is rejected."""
 
     simulation_id: str
-    km: int
+    position_m: int
     line_code: str
     line_troncon: int
     lat: float

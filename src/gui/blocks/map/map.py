@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast
 
+from arow_contract.domain import MilestoneId, RailwaySectionId
 from PySide6.QtCore import (
     QAbstractAnimation,
     QEasingCurve,
@@ -71,34 +73,35 @@ class Bridge(QObject):
     """
 
     markerClicked = Signal(
-        int, str, int, float, float
-    )  # km, line_code, line_troncon, latitude, longitude
+        object, str, object, float, float
+    )  # position_m, line_code, line_troncon, latitude, longitude
 
-    @Slot(
-        int, str, int, float, float
-    )  # Take arguments from JavaScript, the slot is called from the JS code snippet in core/geo/bridge.py
+    @Slot(str, str, str, float, float)
     def onMarkerClicked(
         self,
-        km: int,
+        position_m: str,
         line_code: str,
-        line_troncon: int,
+        line_troncon: str,
         latitude: float,
         longitude: float,
     ) -> None:
-        """Normalize and forward a marker selection from JavaScript.
-
-        Args:
-            km: Kilometric position of the selected marker.
-            line_code: Railway line code associated with the marker.
-            line_troncon: Railway section identifier.
-            latitude: Marker latitude in decimal degrees.
-            longitude: Marker longitude in decimal degrees.
-        """
-        normalized_line_code = str(line_code).strip()
-        if normalized_line_code.isdigit():
-            normalized_line_code = normalized_line_code.zfill(6)
+        """Validate the exact marker identity arriving from the web view."""
+        if not re.fullmatch(r"[0-9]{1,16}", position_m) or not re.fullmatch(
+            r"[0-9]{1,16}", line_troncon
+        ):
+            return
+        try:
+            identity = MilestoneId(
+                RailwaySectionId(line_code, int(line_troncon)), int(position_m)
+            )
+        except ValueError:
+            return
         self.markerClicked.emit(
-            km, normalized_line_code, line_troncon, latitude, longitude
+            identity.position_meters,
+            identity.line_code,
+            identity.section_rank,
+            latitude,
+            longitude,
         )
 
 
@@ -195,10 +198,10 @@ class Canvas(QWebEngineView):
         """Connect signals for the canvas."""
         self.bridge.markerClicked.connect(self._on_marker_clicked)
 
-    @Slot(int, str, int, float, float)
+    @Slot(object, str, object, float, float)
     def _on_marker_clicked(
         self,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -207,14 +210,14 @@ class Canvas(QWebEngineView):
         """Handle marker click event."""
         logger.info(
             "Simulation location selected",
-            km=km,
+            position_m=position_m,
             line_code=line_code,
             line_troncon=line_troncon,
             latitude=latitude,
             longitude=longitude,
         )
         signals.UI.MapMarkerClicked.emit(
-            km, line_code, line_troncon, latitude, longitude
+            position_m, line_code, line_troncon, latitude, longitude
         )
 
 
@@ -1036,10 +1039,10 @@ class MapBlock(QWidget):
         self.show_map_render_failed_placeholder()
         self._on_run_helper_animation()
 
-    @Slot(int, str, int, float, float)
+    @Slot(object, str, object, float, float)
     def _on_map_marker_clicked(
         self,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -1049,18 +1052,18 @@ class MapBlock(QWidget):
         if self._active_simulation_id is not None:
             signals.SIMULATION.SimulationLocationRequested.emit(
                 self._active_simulation_id,
-                km,
+                position_m,
                 line_code,
                 line_troncon,
                 latitude,
                 longitude,
             )
 
-    @Slot(str, int, str, int, float, float, str)
+    @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -1073,7 +1076,7 @@ class MapBlock(QWidget):
                 "Stale simulation location validation ignored",
                 simulation_id=simulation_id,
                 active_simulation_id=self._active_simulation_id,
-                km=km,
+                position_m=position_m,
                 line_code=line_code,
                 line_troncon=line_troncon,
             )

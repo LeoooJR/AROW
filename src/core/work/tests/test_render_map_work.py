@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import pickle
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from core.entrypoint import ModelEntrypoint
+from core.geo.reference_data import RailwayBundleError
 from core.signals import (
     CoreSignal,
     CoreSignals,
@@ -92,6 +94,19 @@ def test_render_map_work_run_raises_render_map_error(
         ).run()
 
     assert exc_info.value.simulation_id == "sim-1"
+
+
+def test_missing_bundle_error_survives_worker_transport(monkeypatch, tmp_path):
+    def missing_bundle():
+        raise RailwayBundleError("Restore the packaged reference-v5-r2 directory.")
+
+    monkeypatch.setattr("core.work.render_map_work.MapRenderer", missing_bundle)
+    with pytest.raises(RenderMapError) as error:
+        RenderMapWork(simulation_id="sim-1", output_dir=tmp_path).run()
+
+    received = pickle.loads(pickle.dumps(error.value))
+    assert received.simulation_id == "sim-1"
+    assert str(received) == "Restore the packaged reference-v5-r2 directory."
 
 
 def test_model_entrypoint_render_map_delegates_to_work(

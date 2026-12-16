@@ -14,10 +14,12 @@ the first time you select that phone and reopens it on later selections.
 
 1. Open **Map**. If you see **Preparing map**, wait for the railway lines to appear.
 2. Zoom in along a line until you see orange circles. Each circle marks a
-   milestone on a particular line and section. If you hid **Railway Features**,
-   turn it back on to see the markers.
-3. Click a circle. AROW checks the milestone against its railway data.
-   When AROW accepts it, **Simulated position** shows its latitude and
+   milestone on a particular line and section. At zoom 10, markers appear every
+   tenth kilometre where a PK is recorded. At zoom 14, the remaining recorded
+   whole-kilometre markers appear. If you hid **Railway Features**, turn it
+   back on to see the markers.
+3. Click a circle. AROW resolves the exact line, section, and PK in the
+   reference database. **Simulated position** shows the recorded latitude and
    longitude and **Start simulation** becomes available. **Real position**
    is a separate reading for the phone's own location.
 

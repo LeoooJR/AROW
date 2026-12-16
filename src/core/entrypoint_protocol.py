@@ -56,7 +56,7 @@ class SimulationMutationEntrypoint(SimulationLookupEntrypoint, Protocol):
         *,
         lat: float,
         lon: float,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
     ) -> None:

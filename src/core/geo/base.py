@@ -6,17 +6,6 @@ from abc import ABC
 
 from shapely.geometry.base import BaseGeometry
 
-# Maximum WGS84 delta (degrees) between clicked map coords and referentiel row.
-COORD_TOLERANCE_DEGREES: float = 0.0001
-
-# Only ``validate()`` and ``from_validated_summary()`` classmethods pass this token.
-_VALIDATED_FACTORY_TOKEN = object()
-
-
-def is_validated_construction(token: object | None) -> bool:
-    """Return True when a geo object was built through a validated factory path."""
-    return token is _VALIDATED_FACTORY_TOKEN
-
 
 class MapElement(ABC):
     """Abstract base class for all map elements."""

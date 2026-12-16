@@ -117,7 +117,7 @@ class MainWindow(QMainWindow):
             "Failed to render map for simulation {simulation_id}: {reason}."
         )
         simulation_location_rejected_toast: str = (
-            "Invalid map location for marker {km} on line {line_code}-{line_troncon}: {reason}."
+            "Invalid map location for marker {position_m} on line {line_code}-{line_troncon}: {reason}."
         )
 
     @dataclass
@@ -380,7 +380,7 @@ class MainWindow(QMainWindow):
     def forward_simulation_location_validated(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         lat: float,
@@ -392,7 +392,7 @@ class MainWindow(QMainWindow):
             return
         signals.SIMULATION.SimulationLocationValidated.emit(
             simulation_id,
-            km,
+            position_m,
             line_code,
             line_troncon,
             lat,
@@ -403,7 +403,7 @@ class MainWindow(QMainWindow):
     def forward_simulation_location_rejected(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         lat: float,
@@ -415,7 +415,7 @@ class MainWindow(QMainWindow):
             return
         signals.SIMULATION.SimulationLocationRejected.emit(
             simulation_id,
-            km,
+            position_m,
             line_code,
             line_troncon,
             lat,
@@ -424,7 +424,7 @@ class MainWindow(QMainWindow):
         )
         self.ui.app_shell.post_toast(
             self.texts.simulation_location_rejected_toast.format(
-                km=km,
+                position_m=position_m,
                 line_code=line_code,
                 line_troncon=line_troncon,
                 reason=reason,

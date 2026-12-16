@@ -1,14 +1,13 @@
 from pathlib import Path
-from typing import Dict, Final, Literal, Tuple
+from typing import Final
 
 import folium
-import geopandas
-import pandas as pd
-import xyzservices.providers as xyz
+from arow_contract.reference import milestone_visibility_class_for_position
 from folium.plugins import Fullscreen, MarkerCluster, MousePosition, Search
 from folium.utilities import JsCode
 from loguru import logger
 
+from application_paths import MAP_CACHE_SUFFIX
 from core.geo.bridge import (
     WEB_CHANNEL_INIT_JS,
     WEB_CHANNEL_SCRIPT_SRC,
@@ -16,16 +15,10 @@ from core.geo.bridge import (
 )
 from core.geo.datasets import DatasetManager
 from core.geo.icons import Icons
+from core.geo.reference_data import open_reference, railway_geometry
 
-# Columns embedded in Folium GeoJSON for milestone layers (tooltip/popup only).
-_MILESTONE_GEOJSON_COLUMNS: Final[Tuple[str, ...]] = (
-    "label",
-    "km",
-    "ligne",
-    "code_ligne",
-    "rg_troncon",
-    "geometry",
-)
+LOW_ZOOM = 10
+MEDIUM_ZOOM = 14
 
 
 class MapRenderer:
@@ -53,89 +46,38 @@ class MapRenderer:
 
         self._create_layers()
 
-    def _load_datasets(self):
+    def _load_datasets(self) -> None:
+        self.stations_geodataset = DatasetManager.read("gares-de-voyageurs")
+        self.railways_geodataset = railway_geometry()
 
-        manager: DatasetManager = DatasetManager()
+        with open_reference() as repository:
+            names = {
+                line.code: line.name for line in repository.load_searchable_railways()
+            }
+            whole_kilometre = milestone_visibility_class_for_position(1_000)
+            points = repository.find_visible_milestones(
+                (-180, -90, 180, 90), [whole_kilometre]
+            )
 
-        self.stations_geodataset: geopandas.GeoDataFrame = manager.read(
-            "gares-de-voyageurs"
-        )
+        low: list[dict] = []
+        medium: list[dict] = []
+        for point in points:
+            feature = point.to_geojson()
+            feature["properties"]["ligne"] = names[point.line_code]
+            (low if point.position_meters % 10_000 == 0 else medium).append(feature)
 
-        self.railways_geodataset: geopandas.GeoDataFrame = manager.read(
-            id="lignes-par-type"
-        )
-
-        kilometric_points_geodataset: geopandas.GeoDataFrame = manager.read(
-            "referentiel_pk_gps"
-        )
-
-        self._milestones_visibility_settings: Final[
-            Dict[str, Dict[str, int | float]]
-        ] = {
-            "LOW": {"threshold": 10, "spacing": 10.0, "tolerance": 0.5},
-            "MEDIUM": {"threshold": 14, "spacing": 1.0, "tolerance": 0.05},
+        self._kilometric_points_on_low_zoom_for_map = {
+            "type": "FeatureCollection",
+            "features": low,
         }
-
-        def _at_distance_mask(
-            kilometers: pd.Series, settings: Literal["LOW", "MEDIUM"]
-        ) -> pd.Series:
-            """Check if the distance between two milestones is within the tolerance for the given settings.
-
-            Args:
-                kilometers: The kilometers of the milestones.
-                settings: The settings for the milestones.
-
-            Returns:
-                A boolean series indicating if the distance between two milestones is within the tolerance for the given settings.
-            """
-            spacing: float = self._milestones_visibility_settings[settings]["spacing"]
-            tolerance: float = self._milestones_visibility_settings[settings][
-                "tolerance"
-            ]
-            remainder: pd.Series = kilometers % spacing
-            return (remainder <= tolerance) | ((spacing - remainder) <= tolerance)
-
-        # Low-zoom markers: rule LOW, without per-row Python loops.
-        low_mask: pd.Series = _at_distance_mask(
-            kilometric_points_geodataset["km"], settings="LOW"
-        )
-
-        kilometric_points_on_low_zoom_geodataset: geopandas.GeoDataFrame = (
-            kilometric_points_geodataset.loc[low_mask]
-        )
-        kilometric_points_on_medium_zoom_geodataset: geopandas.GeoDataFrame = (
-            kilometric_points_geodataset.loc[~low_mask]
-        )
-
-        n_km: int = len(kilometric_points_geodataset)
-        n_low: int = len(kilometric_points_on_low_zoom_geodataset)
-        n_med: int = len(kilometric_points_on_medium_zoom_geodataset)
+        self._kilometric_points_on_medium_zoom_for_map = {
+            "type": "FeatureCollection",
+            "features": medium,
+        }
         logger.debug(
             "Map milestone layers built",
-            kilometric_points_rows=n_km,
-            low_zoom_rows=n_low,
-            medium_zoom_rows=n_med,
-        )
-
-        # Slim GeoJSON payloads for Folium (only columns used by tooltip/popup).
-        self._kilometric_points_on_low_zoom_for_map: geopandas.GeoDataFrame = (
-            kilometric_points_on_low_zoom_geodataset.loc[
-                :, list(_MILESTONE_GEOJSON_COLUMNS)
-            ].copy()
-        )
-        self._kilometric_points_on_medium_zoom_for_map: geopandas.GeoDataFrame = (
-            kilometric_points_on_medium_zoom_geodataset.loc[
-                :, list(_MILESTONE_GEOJSON_COLUMNS)
-            ].copy()
-        )
-
-        logger.opt(lazy=True).debug(
-            "Kilometric points slim GeoJSON serialized length (chars, for HTML weight): "
-            "low={low_len} medium={med_len}",
-            low_len=lambda: len(self._kilometric_points_on_low_zoom_for_map.to_json()),
-            med_len=lambda: len(
-                self._kilometric_points_on_medium_zoom_for_map.to_json()
-            ),
+            low_zoom_rows=len(low),
+            medium_zoom_rows=len(medium),
         )
 
     def _create_layers(self):
@@ -281,12 +223,12 @@ class MapRenderer:
                 "weight": 3,
             },
             tooltip=folium.GeoJsonTooltip(
-                fields=["km", "ligne"],
-                aliases=["KM", "Ligne"],
+                fields=["label", "ligne"],
+                aliases=["PK", "Ligne"],
             ),
             popup=folium.GeoJsonPopup(
-                fields=["km", "label", "ligne"],
-                aliases=["KM", "Label", "Ligne"],
+                fields=["label", "ligne"],
+                aliases=["PK", "Ligne"],
             ),
             popup_keep_highlighted=True,
             control=False,
@@ -320,12 +262,12 @@ class MapRenderer:
                 "weight": 3,
             },
             tooltip=folium.GeoJsonTooltip(
-                fields=["km", "label", "ligne"],
-                aliases=["KM", "Label", "Ligne"],
+                fields=["label", "ligne"],
+                aliases=["PK", "Ligne"],
             ),
             popup=folium.GeoJsonPopup(
-                fields=["km", "label", "ligne"],
-                aliases=["KM", "Label", "Ligne"],
+                fields=["label", "ligne"],
+                aliases=["PK", "Ligne"],
             ),
             popup_keep_highlighted=True,
             control=False,
@@ -341,8 +283,8 @@ class MapRenderer:
         var milestonesMediumZoomLayerName = "{kilometric_points_on_medium_zoom_layer.get_name()}";
         var railwaysLayerName = "{railways_layer.get_name()}";
         var railwaysFeaturesGroupName = "{railways_features_group_name}";
-        var lowZoomThreshold = {self._milestones_visibility_settings["LOW"]["threshold"]};
-        var mediumZoomThreshold = {self._milestones_visibility_settings["MEDIUM"]["threshold"]};
+        var lowZoomThreshold = {LOW_ZOOM};
+        var mediumZoomThreshold = {MEDIUM_ZOOM};
 
         function waitReady(tryCount) {{
             tryCount = tryCount || 0;
@@ -449,7 +391,7 @@ class MapRenderer:
         """Write the Folium map to disk and return the HTML file path."""
         output_dir = Path(path)
         output_dir.mkdir(parents=True, exist_ok=True)
-        html_path = output_dir / f"{prefix}.html"
+        html_path = output_dir / f"{prefix}{MAP_CACHE_SUFFIX}"
         self.map.save(html_path)
         try:
             size_bytes = html_path.stat().st_size

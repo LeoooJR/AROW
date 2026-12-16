@@ -258,11 +258,11 @@ class WorkspaceLayout(QWidget):
         self.ui.progress_bar.setValue(0)
         self.ui.router.navigate(PageRoute.WELCOME)
 
-    @Slot(str, int, str, int, float, float, str)
+    @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         lat: float,

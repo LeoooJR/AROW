@@ -24,21 +24,23 @@ def test_marker_click_script_sends_validatable_milestone_payload() -> None:
 
     assert 'var layerName = "milestones_layer"' in script
     assert 'layer.on("click", function(e)' in script
-    assert "feature.properties.km" in script
-    assert "feature.properties.code_ligne" in script
-    assert "feature.properties.rg_troncon" in script
+    assert "props.positionMeters" in script
+    assert "props.lineCode" in script
+    assert "props.sectionRank" in script
     assert "window.bridge.onMarkerClicked" in script
-    assert "String(km)" in script
-    assert "String(lineCode)" in script
-    assert "Number(lineTroncon)" in script
-    assert "latlng.lat" in script
-    assert "latlng.lng" in script
+    assert "String(props.positionMeters)" in script
+    assert "String(props.lineCode)" in script
+    assert "String(props.sectionRank)" in script
+    assert "coordinates[1]" in script
+    assert "coordinates[0]" in script
 
 
-def test_marker_click_script_retries_layer_lookup_and_uses_geometry_fallback() -> None:
+def test_marker_click_script_retries_layer_lookup_and_uses_recorded_marker_coordinates() -> (
+    None
+):
     script = on_marker_clicked_js_code("delayed_layer").render()
 
     assert "attachClick(tryCount + 1)" in script
     assert "tryCount < 80" in script
-    assert "feature.geometry.coordinates[1]" in script
-    assert "feature.geometry.coordinates[0]" in script
+    assert "coordinates[1]" in script
+    assert "coordinates[0]" in script

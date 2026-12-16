@@ -289,11 +289,11 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
             *self.texts.default_rows[self.ROWS_INDEX_MAPPING["simulation"]]
         )
 
-    @Slot(str, int, str, int, float, float, str)
+    @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         lat: float,
@@ -303,7 +303,7 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
         """Update the readiness row when the simulation location is validated."""
         self.ui.rows[self.ROWS_INDEX_MAPPING["location"]].update(
             label="Location",
-            detail=f"Set to {km} on {line_code}-{line_troncon}",
+            detail=f"Set to {label} on {line_code}-{line_troncon}",
             status="READY",
             status_kind="ready",
         )

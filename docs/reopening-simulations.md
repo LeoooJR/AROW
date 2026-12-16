@@ -17,7 +17,10 @@ AROW first discovers the phones it can see and checks the saves for the current 
 | A saved simulation has no verified hardware match | AROW keeps the save. When the phone returns with the same hardware identity, select it to reopen its simulation. |
 | A saved simulation has invalid data | AROW removes the simulation from the index and deletes its directory, including its map and log. |
 
-If the saved map file is missing, opening the map builds it again. The simulation keeps its saved position.
+Opening the map rebuilds a missing or outdated cached map. New targets are
+saved by line code, section rank, and exact position in metres. AROW reopens
+that PK at its recorded coordinates. If the save only contains a legacy
+kilometre target, the simulated position opens unset.
 
 ## How many simulations are kept?
 

@@ -1,31 +1,28 @@
 """Shared Typer callbacks for data query commands."""
 
 import typer
+from arow_contract.domain import (
+    is_canonical_railway_line_code,
+    is_railway_section_rank,
+    parse_milestone_label,
+)
 
 
 def validate_railway_code(value: str) -> str:
-    """Require the official six-digit numeric railway code format."""
-    if len(value) != 6 or not value.isdigit():
+    if not is_canonical_railway_line_code(value):
         raise typer.BadParameter("must contain exactly six digits")
     return value
 
 
 def validate_section(value: int) -> int:
-    """Require a positive railway section number."""
-    if value < 1:
-        raise typer.BadParameter("section must be a positive integer")
+    if not is_railway_section_rank(value):
+        raise typer.BadParameter("section must be a positive safe integer")
     return value
 
 
-def validate_milestone_code(value: int) -> int:
-    """Require a positive milestone kilometer code."""
-    if value < 1:
-        raise typer.BadParameter("milestone code must be a positive integer")
+def validate_milestone_code(value: str) -> str:
+    if parse_milestone_label(value) is None:
+        raise typer.BadParameter(
+            "must be an exact PK in KM+MMM format, such as 509+000"
+        )
     return value
-
-
-__all__ = [
-    "validate_milestone_code",
-    "validate_railway_code",
-    "validate_section",
-]

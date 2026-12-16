@@ -1,8 +1,10 @@
-"""Command for querying a milestone from the bundled railway referentials."""
+"""Query an exact recorded PK from the bundled railway reference."""
 
+import sqlite3
 from typing import Annotated
 
 import typer
+from arow_contract.domain import MilestoneId, RailwaySectionId, parse_milestone_label
 from rich.text import Text
 
 from commands.query.presentation import MetadataSections, QueryMetadataCard
@@ -12,9 +14,7 @@ from commands.query.validators import (
     validate_section,
 )
 from commands.style import create_console
-from core.geo.exceptions import MilestoneValidationError, RailwayValidationError
-from core.geo.milestone import Milestone
-from core.geo.railway import Railway
+from core.geo.reference_data import find_milestone, find_section
 
 
 def milestone(
@@ -34,60 +34,62 @@ def milestone(
             metavar="SECTION",
         ),
     ],
-    milestone_code: Annotated[
-        int,
+    pk: Annotated[
+        str,
         typer.Argument(
-            help="Positive milestone kilometer code.",
+            help="Exact recorded PK in KM+MMM format.",
             callback=validate_milestone_code,
-            metavar="MILESTONE_CODE",
+            metavar="PK",
         ),
     ],
 ) -> None:
-    """Find and display one railway milestone."""
+    """Find and display one exact railway milestone."""
+    parsed = parse_milestone_label(pk)
+    assert parsed is not None
+    section_id = RailwaySectionId(railway_code, section)
+    identity = MilestoneId(section_id, int(parsed.position_meters))
     try:
-        line = Railway.validate(code=railway_code, troncon=section)
-        resolved_milestone = Milestone.validate(km=milestone_code, line=line)
-    except (RailwayValidationError, MilestoneValidationError) as error:
-        message = Text.assemble(
-            ("Milestone lookup failed: ", "arow.error"),
-            str(error),
+        point = find_milestone(identity)
+        if point is None:
+            raise ValueError(f"PK {pk} is not recorded on section {section_id.value}")
+        line = find_section(section_id)
+    except (ValueError, sqlite3.Error) as error:
+        create_console(stderr=True).print(
+            Text.assemble(("Milestone lookup failed: ", "arow.error"), str(error))
         )
-        create_console(stderr=True).print(message)
         raise typer.Exit(1) from error
 
-    line = resolved_milestone.line
-    sections: MetadataSections = (
+    railway_metadata: tuple[tuple[str, str], ...] = (
+        ("Code", railway_code),
+        ("Section", str(section)),
+    )
+    if line is not None:
+        railway_metadata += (("Label", line.name),)
+        if line.gaia_id is not None:
+            railway_metadata += (("Gaïa ID", line.gaia_id),)
+        if line.railway_type is not None:
+            railway_metadata += (("Type", line.railway_type),)
+
+    metadata: MetadataSections = (
         (
             "Milestone",
             (
-                ("Label", resolved_milestone.label),
-                ("Kilometer", str(resolved_milestone.km)),
-                ("Type", resolved_milestone.type),
-                ("Latitude", f"{resolved_milestone.geometry.y:.6f}"),
-                ("Longitude", f"{resolved_milestone.geometry.x:.6f}"),
+                ("ID", point.id.value),
+                ("Label", point.label),
+                ("Position (m)", str(point.position_meters)),
+                ("Latitude", f"{point.coordinates.latitude:.6f}"),
+                ("Longitude", f"{point.coordinates.longitude:.6f}"),
             ),
         ),
-        (
-            "Railway",
-            (
-                ("Gaïa ID", line.id),
-                ("Code", line.code),
-                ("Section", str(line.troncon)),
-                ("Label", line.label),
-                ("Type", line.type),
-            ),
-        ),
+        ("Railway", railway_metadata),
     )
     console = create_console()
     console.print(
         QueryMetadataCard(
             title="Milestone target",
-            subtitle=(
-                f"PK {resolved_milestone.label} · line {line.code} · "
-                f"section {line.troncon}"
-            ),
-            sections=sections,
-            primary_key=resolved_milestone.id,
+            subtitle=f"PK {point.label} · line {railway_code} · section {section}",
+            sections=metadata,
+            primary_key=point.id.value,
             terminal_width=console.width,
         )
     )

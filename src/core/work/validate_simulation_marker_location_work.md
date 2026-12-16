@@ -16,7 +16,7 @@ sequenceDiagram
     participant Runner as AsyncRunner
     participant Entrypoint as ModelEntrypoint
     participant Work as ValidateSimulationMarkerLocationWork
-    participant Geo as Railway and Milestone validators
+    participant Geo as Python contract repository
     participant Bus as Core signal bus
     participant View
 
@@ -28,9 +28,9 @@ sequenceDiagram
         Runner->>Entrypoint: validate_simulation_marker_location(...)<br/>in worker thread
         Entrypoint->>Entrypoint: require simulation to exist
         Entrypoint->>Work: construct(location inputs) and run()
-        Work->>Geo: validate railway, milestone, and point
+        Work->>Geo: find exact PK by line, section, and position in metres
         alt location is valid
-            Geo-->>Work: validated line and milestone
+            Geo-->>Work: recorded PK label and coordinates
             Work-->>Runner: outcome(validated payload)
             Runner->>Entrypoint: apply_result(outcome) on main thread
             Entrypoint->>Work: apply_main_thread(entrypoint, outcome)
@@ -38,8 +38,8 @@ sequenceDiagram
             Work->>Bus: emit SIMULATION_LOCATION_VALIDATED
             Bus-->>Controller: validated payload
             Controller-->>View: forward validated location
-        else expected geo validation error
-            Geo--xWork: RailwayValidationError or MilestoneValidationError
+        else exact PK is absent
+            Geo-->>Work: no row
             Work-->>Runner: outcome(rejected payload)
             Note over Work,Runner: Rejection is a successful job result
             Runner->>Entrypoint: apply_result(outcome) on main thread

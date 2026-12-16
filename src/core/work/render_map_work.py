@@ -11,6 +11,7 @@ from typing import cast
 
 from core.entrypoint_protocol import CoreSignalEmitter, SimulationMutationEntrypoint
 from core.exceptions import CoreException
+from core.geo.reference_data import RailwayBundleError
 from core.geo.renderer import MapRenderer
 from core.signals import (
     CoreSignals,
@@ -24,7 +25,7 @@ from logger import logger
 class RenderMapError(CoreException):
     """Map rendering failed; preserves simulation id for user-facing reporting."""
 
-    def __init__(self, *, simulation_id: str, reason: str) -> None:
+    def __init__(self, simulation_id: str, reason: str) -> None:
         """Initialize a map-rendering failure.
 
         Args:
@@ -33,7 +34,10 @@ class RenderMapError(CoreException):
         """
         self.simulation_id = simulation_id
         self.reason = reason
-        super().__init__(reason)
+        super().__init__(simulation_id, reason)
+
+    def __str__(self) -> str:
+        return self.reason
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +93,11 @@ class RenderMapWork(CoreRuntimeWork[RenderMapOutcome]):
             )
             raise RenderMapError(
                 simulation_id=self._simulation_id,
-                reason=f"Failed to render map for simulation {self._simulation_id}",
+                reason=(
+                    str(error)
+                    if isinstance(error, RailwayBundleError)
+                    else f"Failed to render map for simulation {self._simulation_id}"
+                ),
             ) from error
         logger.info(
             "Map rendered",

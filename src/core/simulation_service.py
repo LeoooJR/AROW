@@ -5,9 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from arow_contract.domain import (
+    GeographicCoordinates,
+    Milestone,
+    MilestoneId,
+    RailwaySectionId,
+)
+
 from core.devices.phone import Phone
 from core.geo.location import Location
-from core.geo.milestone import Milestone
 from core.signals import (
     ActiveDeviceUnavailablePayload,
     CoreSignals,
@@ -55,7 +61,7 @@ class SimulationService:
         Restore one persisted simulation into the in-memory repository.
 
         Disk deserialization validates milestone/railway data synchronously via
-        ``Milestone.deserialize``; async map revalidation is requested later when
+        ``Location.deserialize``; async map revalidation is requested later when
         the restored simulation is selected through ``create_simulation``.
         """
         try:
@@ -244,11 +250,11 @@ class SimulationService:
             CoreSignals.SIMULATION_LOCATION_VALIDATION_REQUESTED,
             SimulationLocationValidationRequestedPayload(
                 simulation_id=simulation.id,
-                km=poi.km,
-                line_code=poi.line.code,
-                line_troncon=poi.line.troncon,
-                lat=poi.geometry.y,
-                lon=poi.geometry.x,
+                position_m=poi.position_meters,
+                line_code=poi.line_code,
+                line_troncon=poi.section_rank,
+                lat=poi.coordinates.latitude,
+                lon=poi.coordinates.longitude,
             ),
         )
 
@@ -330,7 +336,15 @@ class SimulationService:
             raise ValueError(f"Simulation with id {simulation_id} not found")
         poi: Milestone | None = None
         if marker is not None:
-            poi = Milestone.from_validated_payload(marker)
+            poi = Milestone(
+                MilestoneId(
+                    RailwaySectionId(marker.line_code, marker.line_troncon),
+                    marker.position_m,
+                ),
+                GeographicCoordinates(marker.lat, marker.lon),
+                marker.label,
+            )
+            lat, lon = poi.coordinates.latitude, poi.coordinates.longitude
         self._set_simulation_location(
             simulation,
             "spoofed_location",
@@ -370,7 +384,7 @@ class SimulationService:
         *,
         lat: float,
         lon: float,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
     ) -> None:
@@ -384,16 +398,16 @@ class SimulationService:
             return
         if current_location.lat != lat or current_location.lon != lon:
             return
-        if current_poi.km != km:
+        if current_poi.position_meters != position_m:
             return
-        if current_poi.line.code != line_code:
+        if current_poi.line_code != line_code:
             return
-        if current_poi.line.troncon != line_troncon:
+        if current_poi.section_rank != line_troncon:
             return
         logger.debug(
             "Rejected persisted simulation location cleared",
             simulation_id=simulation_id,
-            km=km,
+            position_m=position_m,
             line_code=line_code,
             line_troncon=line_troncon,
         )

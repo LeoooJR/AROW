@@ -1,41 +1,36 @@
-"""Tests for core.geo.location."""
+"""Round trips for stored locations and their exact PK identities."""
 
-from __future__ import annotations
-
-from typing import cast
-
-import pytest
-from shapely.geometry import Point
+from arow_contract.domain import MilestoneId, RailwaySectionId
 
 from core.geo.location import Location
-from core.geo.milestone import Milestone
-from core.geo.railway import Railway
+from core.geo.reference_data import find_milestone
 
 
 def test_location_payload_round_trip_without_poi() -> None:
-    location = Location(lat=48.885333, lon=2.363530, poi=None)
-    payload = location.serialize()
-    restored = Location.deserialize(cast(dict[str, object], payload))
-    assert restored == location
+    location = Location(lat=48.885333, lon=2.363530)
+    assert Location.deserialize(location.serialize()) == location
 
 
-def test_location_payload_round_trip_with_milestone() -> None:
-    line = Railway.validate(code="001000", troncon=1)
-    milestone = Milestone.validate(
-        km=1,
-        line=line,
-        geometry=Point(2.363530409238113, 48.88533318609319),
-    )
+def test_saved_target_reopens_using_its_exact_identity_and_canonical_coordinates() -> (
+    None
+):
+    identity = MilestoneId(RailwaySectionId("893000", 1), 499752)
+    point = find_milestone(identity)
+    assert point is not None
     location = Location(
-        lat=48.88533318609319,
-        lon=2.363530409238113,
-        poi=milestone,
+        lat=point.coordinates.latitude, lon=point.coordinates.longitude, poi=point
     )
-    payload = location.serialize()
-    restored = Location.deserialize(cast(dict[str, object], payload))
-    assert restored.lat == location.lat
-    assert restored.lon == location.lon
-    assert restored.poi is not None
-    assert restored.poi.is_validated
-    assert restored.poi.id == milestone.id
-    assert restored.poi.label == milestone.label
+    serialized = location.serialize()
+    assert serialized["poi"] == {
+        "line_code": "893000",
+        "section_rank": 1,
+        "position_m": 499752,
+    }
+    # Coordinates are resolved again from the pinned contract during restore.
+    assert Location.deserialize({**serialized, "lat": 0.0, "lon": 0.0}) == location
+
+
+def test_legacy_kilometre_target_loads_as_unset() -> None:
+    assert Location.deserialize(
+        {"lat": 45, "lon": 4, "poi": {"km": 509, "line": {}}}
+    ).is_default()

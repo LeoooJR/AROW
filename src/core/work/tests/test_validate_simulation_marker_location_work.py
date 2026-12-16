@@ -9,7 +9,6 @@ import pytest
 
 from application_paths import ApplicationPaths
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
-from core.devices.phone import Phone
 from core.entrypoint import ModelEntrypoint
 from core.signals import (
     CoreSignals,
@@ -30,8 +29,6 @@ from core.work.validate_simulation_marker_location_work import (
     ValidateSimulationMarkerLocationOutcome,
     ValidateSimulationMarkerLocationWork,
 )
-
-pytestmark = pytest.mark.usefixtures("clear_lignes_cache")
 
 
 def _make_model(tmp_path: Path) -> tuple[ModelEntrypoint, str]:
@@ -63,7 +60,7 @@ def test_validate_simulation_marker_location_work_run_returns_validated_outcome(
 
     outcome = ValidateSimulationMarkerLocationWork(
         simulation_id=simulation_id,
-        km=1,
+        position_m=1000,
         line_code=SAMPLE_LINE_CODE,
         line_troncon=SAMPLE_LINE_TRONCON,
         latitude=SAMPLE_LATITUDE,
@@ -73,7 +70,7 @@ def test_validate_simulation_marker_location_work_run_returns_validated_outcome(
     assert outcome.validated is not None
     assert outcome.rejected is None
     assert outcome.validated.simulation_id == simulation_id
-    assert outcome.validated.km == 1
+    assert outcome.validated.position_m == 1000
     assert outcome.validated.line_code == SAMPLE_LINE_CODE
     assert outcome.validated.line_troncon == SAMPLE_LINE_TRONCON
 
@@ -85,7 +82,7 @@ def test_validate_simulation_marker_location_work_run_rejects_unknown_line(
 
     outcome = ValidateSimulationMarkerLocationWork(
         simulation_id=simulation_id,
-        km=1,
+        position_m=1000,
         line_code="999999",
         line_troncon=1,
         latitude=SAMPLE_LATITUDE,
@@ -106,7 +103,7 @@ def test_validate_simulation_marker_location_work_run_returns_rejected_outcome(
 
     outcome = ValidateSimulationMarkerLocationWork(
         simulation_id=simulation_id,
-        km=999,
+        position_m=999,
         line_code=SAMPLE_LINE_CODE,
         line_troncon=SAMPLE_LINE_TRONCON,
         latitude=0.0,
@@ -116,7 +113,7 @@ def test_validate_simulation_marker_location_work_run_returns_rejected_outcome(
     assert outcome.validated is None
     assert outcome.rejected is not None
     assert outcome.rejected.simulation_id == simulation_id
-    assert "Unknown milestone" in outcome.rejected.reason
+    assert "No recorded PK" in outcome.rejected.reason
 
 
 def test_apply_main_thread_emits_validated_signal(tmp_path: Path, log_records) -> None:
@@ -129,7 +126,7 @@ def test_apply_main_thread_emits_validated_signal(tmp_path: Path, log_records) -
         assert simulation.spoofed_location.poi is not None
         metadata_path = tmp_path / "simulations" / simulation_id / "simulation.json"
         persisted = json.loads(metadata_path.read_text(encoding="utf-8"))
-        assert persisted["spoofed_location"]["poi"]["km"] == 1
+        assert persisted["spoofed_location"]["poi"]["position_m"] == 1000
         captured.append(payload)
 
     model_entrypoint.signal_bus.subscribe(
@@ -137,7 +134,7 @@ def test_apply_main_thread_emits_validated_signal(tmp_path: Path, log_records) -
     )
     outcome = ValidateSimulationMarkerLocationWork(
         simulation_id=simulation_id,
-        km=1,
+        position_m=1000,
         line_code=SAMPLE_LINE_CODE,
         line_troncon=SAMPLE_LINE_TRONCON,
         latitude=SAMPLE_LATITUDE,
@@ -164,7 +161,7 @@ def test_apply_main_thread_emits_rejected_signal(tmp_path: Path, log_records) ->
     )
     outcome = ValidateSimulationMarkerLocationWork(
         simulation_id=simulation_id,
-        km=999,
+        position_m=999,
         line_code=SAMPLE_LINE_CODE,
         line_troncon=SAMPLE_LINE_TRONCON,
         latitude=0.0,
@@ -173,7 +170,7 @@ def test_apply_main_thread_emits_rejected_signal(tmp_path: Path, log_records) ->
     ValidateSimulationMarkerLocationWork.apply_main_thread(model_entrypoint, outcome)
 
     assert len(captured) == 1
-    assert captured[0].km == 999
+    assert captured[0].position_m == 999
     record = log_records[-1]
     assert record["level"].name == "WARNING"
     assert record["message"] == "Simulation location rejected"
@@ -181,7 +178,7 @@ def test_apply_main_thread_emits_rejected_signal(tmp_path: Path, log_records) ->
 
 @pytest.mark.parametrize(
     ("matches_stored_marker", "expected_poi"),
-    [(True, None), (False, "001000-1-1")],
+    [(True, None), (False, "001000:1:1000")],
 )
 def test_rejected_outcome_clears_only_exact_stored_marker(
     tmp_path: Path,
@@ -191,7 +188,7 @@ def test_rejected_outcome_clears_only_exact_stored_marker(
     model_entrypoint, simulation_id = _make_model(tmp_path)
     validated_outcome = ValidateSimulationMarkerLocationWork(
         simulation_id=simulation_id,
-        km=1,
+        position_m=1000,
         line_code=SAMPLE_LINE_CODE,
         line_troncon=SAMPLE_LINE_TRONCON,
         latitude=SAMPLE_LATITUDE,
@@ -204,7 +201,9 @@ def test_rejected_outcome_clears_only_exact_stored_marker(
     validated = validated_outcome.validated
     rejected = SimulationLocationRejectedPayload(
         simulation_id=simulation_id,
-        km=validated.km if matches_stored_marker else validated.km + 1,
+        position_m=(
+            validated.position_m if matches_stored_marker else validated.position_m + 1
+        ),
         line_code=validated.line_code,
         line_troncon=validated.line_troncon,
         lat=validated.lat,
@@ -220,14 +219,14 @@ def test_rejected_outcome_clears_only_exact_stored_marker(
     simulation = model_entrypoint.get_simulation(simulation_id)
     assert simulation is not None
     actual_poi = simulation.spoofed_location.poi
-    assert (actual_poi.id if actual_poi is not None else None) == expected_poi
+    assert (actual_poi.id.value if actual_poi is not None else None) == expected_poi
     metadata_path = tmp_path / "simulations" / simulation_id / "simulation.json"
     persisted = json.loads(metadata_path.read_text(encoding="utf-8"))
     persisted_poi = persisted["spoofed_location"]["poi"]
     if matches_stored_marker:
         assert persisted_poi is None
     else:
-        assert persisted_poi["km"] == 1
+        assert persisted_poi["position_m"] == 1000
 
 
 @pytest.mark.parametrize("validated", [True, False])
@@ -254,7 +253,7 @@ def test_apply_main_thread_discards_stale_outcome(
     )
     work = ValidateSimulationMarkerLocationWork(
         simulation_id=simulation_id,
-        km=1 if validated else 999,
+        position_m=1000 if validated else 999,
         line_code=SAMPLE_LINE_CODE,
         line_troncon=SAMPLE_LINE_TRONCON,
         latitude=SAMPLE_LATITUDE if validated else 0.0,
@@ -293,19 +292,14 @@ def test_outcome_requires_exactly_one_payload() -> None:
                 simulation_id="sim-1",
                 lat=0.0,
                 lon=0.0,
-                km=1,
-                line_id="line-id",
+                position_m=1000,
                 line_code=SAMPLE_LINE_CODE,
                 line_troncon=SAMPLE_LINE_TRONCON,
-                line_type="type",
-                line_label="label",
                 label="001+000",
-                milestone_type="Kilometer",
-                line_geometry_wkb_b64="",
             ),
             rejected=SimulationLocationRejectedPayload(
                 simulation_id="sim-1",
-                km=1,
+                position_m=1000,
                 line_code=SAMPLE_LINE_CODE,
                 line_troncon=SAMPLE_LINE_TRONCON,
                 lat=0.0,

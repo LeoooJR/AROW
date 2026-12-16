@@ -49,17 +49,20 @@ your usual saves. See [which simulation opens on startup](docs/reopening-simulat
 ## Look up a railway or milestone from the terminal
 
 From the repository root, query a line by its six-digit code and section
-number. To find a milestone on that section, add its kilometer number. These
-examples look up section 1 of line `001000`, then kilometer 1 on that section.
+number. To find an exact recorded milestone, add its PK in `KM+MMM` format.
+These examples look up section 1 of line `893000` and two recorded milestones on
+that section. The PK `500+752` is absent.
 
 ```sh
-PYTHONPATH=src uv run python -m main query railway 001000 1
-PYTHONPATH=src uv run python -m main query milestone 001000 1 1
+PYTHONPATH=src uv run python -m main query railway 893000 1
+PYTHONPATH=src uv run python -m main query milestone 893000 1 499+752
+PYTHONPATH=src uv run python -m main query milestone 893000 1 509+000
 ```
 
-For these examples, the railway label is **Ligne de Paris-Est à Mulhouse-Ville**.
-The milestone result shows **001+000** with its latitude and longitude. Both
-results include a QR code.
+The milestone result shows the source PK label, recorded coordinates, and
+canonical ID. The QR code encodes that ID. The checkout includes the
+[Python wheel and reference data](src/core/geo/statics/README.md) for offline
+lookup.
 
 ## Write structured logs to a chosen directory
 

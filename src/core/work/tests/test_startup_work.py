@@ -373,6 +373,13 @@ def test_model_startup_keeps_real_saves_and_reopens_mock_saves(
     reopened.apply_result(reopened_outcome)
     assert reopened_outcome.last_active_device_id == mock_phone.id
     assert reopened.get_map_file_for_simulation(simulation_id) == mock_map_file
+    assert not reopened.is_map_rendered_for_simulation(simulation_id)
+    current_map_file = mock_map_file.with_name(
+        application_paths.simulation_map_file(simulation_id).name
+    )
+    current_map_file.write_text("<html>Current marker payload</html>", encoding="utf-8")
+    reopened.set_simulation_map_file(simulation_id, current_map_file)
+    assert reopened.is_map_rendered_for_simulation(simulation_id)
     assert [path.read_bytes() for path in real_files] == real_contents
 
 

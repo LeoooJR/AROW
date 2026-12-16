@@ -133,11 +133,11 @@ class MapSubController(AppSubController):
                 self._render_jobs_by_simulation_id[simulation_id] = handle
                 self._bind_render_job_lifecycle(simulation_id, handle)
 
-    @Slot(str, int, str, int, float, float)
+    @Slot(str, object, str, object, float, float)
     def _on_simulation_location_requested(
         self,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -147,7 +147,7 @@ class MapSubController(AppSubController):
         logger.debug(
             "Simulation location validation queued",
             simulation_id=simulation_id,
-            km=km,
+            position_m=position_m,
             line_code=line_code,
             line_troncon=line_troncon,
             latitude=latitude,
@@ -155,7 +155,7 @@ class MapSubController(AppSubController):
         )
         self._submit_simulation_location_validation(
             simulation_id=simulation_id,
-            km=km,
+            position_m=position_m,
             line_code=line_code,
             line_troncon=line_troncon,
             latitude=latitude,
@@ -169,14 +169,14 @@ class MapSubController(AppSubController):
         logger.debug(
             "Persisted simulation location revalidation queued",
             simulation_id=payload.simulation_id,
-            km=payload.km,
+            position_m=payload.position_m,
             line=f"{payload.line_code}-{payload.line_troncon}",
             lat=payload.lat,
             lon=payload.lon,
         )
         self._submit_simulation_location_validation(
             simulation_id=payload.simulation_id,
-            km=payload.km,
+            position_m=payload.position_m,
             line_code=payload.line_code,
             line_troncon=payload.line_troncon,
             latitude=payload.lat,
@@ -187,7 +187,7 @@ class MapSubController(AppSubController):
         self,
         *,
         simulation_id: str,
-        km: int,
+        position_m: int,
         line_code: str,
         line_troncon: int,
         latitude: float,
@@ -197,7 +197,14 @@ class MapSubController(AppSubController):
         self._submit_model_entrypoint_async_call(
             name="validate_simulation_marker_location",
             fn=self.model_entrypoint.validate_simulation_marker_location,
-            args=(simulation_id, km, line_code, line_troncon, latitude, longitude),
+            args=(
+                simulation_id,
+                position_m,
+                line_code,
+                line_troncon,
+                latitude,
+                longitude,
+            ),
             description="Validate map milestone location for simulation",
             job_type="thread",
             coalesce_key=f"validate_simulation_marker_location:{simulation_id}",
@@ -213,15 +220,14 @@ class MapSubController(AppSubController):
         logger.debug(
             "Simulation location validation forwarded",
             simulation_id=payload.simulation_id,
-            km=payload.km,
+            position_m=payload.position_m,
             line=f"{payload.line_code}-{payload.line_troncon}",
-            type=payload.milestone_type,
             lat=payload.lat,
             lon=payload.lon,
         )
         self.view.forward_simulation_location_validated(
             simulation_id=payload.simulation_id,
-            km=payload.km,
+            position_m=payload.position_m,
             line_code=payload.line_code,
             line_troncon=payload.line_troncon,
             lat=payload.lat,
@@ -234,7 +240,7 @@ class MapSubController(AppSubController):
     ) -> None:
         self.view.forward_simulation_location_rejected(
             simulation_id=payload.simulation_id,
-            km=payload.km,
+            position_m=payload.position_m,
             line_code=payload.line_code,
             line_troncon=payload.line_troncon,
             lat=payload.lat,

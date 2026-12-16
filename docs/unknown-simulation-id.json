@@ -1,0 +1,26 @@
+[
+  {
+    "case": "configure a new simulation",
+    "initiallyKnown": false,
+    "type": "simulation.configure",
+    "payload": {
+      "target_location": { "lat": 0, "lon": 0 },
+      "railway_position": null
+    },
+    "expect": { "status": "applied", "known": true, "lifecycle": "configured" }
+  },
+  {
+    "case": "query an unknown simulation",
+    "initiallyKnown": false,
+    "type": "simulation.state.request",
+    "payload": {},
+    "expect": { "known": false }
+  },
+  {
+    "case": "delete an absent simulation without a conflicting active resource",
+    "initiallyKnown": false,
+    "type": "simulation.delete",
+    "payload": {},
+    "expect": { "status": "applied", "known": false }
+  }
+]

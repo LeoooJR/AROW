@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 description = "Advanced railway geolocation workflow"
 readme = "README.md"
 dependencies = [
+    "arow-contract",
     "faker==40.15.0",
     "folium==0.20.0",
     "geopandas==1.1.2",
@@ -49,3 +50,6 @@ disable_error_code = ["assignment", "attr-defined"]
 
 [tool.bandit]
 exclude_dirs = ["tests"]
+
+[tool.uv.sources]
+arow-contract = { path = "vendor/arow_contract-0.4.0-py3-none-any.whl" }

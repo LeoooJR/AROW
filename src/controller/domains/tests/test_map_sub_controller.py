@@ -5,7 +5,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from PySide6.QtWidgets import QApplication
@@ -117,22 +117,29 @@ def test_on_render_map_requested_submits_process_job(tmp_path: Path) -> None:
     assert "on_cancelled" not in submit_kwargs
 
 
-def test_on_render_map_requested_reuses_existing_html_without_submitting(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+@pytest.mark.parametrize("old_payload", [False, True])
+def test_on_render_map_requested_checks_cache_version(
+    tmp_path: Path, old_payload: bool
 ) -> None:
     app = _AppStub(tmp_path)
     map_controller = _make_map_sub_controller(app)
     simulation_id = "sim-1"
-    html_path = Path("/tmp/sim-1.html")
+    html_path = app.model_entrypoint.paths.simulation_map_file(simulation_id)
+    if old_payload:
+        html_path = html_path.with_name(f"{simulation_id}.html")
+    html_path.parent.mkdir(parents=True)
+    html_path.write_text("<html>Cached map</html>", encoding="utf-8")
     simulation = _add_simulation(app.model_entrypoint, simulation_id)
     simulation.map_file = html_path
-    monkeypatch.setattr(Path, "exists", lambda self: self == html_path)
 
     map_controller._on_render_map_requested(simulation_id)
 
-    assert app.submitted == []
-    app.view.forward_map_rendered.assert_called_once_with(simulation_id, html_path)
+    if old_payload:
+        assert len(app.submitted) == 1
+        app.view.forward_map_rendered.assert_not_called()
+    else:
+        assert app.submitted == []
+        app.view.forward_map_rendered.assert_called_once_with(simulation_id, html_path)
 
 
 def test_on_render_map_requested_skips_when_simulation_missing() -> None:
@@ -331,7 +338,7 @@ def test_on_simulation_location_rejected_forwards_to_view(
     map_controller = _make_map_sub_controller(app)
     payload = SimulationLocationRejectedPayload(
         simulation_id="sim-1",
-        km=1,
+        position_m=1,
         line_code="001000",
         line_troncon=1,
         lat=0.0,
@@ -343,7 +350,7 @@ def test_on_simulation_location_rejected_forwards_to_view(
 
     app.view.forward_simulation_location_rejected.assert_called_once_with(
         simulation_id=payload.simulation_id,
-        km=payload.km,
+        position_m=payload.position_m,
         line_code="001000",
         line_troncon=1,
         lat=payload.lat,
@@ -361,22 +368,17 @@ def test_on_simulation_location_validated_forwards_to_view(
         simulation_id="sim-1",
         lat=48.88533318609319,
         lon=2.363530409238113,
-        km=1,
-        line_id="line-id",
+        position_m=1,
         line_code="001000",
         line_troncon=1,
-        line_type="type",
-        line_label="label",
         label="001+000",
-        milestone_type="Kilometer",
-        line_geometry_wkb_b64="",
     )
 
     map_controller._on_simulation_location_validated(payload)
 
     app.view.forward_simulation_location_validated.assert_called_once_with(
         simulation_id=payload.simulation_id,
-        km=1,
+        position_m=1,
         line_code="001000",
         line_troncon=1,
         lat=payload.lat,
@@ -393,7 +395,7 @@ def test_on_simulation_location_validation_requested_submits_async_job(
     _add_simulation(app.model_entrypoint, "sim-1")
     payload = SimulationLocationValidationRequestedPayload(
         simulation_id="sim-1",
-        km=1,
+        position_m=1,
         line_code="001000",
         line_troncon=1,
         lat=48.88533318609319,

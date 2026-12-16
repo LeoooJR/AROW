@@ -10,9 +10,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
+from arow_contract.reference import DATABASE_DATA_REVISION, DATABASE_SCHEMA_VERSION
 from faker import Faker
 
 __all__ = ["APPLICATION_PATHS", "ApplicationPaths"]
+
+RAILWAY_BUNDLE_DIRECTORY = (
+    f"reference-v{DATABASE_SCHEMA_VERSION}-r{DATABASE_DATA_REVISION}"
+)
+MAP_CACHE_SUFFIX = f"-{RAILWAY_BUNDLE_DIRECTORY}-marker-v2.html"
 
 _application_log_faker = Faker("en_US", use_weighting=False)
 
@@ -149,7 +155,10 @@ class ApplicationPaths:
 
     def simulation_map_file(self, simulation_id: str) -> Path:
         """Rendered HTML map file for one simulation."""
-        return self.simulation_map_dir(simulation_id) / f"{simulation_id}.html"
+        return (
+            self.simulation_map_dir(simulation_id)
+            / f"{simulation_id}{MAP_CACHE_SUFFIX}"
+        )
 
     @property
     def assets_dir(self) -> Path:

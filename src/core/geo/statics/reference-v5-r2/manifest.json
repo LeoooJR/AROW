@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "schemaVersion": 5,
+  "dataRevision": 2,
+  "sha256": {
+    "railway_reference.sqlite": "e662d91ab45db8619f278a914cb4d3eadbb18dfdd1bbf3d38acf0d251c2bc2ee",
+    "lignes-par-type.geojson": "5fc4ec4998ff69ee096ff0e695bf6fb219d2d18252ec0e8c36e878f02d020795",
+    "railway_reference.import-report.json": "c3141ae220c513a2dfee7bdae0ff724020e9e86ff4c19062e6ed0d3164402ad3"
+  }
+}
