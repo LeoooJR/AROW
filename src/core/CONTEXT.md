@@ -20,5 +20,8 @@ according to recorded use.
 ## Railway geometry
 
 Prefer columnar or spatial operations for railway datasets. Isolate per-row
-loops where an external API requires them. Use the packaged railway GeoJSON for display and the contract repository for
-exact PK lookup and recorded coordinates.
+loops where an external API requires them. Reuse the
+[Desktop reference adapter](geo/reference_data.py) for railway lookups and
+line geometry. The adapter shows how Desktop uses
+`arow_contract.reference.RailwayReferenceRepository`. The [packaged reference](geo/statics/README.md)
+records the installed wheel and data revision.

@@ -28,7 +28,7 @@ sequenceDiagram
         Runner->>Entrypoint: validate_simulation_marker_location(...)<br/>in worker thread
         Entrypoint->>Entrypoint: require simulation to exist
         Entrypoint->>Work: construct(location inputs) and run()
-        Work->>Geo: find exact PK by line, section, and position in metres
+        Work->>Geo: look up requested milestone
         alt location is valid
             Geo-->>Work: recorded PK label and coordinates
             Work-->>Runner: outcome(validated payload)

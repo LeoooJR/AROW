@@ -15,6 +15,8 @@ and assets, follow the path to the production code they belong to.
 Add a package context only when its local guidance would distract readers of
 the parent. Fold a short rule into the parent when its scope is clear there.
 
+For transport and simulation exchange, start with the [Desktop integration guide](docs/HOW_TO_mobile_communication.md).
+
 ## Work with phones and test data
 
 Use `MockAdb` by default for development and automated checks.

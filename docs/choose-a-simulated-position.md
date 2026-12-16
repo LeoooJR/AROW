@@ -18,8 +18,7 @@ the first time you select that phone and reopens it on later selections.
    tenth kilometre where a PK is recorded. At zoom 14, the remaining recorded
    whole-kilometre markers appear. If you hid **Railway Features**, turn it
    back on to see the markers.
-3. Click a circle. AROW resolves the exact line, section, and PK in the
-   reference database. **Simulated position** shows the recorded latitude and
+3. Click a circle. **Simulated position** shows the milestone's latitude and
    longitude and **Start simulation** becomes available. **Real position**
    is a separate reading for the phone's own location.
 

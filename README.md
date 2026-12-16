@@ -10,6 +10,9 @@ where that point on the line falls in latitude and longitude. You can use those
 coordinates as the simulated position for a phone and reopen its simulation
 later.
 
+Desktop uses AROW-contract for railway lookups and ships the reference bundle
+for offline use.
+
 ## Try it with a mock phone
 
 You'll need a graphical desktop, Python 3.12 or later, and `uv`. Mock mode
@@ -60,9 +63,8 @@ PYTHONPATH=src uv run python -m main query milestone 893000 1 509+000
 ```
 
 The milestone result shows the source PK label, recorded coordinates, and
-canonical ID. The QR code encodes that ID. The checkout includes the
-[Python wheel and reference data](src/core/geo/statics/README.md) for offline
-lookup.
+an ID you can share using the QR code. The bundled
+[railway reference](src/core/geo/statics/README.md) records the source version.
 
 ## Write structured logs to a chosen directory
 
