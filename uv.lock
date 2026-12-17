@@ -64,7 +64,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "arow-contract", path = "vendor/arow_contract-0.4.0-py3-none-any.whl" },
+    { name = "arow-contract", path = "vendor/arow_contract-0.4.1-py3-none-any.whl" },
     { name = "faker", specifier = "==40.15.0" },
     { name = "folium", specifier = "==0.20.0" },
     { name = "geopandas", specifier = "==1.1.2" },
@@ -95,14 +95,14 @@ dev = [
 
 [[package]]
 name = "arow-contract"
-version = "0.4.0"
-source = { path = "vendor/arow_contract-0.4.0-py3-none-any.whl" }
+version = "0.4.1"
+source = { path = "vendor/arow_contract-0.4.1-py3-none-any.whl" }
 dependencies = [
     { name = "jsonschema" },
     { name = "referencing" },
 ]
 wheels = [
-    { filename = "arow_contract-0.4.0-py3-none-any.whl", hash = "sha256:6d05908ca57daedf996e436eb0f82b474eb7b5f1c64b5555870cde2522dc3043" },
+    { filename = "arow_contract-0.4.1-py3-none-any.whl", hash = "sha256:92ac8841877f9aa646bf7da042535afa5ae0fb0394690eaf89d29aa889cb3b74" },
 ]
 
 [package.metadata]
