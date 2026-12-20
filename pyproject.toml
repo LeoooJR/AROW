@@ -52,4 +52,4 @@ disable_error_code = ["assignment", "attr-defined"]
 exclude_dirs = ["tests"]
 
 [tool.uv.sources]
-arow-contract = { path = "vendor/arow_contract-0.4.1-py3-none-any.whl" }
+arow-contract = { path = "vendor/arow_contract-0.4.2-py3-none-any.whl" }
