@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 from gui.components.base.component import Component
-from gui.constants.colors import Theme
 from gui.constants.settings import Settings
 
 DotStatusKind = Literal["ready", "success", "muted", "warning", "error"]
@@ -32,7 +31,7 @@ class DotStatusBadge(QFrame, Component):
         label: QLabel
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None = None,
         text: str = "",
         kind: DotStatusKind = "muted",
@@ -75,23 +74,18 @@ class DotStatusBadge(QFrame, Component):
         self.ui = DotStatusBadge.UI(dot=dot, label=label)
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Keep the badge compact alongside expandable row content."""
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.ui.label.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
+        """Center the status dot and its label within the badge."""
         self.layout().setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the badge gains any."""
-        pass
-
-    def set_status(self, text: str, kind: DotStatusKind = "muted") -> None:
+    def set_status(self: Self, text: str, kind: DotStatusKind = "muted") -> None:
         """Update badge text and visual kind."""
         self.texts = DotStatusBadge.Text(label=text)
         self._kind = kind
@@ -103,6 +97,6 @@ class DotStatusBadge(QFrame, Component):
             widget.style().polish(widget)
             widget.update()
 
-    def kind(self) -> DotStatusKind:
+    def kind(self: Self) -> DotStatusKind:
         """Return the current status kind."""
         return self._kind

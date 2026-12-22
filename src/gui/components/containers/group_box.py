@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QVBoxLayout, QWidget
 
 from gui.components.base.component import Component
-from gui.constants.colors import Theme
 
 
 class GroupBox(QGroupBox, Component):
@@ -29,12 +29,12 @@ class GroupBox(QGroupBox, Component):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         layout: QVBoxLayout | QHBoxLayout | None = None,
         widgets: list[QWidget] | None = None,
         title: str = "",
-    ):
+    ) -> None:
         """Create a titled group with optional pre-built layout and children.
 
         Args:
@@ -54,16 +54,3 @@ class GroupBox(QGroupBox, Component):
             for widget in widgets:
                 self.layout().addWidget(widget)
         self._finalize_ui_hooks()
-
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the component gains any."""
-        pass

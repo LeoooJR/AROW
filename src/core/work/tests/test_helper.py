@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 from unittest.mock import MagicMock
 
 import pytest
@@ -21,7 +22,7 @@ class _FakeOutcome:
 
 class _FakeWork:
     def __init__(
-        self,
+        self: Self,
         *,
         server: object | None = None,
         client: object | None = None,
@@ -35,7 +36,7 @@ class _FakeWork:
         self.body_calls = 0
 
     @preflight()
-    def run_no_checks(self) -> _FakeOutcome:
+    def run_no_checks(self: Self) -> _FakeOutcome:
         self.body_calls += 1
         return _FakeOutcome()
 
@@ -43,7 +44,7 @@ class _FakeWork:
         check_server_started=True,
         error_to_raise=lambda self: RuntimeError("server preflight failed"),
     )
-    def run_server_check(self) -> _FakeOutcome:
+    def run_server_check(self: Self) -> _FakeOutcome:
         self.body_calls += 1
         return _FakeOutcome()
 
@@ -52,7 +53,7 @@ class _FakeWork:
         check_client_created=True,
         error_to_raise=lambda self: AttributeError("client preflight failed"),
     )
-    def run_server_and_client(self) -> _FakeOutcome:
+    def run_server_and_client(self: Self) -> _FakeOutcome:
         self.body_calls += 1
         return _FakeOutcome()
 
@@ -60,7 +61,7 @@ class _FakeWork:
         check_device_not_paired=True,
         error_to_raise=lambda self: RuntimeError("device preflight failed"),
     )
-    def run_device_check(self) -> _FakeOutcome:
+    def run_device_check(self: Self) -> _FakeOutcome:
         self.body_calls += 1
         return _FakeOutcome()
 
@@ -72,7 +73,7 @@ class _FakeWork:
         check_mdns_available=True,
         error_to_raise=lambda self: RuntimeError("mdns preflight failed"),
     )
-    def run_full_preflight(self) -> _FakeOutcome:
+    def run_full_preflight(self: Self) -> _FakeOutcome:
         self.body_calls += 1
         return _FakeOutcome()
 

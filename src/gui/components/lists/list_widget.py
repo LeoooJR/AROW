@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterator
+from typing import Iterator, Self
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFont
@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
 
 from gui.components.base.component import Component
 from gui.components.lists.list_settings import list_settings
-from gui.constants.colors import Theme
 from gui.constants.settings import Settings
 
 
@@ -37,7 +36,7 @@ class List(QListWidget, Component):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         items: list[str | QListWidgetItem] = [],
         minimum_width: int = list_settings.MIN_WIDTH,
@@ -47,7 +46,7 @@ class List(QListWidget, Component):
         edit_triggers: QAbstractItemView.EditTrigger = QAbstractItemView.EditTrigger.NoEditTriggers,
         item_alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignVCenter
         | Qt.AlignmentFlag.AlignLeft,
-    ):
+    ) -> None:
         """Create a styled list with initial items and interaction policies.
 
         Args:
@@ -81,22 +80,13 @@ class List(QListWidget, Component):
         self.ui = List.UI()
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Give an empty list the same baseline footprint as the populated view."""
         self.setBaseSize(QSize(list_settings.BASE_WIDTH, list_settings.BASE_HEIGHT))
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setSizeAdjustPolicy(QListWidget.SizeAdjustPolicy.AdjustToContents)
 
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the list gains any."""
-        pass
-
-    def add_items(self, items: list[QListWidgetItem | str]):
+    def add_items(self: Self, items: list[QListWidgetItem | str]) -> None:
         """Append multiple items, accepting raw strings or concrete items.
 
         Args:
@@ -108,11 +98,11 @@ class List(QListWidget, Component):
             else:
                 self.addItem(item)
 
-    def iter_items(self) -> Iterator[QListWidgetItem]:
+    def iter_items(self: Self) -> Iterator[QListWidgetItem]:
         """Iterate over the items in the list."""
         for i in range(self.count()):
             yield self.item(i)
 
-    def is_empty(self) -> bool:
+    def is_empty(self: Self) -> bool:
         """Check if the list is empty."""
         return self.count() == 0

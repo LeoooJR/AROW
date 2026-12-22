@@ -11,11 +11,11 @@ from gui.components.containers.container_settings import container_settings
 from gui.components.indicators.indicator_settings import indicator_settings
 from gui.components.inputs.input_settings import input_settings
 from gui.components.lists.list_settings import list_settings
-from gui.constants.colors import get_current_theme, get_palette
+from gui.constants.colors import Palette, get_current_theme, get_palette
 from gui.constants.settings import Settings
 
 
-def _build_stylesheet(palette) -> str:
+def _build_stylesheet(palette: Palette) -> str:
     """Build the full stylesheet string for the given color palette."""
     soft_red_rgba = "217, 84, 77"
 

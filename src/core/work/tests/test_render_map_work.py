@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import pickle
 from pathlib import Path
-from typing import Any
+from typing import Any, Never, Self
 
 import pytest
 
@@ -53,7 +53,7 @@ def test_render_map_work_run_returns_outcome(
     html_path = Path("/tmp/sim-1.html")
 
     class FakeRenderer:
-        def to_html(self, path: Path, prefix: str = "") -> Path:
+        def to_html(self: Self, path: Path, prefix: str = "") -> Path:
             assert prefix == "sim-1"
             return html_path
 
@@ -79,7 +79,7 @@ def test_render_map_work_run_raises_render_map_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class BrokenRenderer:
-        def to_html(self, path: Path, prefix: str = "") -> Path:
+        def to_html(self: Self, path: Path, prefix: str = "") -> Path:
             raise RuntimeError("boom")
 
     monkeypatch.setattr(
@@ -96,8 +96,13 @@ def test_render_map_work_run_raises_render_map_error(
     assert exc_info.value.simulation_id == "sim-1"
 
 
-def test_missing_bundle_error_survives_worker_transport(monkeypatch, tmp_path):
-    def missing_bundle():
+def test_missing_bundle_error_survives_worker_transport(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Keep the affected simulation ID and repair message across process serialization."""
+
+    def missing_bundle() -> Never:
+        """Simulate a broken installation before any Folium output is written."""
         raise RailwayBundleError("Restore the packaged reference-v5-r2 directory.")
 
     monkeypatch.setattr("core.work.render_map_work.MapRenderer", missing_bundle)
@@ -118,10 +123,10 @@ def test_model_entrypoint_render_map_delegates_to_work(
     calls: list[tuple[str, Path]] = []
 
     class FakeWork:
-        def __init__(self, *, simulation_id: str, output_dir: Path) -> None:
+        def __init__(self: Self, *, simulation_id: str, output_dir: Path) -> None:
             calls.append((simulation_id, output_dir))
 
-        def run(self) -> RenderMapOutcome:
+        def run(self: Self) -> RenderMapOutcome:
             return expected
 
     monkeypatch.setattr("core.entrypoint.RenderMapWork", FakeWork)
@@ -137,7 +142,7 @@ def test_apply_main_thread_persists_before_map_rendered(tmp_path: Path) -> None:
     model_entrypoint = ModelEntrypoint(
         paths=ApplicationPaths(tmp_path, tmp_path / "config", tmp_path / "src", "linux")
     )
-    simulation = _add_simulation(model_entrypoint, "sim-1")
+    simulation = _add_simulation(model_entrypoint, simulation_id="sim-1")
     emitted: list[object] = []
     html_path = tmp_path / "sim-1.html"
 
@@ -215,7 +220,7 @@ def test_apply_failure_main_thread_clears_persists_then_emits(
     model_entrypoint = ModelEntrypoint(
         paths=ApplicationPaths(tmp_path, tmp_path / "config", tmp_path / "src", "linux")
     )
-    simulation = _add_simulation(model_entrypoint, "sim-1")
+    simulation = _add_simulation(model_entrypoint, simulation_id="sim-1")
     model_entrypoint.set_simulation_map_file("sim-1", tmp_path / "sim-1.html")
     emitted: list[MapRenderFailedPayload] = []
 

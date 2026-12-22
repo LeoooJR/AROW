@@ -45,7 +45,8 @@ def milestone(
 ) -> None:
     """Find and display one exact railway milestone."""
     parsed = parse_milestone_label(pk)
-    assert parsed is not None
+    if parsed is None:
+        raise typer.BadParameter("must be an exact PK in KM+MMM format")
     section_id = RailwaySectionId(railway_code, section)
     identity = MilestoneId(section_id, int(parsed.position_meters))
     try:

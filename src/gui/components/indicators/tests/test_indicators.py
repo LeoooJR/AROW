@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QAbstractAnimation
+from pytestqt.qtbot import QtBot
 
 from gui.components.indicators import (
     ConditionIndicator,
@@ -15,7 +16,7 @@ from gui.components.indicators import (
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_condition_indicator_updates_state_and_pulse(qtbot) -> None:
+def test_condition_indicator_updates_state_and_pulse(qtbot: QtBot) -> None:
     indicator = ConditionIndicator()
     qtbot.addWidget(indicator)
 
@@ -32,7 +33,9 @@ def test_condition_indicator_updates_state_and_pulse(qtbot) -> None:
     assert indicator._pulse_group is None
 
 
-def test_condition_indicator_accepts_unknown_state_without_crashing(qtbot) -> None:
+def test_condition_indicator_accepts_unknown_state_without_crashing(
+    qtbot: QtBot,
+) -> None:
     indicator = ConditionIndicator()
     qtbot.addWidget(indicator)
 
@@ -42,7 +45,9 @@ def test_condition_indicator_accepts_unknown_state_without_crashing(qtbot) -> No
     assert indicator.property("indicator-state") == "unknown-custom-state"
 
 
-def test_progress_bar_uses_step_labels_and_falls_back_out_of_range(qtbot) -> None:
+def test_progress_bar_uses_step_labels_and_falls_back_out_of_range(
+    qtbot: QtBot,
+) -> None:
     progress = ProgressBar(
         None, minimum=0, maximum=2, value=1, step_labels=["Zero", "One"]
     )
@@ -55,7 +60,7 @@ def test_progress_bar_uses_step_labels_and_falls_back_out_of_range(qtbot) -> Non
     assert progress.format() == "%v"
 
 
-def test_status_badge_keeps_default_stylesheet_property(qtbot) -> None:
+def test_status_badge_keeps_default_stylesheet_property(qtbot: QtBot) -> None:
     badge = StatusBadge(text="Not set", kind="not-set")
     qtbot.addWidget(badge)
 
@@ -69,7 +74,7 @@ def test_status_badge_keeps_default_stylesheet_property(qtbot) -> None:
     assert badge.property("status-badge") == "ready"
 
 
-def test_status_badge_accepts_custom_stylesheet_property(qtbot) -> None:
+def test_status_badge_accepts_custom_stylesheet_property(qtbot: QtBot) -> None:
     badge = StatusBadge(
         text="PENDING",
         kind="muted",
@@ -90,7 +95,7 @@ def test_status_badge_accepts_custom_stylesheet_property(qtbot) -> None:
     assert badge.property("status-badge") is None
 
 
-def test_dot_status_badge_renders_dot_and_label(qtbot) -> None:
+def test_dot_status_badge_renders_dot_and_label(qtbot: QtBot) -> None:
     badge = DotStatusBadge(text="ADB ready", kind="ready")
     qtbot.addWidget(badge)
 
@@ -101,7 +106,7 @@ def test_dot_status_badge_renders_dot_and_label(qtbot) -> None:
     assert badge.ui.label.text() == "ADB ready"
 
 
-def test_dot_status_badge_updates_status_and_repolishes(qtbot) -> None:
+def test_dot_status_badge_updates_status_and_repolishes(qtbot: QtBot) -> None:
     badge = DotStatusBadge(text="Waiting", kind="muted")
     qtbot.addWidget(badge)
 

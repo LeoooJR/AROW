@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import (
@@ -39,7 +39,9 @@ class HostIdentityMetadataRow(QWidget):
         key: QLabel
         value: QLabel
 
-    def __init__(self, key_text: str, value_text: str, parent: QWidget | None = None):
+    def __init__(
+        self: Self, key_text: str, value_text: str, parent: QWidget | None = None
+    ) -> None:
         """Build a host identity key/value metadata row."""
         super().__init__(parent)
 
@@ -68,13 +70,13 @@ class HostIdentityMetadataRow(QWidget):
         self.ui = HostIdentityMetadataRow.UI(key=key, value=value)
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run final setup hooks for the metadata row."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for the row and its labels."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.key.setSizePolicy(
@@ -84,7 +86,7 @@ class HostIdentityMetadataRow(QWidget):
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align the key left and the value right within the row."""
         self.layout().setAlignment(
             self.ui.key, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
@@ -93,20 +95,20 @@ class HostIdentityMetadataRow(QWidget):
             self.ui.value, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect row signals; metadata rows are static labels."""
         pass
 
-    def set_key_text(self, text: str) -> None:
+    def set_key_text(self: Self, text: str) -> None:
         """Update the row key label."""
         self.ui.key.setText(text)
 
-    def set_value_text(self, text: str) -> None:
+    def set_value_text(self: Self, text: str) -> None:
         """Update the row value label."""
         self.ui.value.setText(text)
 
     @property
-    def value_label(self) -> QLabel:
+    def value_label(self: Self) -> QLabel:
         """Return the row value label."""
         return self.ui.value
 
@@ -133,7 +135,7 @@ class IdentityCardContent(QFrame, Block):
         ip_address_row: HostIdentityMetadataRow
         platform_row: HostIdentityMetadataRow
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the inner host identity content with placeholder fields."""
         super().__init__(parent)
 
@@ -182,13 +184,13 @@ class IdentityCardContent(QFrame, Block):
         )
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run final setup hooks for the host identity content."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for host identity content rows."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.host_item.setSizePolicy(
@@ -204,7 +206,7 @@ class IdentityCardContent(QFrame, Block):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align the host title row and supporting summary text."""
         self.layout().setAlignment(self.ui.host_item, Qt.AlignmentFlag.AlignCenter)
         self.layout().setAlignment(
@@ -212,36 +214,36 @@ class IdentityCardContent(QFrame, Block):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect content signals; host identity content is updated by setters."""
         pass
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the operating-system icon used by the host title row."""
         self.ui.host_item.apply_theme_icons(theme)
 
     @property
-    def host_name_label(self) -> QLabel:
+    def host_name_label(self: Self) -> QLabel:
         """Return the host name label."""
         return self.ui.host_name
 
     @property
-    def host_summary_label(self) -> QLabel:
+    def host_summary_label(self: Self) -> QLabel:
         """Return the host summary label."""
         return self.ui.host_summary
 
     @property
-    def ip_address_row(self) -> HostIdentityMetadataRow:
+    def ip_address_row(self: Self) -> HostIdentityMetadataRow:
         """Return the local IP metadata row."""
         return self.ui.ip_address_row
 
     @property
-    def platform_row(self) -> HostIdentityMetadataRow:
+    def platform_row(self: Self) -> HostIdentityMetadataRow:
         """Return the platform metadata row."""
         return self.ui.platform_row
 
     def set_host_values(
-        self,
+        self: Self,
         host_name: str | None = None,
         summary: str | None = None,
         ip_address: str | None = None,
@@ -287,7 +289,7 @@ class IdentityCardBlock(QFrame, Block):
         indicator: ConditionIndicator
         wrapper: GridLayoutWrapper
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the grouped host identity card with its status indicator."""
         super().__init__(parent)
         self.texts = IdentityCardBlock.Text()
@@ -332,18 +334,18 @@ class IdentityCardBlock(QFrame, Block):
         self._finalize_ui_hooks()
         self.set_placeholder_values()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for the host identity card group box."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.group_box.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Keep the identity card wrapper anchored to the top."""
         self.layout().setAlignment(self.ui.wrapper, Qt.AlignmentFlag.AlignTop)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect card signals."""
         signals.HOST.HostDeviceInformationUpdated.connect(
             self._on_host_device_information_updated
@@ -353,7 +355,7 @@ class IdentityCardBlock(QFrame, Block):
 
     @Slot(str, str, str)
     def _on_host_device_information_updated(
-        self, name: str, os: Literal["linux", "windows", "darwin"] | None, ip: str
+        self: Self, name: str, os: Literal["linux", "windows", "darwin"] | None, ip: str
     ) -> None:
         """Update host identity when controller reports host device metadata."""
         if os is not None and os not in ("linux", "windows", "darwin"):
@@ -375,7 +377,7 @@ class IdentityCardBlock(QFrame, Block):
             identity_state="valid",
         )
 
-    def set_placeholder_values(self) -> None:
+    def set_placeholder_values(self: Self) -> None:
         """Populate the card with generated placeholder host identity values."""
         self.set_host_values(
             host_name=self.texts.placeholder_host_name,
@@ -387,7 +389,7 @@ class IdentityCardBlock(QFrame, Block):
         )
 
     def set_host_values(
-        self,
+        self: Self,
         host_name: str | None = None,
         summary: str | None = None,
         ip_address: str | None = None,
@@ -406,17 +408,17 @@ class IdentityCardBlock(QFrame, Block):
         if identity_state is not None:
             self.ui.indicator.set_state(identity_state)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh theme-dependent icons inside the identity card."""
         self.ui.content.apply_theme_icons(theme)
 
     @property
-    def content(self) -> IdentityCardContent:
+    def content(self: Self) -> IdentityCardContent:
         """Return the identity card content widget."""
         return self.ui.content
 
     @property
-    def indicator(self) -> ConditionIndicator:
+    def indicator(self: Self) -> ConditionIndicator:
         """Return the identity card state indicator."""
         return self.ui.indicator
 

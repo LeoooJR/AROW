@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
 
@@ -41,20 +42,22 @@ class LeadingIconLabel(QWidget, Component):
         text: QLabel
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         icon: GenericIcons | OperatingSystemIcons | ApplicationIcons,
         text: str | QLabel,
         font_size: int = Settings.FONT.SIZE_DEFAULT,
         font_weight: QFont.Weight = QFont.Weight.Normal,
-        icon_size=None,
+        icon_size: QSize | None = None,
         spacing: int = 0,
-        margins: tuple = (0, 0, 0, 0),
-        text_alignment=Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignHCenter,
+        margins: tuple[int, int, int, int] = (0, 0, 0, 0),
+        text_alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignVCenter
+        | Qt.AlignmentFlag.AlignHCenter,
         properties: dict[str, object] | None = None,
         label_properties: dict[str, object] | None = None,
+        *,
         constrain_to_size_hint: bool = False,
-    ):
+    ) -> None:
         """Lay out a leading SVG icon beside a string or external ``QLabel``.
 
         Args:
@@ -134,11 +137,11 @@ class LeadingIconLabel(QWidget, Component):
         self._finalize_ui_hooks()
         self._refresh_stylesheet_properties()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set the size policy for elements composing the leading icon label."""
         self.ui.svg.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Set the alignment for elements composing the leading icon label."""
         self.ui.svg.setAlignment(
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignHCenter
@@ -149,23 +152,19 @@ class LeadingIconLabel(QWidget, Component):
         self.ui.text.setAlignment(self._text_alignment)
         self.layout().setAlignment(self.ui.text, self._text_alignment)
 
-    def _connect_signals(self) -> None:
-        """Connect signals for elements composing the leading icon label."""
-        pass
-
-    def _refresh_stylesheet_properties(self) -> None:
+    def _refresh_stylesheet_properties(self: Self) -> None:
         """Re-polish after dynamic property changes so Qt refreshes QSS selectors."""
         for widget in (self, self.ui.text):
             widget.style().unpolish(widget)
             widget.style().polish(widget)
             widget.update()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Apply theme icons to elements composing the leading icon label."""
-        self.ui.svg.set_path(icon_qt_path_for_theme(theme, self._icon))
+        self.ui.svg.set_path(icon_qt_path_for_theme(theme, member=self._icon))
 
     def set_icon(
-        self, icon: GenericIcons | OperatingSystemIcons | ApplicationIcons
+        self: Self, icon: GenericIcons | OperatingSystemIcons | ApplicationIcons
     ) -> None:
         """Set the leading icon path.
 
@@ -181,7 +180,7 @@ class LeadingIconLabel(QWidget, Component):
         self._icon = icon
         self.ui.svg.set_path(icon_qt_path(self._icon))
 
-    def set_text(self, text: QLabel | str | None = None) -> None:
+    def set_text(self: Self, text: QLabel | str | None = None) -> None:
         """Set the text of the leading icon label.
 
         Args:

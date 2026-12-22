@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, ABCMeta, abstractmethod
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QFont
@@ -41,7 +42,9 @@ class CollapsiblePanelConfig:
 class CollapsiblePanel(QFrame, ABC, metaclass=QtABCMeta):
     """Common shell for side panels with a title header and body."""
 
-    def __init__(self, config: CollapsiblePanelConfig, parent: QWidget | None = None):
+    def __init__(
+        self: Self, config: CollapsiblePanelConfig, parent: QWidget | None = None
+    ) -> None:
         """Build shared panel chrome and delegate body construction to subclasses."""
         super().__init__(parent)
         self._panel_config = config
@@ -92,27 +95,27 @@ class CollapsiblePanel(QFrame, ABC, metaclass=QtABCMeta):
         self._finalize_ui_hooks()
 
     @property
-    def panel_title(self) -> LeadingIconLabel:
+    def panel_title(self: Self) -> LeadingIconLabel:
         """Return the panel title widget."""
         return self._panel_title
 
     @property
-    def header(self) -> QWidget:
+    def header(self: Self) -> QWidget:
         """Return the panel header widget."""
         return self._panel_header
 
     @property
-    def body(self) -> QWidget:
+    def body(self: Self) -> QWidget:
         """Return the panel body widget."""
         return self._panel_body
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run shared and subclass setup hooks."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set shared panel size policies, then delegate body-specific policies."""
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         self._panel_header.setSizePolicy(
@@ -120,7 +123,7 @@ class CollapsiblePanel(QFrame, ABC, metaclass=QtABCMeta):
         )
         self._set_body_size_policy()
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align shared chrome, then delegate body-specific alignment."""
         self._panel_header.layout().setAlignment(
             self._panel_title,
@@ -128,36 +131,36 @@ class CollapsiblePanel(QFrame, ABC, metaclass=QtABCMeta):
         )
         self._set_body_alignment()
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Wire subclass-specific signals."""
         self._connect_body_signals()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh shared chrome icons and subclass-owned icons."""
         self._panel_title.apply_theme_icons(theme)
         self._apply_body_theme_icons(theme)
 
     @abstractmethod
-    def _build_body(self) -> QWidget:
+    def _build_body(self: Self) -> QWidget:
         """Build and return the concrete panel body."""
         ...
 
     @abstractmethod
-    def _set_body_size_policy(self) -> None:
+    def _set_body_size_policy(self: Self) -> None:
         """Set size policies for body-owned widgets."""
         ...
 
     @abstractmethod
-    def _set_body_alignment(self) -> None:
+    def _set_body_alignment(self: Self) -> None:
         """Set alignment for body-owned widgets."""
         ...
 
     @abstractmethod
-    def _connect_body_signals(self) -> None:
+    def _connect_body_signals(self: Self) -> None:
         """Connect body-owned signals."""
         ...
 
     @abstractmethod
-    def _apply_body_theme_icons(self, theme: Theme) -> None:
+    def _apply_body_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh icons owned by the concrete panel body."""
         ...

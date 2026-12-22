@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from dataclasses import dataclass, field
-from typing import Generic, TypeVar
+from typing import Generic, Self, TypeVar
 
 
 @dataclass(frozen=True, match_args=True)
@@ -32,7 +32,7 @@ class Device(ABC, Generic[D]):
 
     _descriptor: D
 
-    def __init__(self, *, descriptor: D) -> None:
+    def __init__(self: Self, *, descriptor: D) -> None:
         """Initialize a device from its typed descriptor snapshot.
 
         Args:
@@ -41,27 +41,29 @@ class Device(ABC, Generic[D]):
         self._descriptor = descriptor
 
     @property
-    def descriptor(self) -> D:
+    def descriptor(self: Self) -> D:
         """Return the typed descriptor that owns the device state."""
         return self._descriptor
 
     @property
-    def name(self) -> str:
+    def name(self: Self) -> str:
         """Return the user-facing device name."""
         return self._descriptor.name
 
     @property
-    def os(self) -> str:
+    def os(self: Self) -> str:
         """Return the device operating-system name or version."""
         return self._descriptor.os
 
-    def __str__(self) -> str:
+    def __str__(self: Self) -> str:
+        """Identify a device by the name and operating system an operator recognizes."""
         return f"{self._descriptor.name} - {self._descriptor.os}"
 
-    def __repr__(self) -> str:
+    def __repr__(self: Self) -> str:
+        """Show descriptor details for debugging without requiring a serialized payload."""
         return f"{self.__class__.__name__}(name={self._descriptor.name!r}, os={self._descriptor.os!r})"
 
-    def __eq__(self, other: object) -> bool:
+    def __eq__(self: Self, other: object) -> bool:
         """Compare devices by instance identity.
 
         Mutable device aggregates are deliberately unhashable. Logical identity belongs

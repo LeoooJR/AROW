@@ -5,13 +5,14 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QAbstractAnimation
 from PySide6.QtWidgets import QWidget
+from pytestqt.qtbot import QtBot
 
 from gui.components.feedback import Toast
 
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_toast_shows_message_and_starts_fade(qtbot) -> None:
+def test_toast_shows_message_and_starts_fade(qtbot: QtBot) -> None:
     parent = QWidget()
     toast = Toast(parent, "Saved", level="success", duration=1000)
     qtbot.addWidget(parent)
@@ -25,7 +26,7 @@ def test_toast_shows_message_and_starts_fade(qtbot) -> None:
     toast.close()
 
 
-def test_toast_unknown_level_falls_back_without_crashing(qtbot) -> None:
+def test_toast_unknown_level_falls_back_without_crashing(qtbot: QtBot) -> None:
     parent = QWidget()
     toast = Toast(parent, "Mystery", level="custom", duration=1)
     qtbot.addWidget(parent)

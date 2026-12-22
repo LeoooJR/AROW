@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, cast
+from typing import Final, Self, cast
 
 from arow_contract.domain import MilestoneId, RailwaySectionId
 from PySide6.QtCore import (
@@ -21,7 +21,7 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QResizeEvent
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -78,7 +78,7 @@ class Bridge(QObject):
 
     @Slot(str, str, str, float, float)
     def onMarkerClicked(
-        self,
+        self: Self,
         position_m: str,
         line_code: str,
         line_troncon: str,
@@ -120,7 +120,7 @@ class Canvas(QWebEngineView):
 
         pass
 
-    def __init__(self, parent: QWidget = None):
+    def __init__(self: Self, parent: QWidget = None) -> None:
         """Create the web engine view used to render the map.
 
         Args:
@@ -156,17 +156,17 @@ class Canvas(QWebEngineView):
 
         self._finalize_ui_hooks()
 
-    def load(self, url: QUrl) -> None:
+    def load(self: Self, url: QUrl) -> None:
         """Reset Leaflet readiness before loading a new page."""
         self._leaflet_page_ready = False
         super().load(url)
 
-    def _invalidate_leaflet_size(self) -> None:
+    def _invalidate_leaflet_size(self: Self) -> None:
         """Ask Leaflet to recalculate map dimensions for the current canvas size."""
         self.page().runJavaScript(_INVALIDATE_LEAFLET_MAPS_JS)
 
     @Slot(bool)
-    def _on_load_finished(self, ok: bool) -> None:
+    def _on_load_finished(self: Self, ok: bool) -> None:
         """Refresh Leaflet map layout after local HTML loads in the canvas."""
         if not ok:
             self._leaflet_page_ready = False
@@ -174,33 +174,33 @@ class Canvas(QWebEngineView):
         self._leaflet_page_ready = True
         self._invalidate_leaflet_size()
 
-    def resizeEvent(self, event) -> None:
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Re-sync Leaflet map dimensions when the canvas is resized after load."""
         super().resizeEvent(event)
         if self._leaflet_page_ready:
             self._invalidate_leaflet_size()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the canvas."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout alignment for the canvas."""
         pass
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Centralize size policies for the canvas."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the canvas."""
         self.bridge.markerClicked.connect(self._on_marker_clicked)
 
     @Slot(object, str, object, float, float)
     def _on_marker_clicked(
-        self,
+        self: Self,
         position_m: int,
         line_code: str,
         line_troncon: int,
@@ -242,7 +242,7 @@ class Legend(QFrame):
         kilometric_point_label_icon: LeadingIconLabel
         legend_second_row: HorizontalLayoutWrapper
 
-    def __init__(self, parent: QWidget = None):
+    def __init__(self: Self, parent: QWidget = None) -> None:
         """Lay out legend rows for map symbology.
 
         Args:
@@ -317,13 +317,13 @@ class Legend(QFrame):
         )
         self._set_alignment()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh legend row icons for the active theme."""
         self.ui.location_label_icon.apply_theme_icons(theme)
         self.ui.simulated_location_label_icon.apply_theme_icons(theme)
         self.ui.kilometric_point_label_icon.apply_theme_icons(theme)
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout alignment for the legend and its UI widgets."""
         self.ui.legend_first_row.get_layout().setAlignment(
             self.ui.location_label_icon,
@@ -363,7 +363,9 @@ class Location(QWidget):
         longitude_value_label: QLabel
         crosshair_button: ToolButton
 
-    def __init__(self, parent: QWidget | None = None, icon_path: str | None = None):
+    def __init__(
+        self: Self, parent: QWidget | None = None, icon_path: str | None = None
+    ) -> None:
         """Build a coordinate readout row with optional leading icon.
 
         Args:
@@ -463,32 +465,34 @@ class Location(QWidget):
         )
         self._finalize_ui_hooks()
 
-    def apply_row_icons(self, theme: Theme, lead: GenericIcons) -> None:
+    def apply_row_icons(self: Self, theme: Theme, lead: GenericIcons) -> None:
         """Update the coordinate row leading marker and crosshair for ``theme``."""
         if self._coordinate_lead_svg is not None:
-            self._coordinate_lead_svg.set_path(icon_qt_path_for_theme(theme, lead))
+            self._coordinate_lead_svg.set_path(
+                icon_qt_path_for_theme(theme, member=lead)
+            )
         self.ui.crosshair_button.apply_theme_icons(theme)
 
     @property
-    def crosshair_button(self) -> ToolButton:
+    def crosshair_button(self: Self) -> ToolButton:
         """Return the coordinate row recenter button."""
         return self.ui.crosshair_button
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the location widget."""
         self._set_alignment()
         self._set_size_policy()
         self._connect_signals()
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the location widget."""
         pass
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Centralize size policies for the location widget."""
         pass
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout and widget alignment for the location widget."""
         self.ui.latitude_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.latitude_widget.layout().setAlignment(
@@ -510,28 +514,28 @@ class Location(QWidget):
             self.ui.crosshair_button, Qt.AlignmentFlag.AlignCenter
         )
 
-    def set_coordinates(self, latitude: float, longitude: float) -> None:
+    def set_coordinates(self: Self, latitude: float, longitude: float) -> None:
         """Update coordinate value labels while preserving axis title labels."""
         self.set_latitude(latitude)
         self.set_longitude(longitude)
 
-    def set_latitude(self, latitude: float) -> None:
+    def set_latitude(self: Self, latitude: float) -> None:
         """Update the latitude value label only."""
         self.ui.latitude_value_label.setText(str(latitude))
 
-    def set_longitude(self, longitude: float) -> None:
+    def set_longitude(self: Self, longitude: float) -> None:
         """Update the longitude value label only."""
         self.ui.longitude_value_label.setText(str(longitude))
 
-    def clear_latitude(self) -> None:
+    def clear_latitude(self: Self) -> None:
         """Reset the latitude value label without touching the title."""
         self.ui.latitude_value_label.setText(self.texts.empty_value)
 
-    def clear_longitude(self) -> None:
+    def clear_longitude(self: Self) -> None:
         """Reset the longitude value label without touching the title."""
         self.ui.longitude_value_label.setText(self.texts.empty_value)
 
-    def clear_coordinates(self) -> None:
+    def clear_coordinates(self: Self) -> None:
         """Reset both coordinate value labels without touching the titles."""
         self.clear_latitude()
         self.clear_longitude()
@@ -560,7 +564,7 @@ class Coordinates(QFrame):
         spoofed_location_widget: Location
         play_button: ToolButton
 
-    def __init__(self, parent: QWidget = None):
+    def __init__(self: Self, parent: QWidget = None) -> None:
         """Build the coordinates bar with simulation state and play/pause control.
 
         Args:
@@ -644,7 +648,7 @@ class Coordinates(QFrame):
         )
         self._finalize_ui_hooks()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh coordinate controls and row icons for the active theme."""
         self.ui.simulation_state_off.apply_theme_icons(theme)
         self.ui.simulation_state_on.apply_theme_icons(theme)
@@ -657,35 +661,35 @@ class Coordinates(QFrame):
         )
 
     @property
-    def play_button(self) -> ToolButton:
+    def play_button(self: Self) -> ToolButton:
         """Return the simulation play/pause button."""
         return self.ui.play_button
 
     @property
-    def location_widget(self) -> Location:
+    def location_widget(self: Self) -> Location:
         """Return the real-location coordinate widget."""
         return self.ui.location_widget
 
     @property
-    def spoofed_location_widget(self) -> Location:
+    def spoofed_location_widget(self: Self) -> Location:
         """Return the simulated-location coordinate widget."""
         return self.ui.spoofed_location_widget
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the coordinates section."""
         self._set_alignment()
         self._set_size_policy()
         self._connect_signals()
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the coordinates section."""
         pass
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Centralize size policies for the coordinates section."""
         pass
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout alignment for the coordinates section."""
         self.layout().setAlignment(
             self.ui.simulation_state_container, Qt.AlignmentFlag.AlignCenter
@@ -698,15 +702,15 @@ class Coordinates(QFrame):
             self.ui.spoofed_location_widget, Qt.AlignmentFlag.AlignCenter
         )
 
-    def unlock_play_button(self) -> None:
+    def unlock_play_button(self: Self) -> None:
         """Unlock the play button."""
         self.ui.play_button.setEnabled(True)
 
-    def lock_play_button(self) -> None:
+    def lock_play_button(self: Self) -> None:
         """Lock the play button."""
         self.ui.play_button.setEnabled(False)
 
-    def set_simulation_state(self, state: bool) -> None:
+    def set_simulation_state(self: Self, *, state: bool) -> None:
         """Animate and reflect active vs inactive simulation in the UI.
 
         Args:
@@ -757,16 +761,16 @@ class Coordinates(QFrame):
         self._state_animation_group.start()
 
     @Slot()
-    def _on_play_button_clicked(self) -> None:
+    def _on_play_button_clicked(self: Self) -> None:
         """Handle the play button click."""
         if self.ui.play_button.property("toggle"):
             logger.info("Simulation pause requested")
             self.ui.play_button.setProperty("toggle", False)
-            self.set_simulation_state(False)
+            self.set_simulation_state(state=False)
         else:
             logger.info("Simulation start requested")
             self.ui.play_button.setProperty("toggle", True)
-            self.set_simulation_state(True)
+            self.set_simulation_state(state=True)
 
 
 class MapBlock(QWidget):
@@ -790,7 +794,7 @@ class MapBlock(QWidget):
         map_loading_placeholder: MapLoadingPlaceholder
         map_render_failed_placeholder: MapRenderFailedPlaceholder
 
-    def __init__(self, parent=None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Lay out placeholder, hidden canvas, and coordinates bar.
 
         Args:
@@ -858,17 +862,17 @@ class MapBlock(QWidget):
 
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the map view."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout alignment for the map view."""
         self.layout().setAlignment(self.ui.coordinates, Qt.AlignmentFlag.AlignCenter)
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Centralize size policies for the map view and its UI widgets (window resizing)."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.canvas.setSizePolicy(
@@ -881,7 +885,7 @@ class MapBlock(QWidget):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the map view and its UI widgets."""
         signals.UI.RunHelperAnimationRequested.connect(self._on_run_helper_animation)
         signals.UI.MapTabActivated.connect(self._on_run_helper_animation)
@@ -899,49 +903,49 @@ class MapBlock(QWidget):
         )
         signals.SIMULATION.SimulationDeleted.connect(self._on_simulation_deleted)
 
-    def is_canvas_visible(self) -> bool:
+    def is_canvas_visible(self: Self) -> bool:
         """Return whether the concrete map canvas is currently visible."""
         return self.ui.canvas.isVisible()
 
     @property
-    def legend(self) -> Legend:
+    def legend(self: Self) -> Legend:
         """Return the map legend widget."""
         return self.ui.legend
 
     @property
-    def canvas(self) -> Canvas:
+    def canvas(self: Self) -> Canvas:
         """Return the map canvas widget."""
         return self.ui.canvas
 
     @property
-    def coordinates(self) -> Coordinates:
+    def coordinates(self: Self) -> Coordinates:
         """Return the map coordinates widget."""
         return self.ui.coordinates
 
     @property
-    def placeholder(self) -> QStackedWidget:
+    def placeholder(self: Self) -> QStackedWidget:
         """Return the map placeholder widget."""
         return self.ui.placeholder
 
-    def show_device_required_placeholder(self) -> None:
+    def show_device_required_placeholder(self: Self) -> None:
         """Show the placeholder that asks the user to open the device list."""
         self.ui.placeholder.setCurrentWidget(self.ui.device_required_placeholder)
         self.ui.placeholder.setVisible(True)
         self.ui.canvas.setVisible(False)
 
-    def show_map_loading_placeholder(self) -> None:
+    def show_map_loading_placeholder(self: Self) -> None:
         """Show the placeholder used while the map is being generated."""
         self.ui.placeholder.setCurrentWidget(self.ui.map_loading_placeholder)
         self.ui.placeholder.setVisible(True)
         self.ui.canvas.setVisible(False)
 
-    def show_map_render_failed_placeholder(self) -> None:
+    def show_map_render_failed_placeholder(self: Self) -> None:
         """Show the placeholder used when map generation fails."""
         self.ui.placeholder.setCurrentWidget(self.ui.map_render_failed_placeholder)
         self.ui.placeholder.setVisible(True)
         self.ui.canvas.setVisible(False)
 
-    def show_map_canvas(self) -> None:
+    def show_map_canvas(self: Self) -> None:
         """Hide placeholders and show the rendered map canvas."""
         self.ui.placeholder.setVisible(False)
         self.ui.canvas.setVisible(True)
@@ -950,14 +954,16 @@ class MapBlock(QWidget):
         if layout is not None:
             layout.activate()
 
-    def _reset_to_device_required_placeholder(self) -> None:
+    def _reset_to_device_required_placeholder(self: Self) -> None:
         """Clear simulation tracking and show the device-selection placeholder."""
         self._pending_render_simulation_id = None
         self._active_simulation_id = None
         self.show_device_required_placeholder()
         self._on_run_helper_animation()
 
-    def _load_map_html_from_path(self, simulation_id: str, html_path: Path) -> None:
+    def _load_map_html_from_path(
+        self: Self, simulation_id: str, html_path: Path
+    ) -> None:
         """Load map HTML from a concrete on-disk path into the canvas."""
         if not html_path.is_file():
             logger.warning(
@@ -970,6 +976,7 @@ class MapBlock(QWidget):
         self.show_map_canvas()
 
         def _load_after_layout() -> None:
+            """Start WebEngine loading after the canvas has settled into its visible layout."""
             self.ui.canvas.load(load_url)
             logger.debug(
                 "Rendered map loaded into canvas",
@@ -979,7 +986,7 @@ class MapBlock(QWidget):
 
         QTimer.singleShot(0, _load_after_layout)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh theme-dependent icons for all map block children."""
         self.ui.legend.apply_theme_icons(theme)
         self.ui.device_required_placeholder.apply_theme_icons(theme)
@@ -991,7 +998,7 @@ class MapBlock(QWidget):
 
     @Slot(str, str, str)
     def _on_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Update placeholder after auth or device selection succeeds."""
         self._active_simulation_id = simulation_id
@@ -1001,12 +1008,12 @@ class MapBlock(QWidget):
         self.ui.coordinates.spoofed_location_widget.clear_coordinates()
         signals.UI.RenderMapRequested.emit(simulation_id)
 
-    def _is_stale_render_update(self, simulation_id: str) -> bool:
+    def _is_stale_render_update(self: Self, simulation_id: str) -> bool:
         """Return True when an async render completion no longer matches active state."""
         return self._pending_render_simulation_id != simulation_id
 
     @Slot(str, object)
-    def _on_map_rendered(self, simulation_id: str, html_path: Path) -> None:
+    def _on_map_rendered(self: Self, simulation_id: str, html_path: Path) -> None:
         """Load the map canvas after async rendering completes."""
         if self._is_stale_render_update(simulation_id):
             logger.debug(
@@ -1020,7 +1027,7 @@ class MapBlock(QWidget):
         self._load_map_html_from_path(simulation_id, html_path)
 
     @Slot(str, str)
-    def _on_map_render_failed(self, simulation_id: str, reason: str) -> None:
+    def _on_map_render_failed(self: Self, simulation_id: str, reason: str) -> None:
         """Show the render-failure placeholder when map generation fails."""
         if self._is_stale_render_update(simulation_id):
             logger.debug(
@@ -1041,7 +1048,7 @@ class MapBlock(QWidget):
 
     @Slot(object, str, object, float, float)
     def _on_map_marker_clicked(
-        self,
+        self: Self,
         position_m: int,
         line_code: str,
         line_troncon: int,
@@ -1061,7 +1068,7 @@ class MapBlock(QWidget):
 
     @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
-        self,
+        self: Self,
         simulation_id: str,
         position_m: int,
         line_code: str,
@@ -1088,23 +1095,25 @@ class MapBlock(QWidget):
         self.ui.coordinates.unlock_play_button()
 
     @Slot(str, str)
-    def _on_device_selection_failed(self, device_id: str, device_name: str) -> None:
+    def _on_device_selection_failed(
+        self: Self, device_id: str, device_name: str
+    ) -> None:
         """Pulse placeholder when device selection fails."""
         self._on_run_helper_animation()
 
     @Slot()
-    def _on_authentification_failed(self, *_args) -> None:
+    def _on_authentification_failed(self: Self) -> None:
         """Pulse placeholder when authentification fails."""
         self._on_run_helper_animation()
 
     @Slot(str)
-    def _on_active_device_cleared(self, device_id: str) -> None:
+    def _on_active_device_cleared(self: Self, device_id: str) -> None:
         """Reset the placeholder when the phone selection clears."""
         self._reset_to_device_required_placeholder()
         self.ui.coordinates.lock_play_button()
 
     @Slot(str)
-    def _on_simulation_deleted(self, simulation_id: str) -> None:
+    def _on_simulation_deleted(self: Self, simulation_id: str) -> None:
         """Reset placeholder when the active or pending simulation is deleted."""
         if (
             simulation_id != self._active_simulation_id
@@ -1115,13 +1124,13 @@ class MapBlock(QWidget):
         self.ui.coordinates.lock_play_button()
 
     @Slot()
-    def _on_run_helper_animation(self) -> None:
+    def _on_run_helper_animation(self: Self) -> None:
         """Run the placeholder helper animation."""
         if not self.ui.placeholder.isVisible():
             return  # Placeholder is not visible, no need to animate
         self._play_placeholder_helper_animation()
 
-    def _play_placeholder_helper_animation(self) -> None:
+    def _play_placeholder_helper_animation(self: Self) -> None:
         """
         Run a one-shot opacity pulse on the canvas placeholder. Help to draw attention of the user to the placeholder.
         """

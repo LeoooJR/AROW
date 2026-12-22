@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import (
@@ -46,7 +46,9 @@ class AdbBridgeMetadataRow(QWidget):
         key: QLabel
         value: QLabel
 
-    def __init__(self, key_text: str, value_text: str, parent: QWidget | None = None):
+    def __init__(
+        self: Self, key_text: str, value_text: str, parent: QWidget | None = None
+    ) -> None:
         """Build an ADB bridge key/value metadata row."""
         super().__init__(parent)
 
@@ -76,13 +78,13 @@ class AdbBridgeMetadataRow(QWidget):
         self.set_value_state("default")
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run final setup hooks for the metadata row."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for the row and its labels."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.key.setSizePolicy(
@@ -92,7 +94,7 @@ class AdbBridgeMetadataRow(QWidget):
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align the key left and the value right within the row."""
         self.layout().setAlignment(
             self.ui.key, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
@@ -101,19 +103,19 @@ class AdbBridgeMetadataRow(QWidget):
             self.ui.value, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect row signals; metadata rows are static labels."""
         pass
 
-    def set_key_text(self, text: str) -> None:
+    def set_key_text(self: Self, text: str) -> None:
         """Update the row key label."""
         self.ui.key.setText(text)
 
-    def set_value_text(self, text: str) -> None:
+    def set_value_text(self: Self, text: str) -> None:
         """Update the row value label."""
         self.ui.value.setText(text)
 
-    def set_value_state(self, state: str = "default") -> None:
+    def set_value_state(self: Self, state: str = "default") -> None:
         """Apply the ADB server-state styling token to the value label."""
         self.ui.value.setProperty("adb-server-state", state)
         self.ui.value.style().unpolish(self.ui.value)
@@ -121,7 +123,7 @@ class AdbBridgeMetadataRow(QWidget):
         self.ui.value.update()
 
     @property
-    def value_label(self) -> QLabel:
+    def value_label(self: Self) -> QLabel:
         """Return the row value label."""
         return self.ui.value
 
@@ -152,7 +154,7 @@ class BridgeStatusContent(QFrame, Block):
         devices_row: AdbBridgeMetadataRow
         helper_note: QLabel
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the inner ADB bridge status content with placeholder rows."""
         super().__init__(parent)
 
@@ -212,13 +214,13 @@ class BridgeStatusContent(QFrame, Block):
         self.set_server_state("running")
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run final setup hooks for the ADB bridge content."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for ADB bridge content rows."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.android_svg.setSizePolicy(
@@ -237,7 +239,7 @@ class BridgeStatusContent(QFrame, Block):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Center the Android icon and align helper text to the left."""
         self.layout().setAlignment(self.ui.android_svg, Qt.AlignmentFlag.AlignCenter)
         self.layout().setAlignment(
@@ -245,43 +247,43 @@ class BridgeStatusContent(QFrame, Block):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect content signals; ADB bridge content is updated by setters."""
         pass
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the Android icon for the active theme."""
         self.ui.android_svg.set_path(
-            icon_qt_path_for_theme(theme, OperatingSystemIcons.ANDROID)
+            icon_qt_path_for_theme(theme, member=OperatingSystemIcons.ANDROID)
         )
 
     @property
-    def status_row(self) -> AdbBridgeMetadataRow:
+    def status_row(self: Self) -> AdbBridgeMetadataRow:
         """Return the ADB server-state metadata row."""
         return self.ui.status_row
 
     @property
-    def version_row(self) -> AdbBridgeMetadataRow:
+    def version_row(self: Self) -> AdbBridgeMetadataRow:
         """Return the ADB version metadata row."""
         return self.ui.version_row
 
     @property
-    def daemon_row(self) -> AdbBridgeMetadataRow:
+    def daemon_row(self: Self) -> AdbBridgeMetadataRow:
         """Return the daemon metadata row."""
         return self.ui.daemon_row
 
     @property
-    def devices_row(self) -> AdbBridgeMetadataRow:
+    def devices_row(self: Self) -> AdbBridgeMetadataRow:
         """Return the connected-devices metadata row."""
         return self.ui.devices_row
 
     @property
-    def helper_note(self) -> QLabel:
+    def helper_note(self: Self) -> QLabel:
         """Return the ADB bridge helper note label."""
         return self.ui.helper_note
 
     def set_server_state(
-        self, state: ADB_SERVER_STATE, text: str | None = None
+        self: Self, state: ADB_SERVER_STATE, text: str | None = None
     ) -> None:
         """Update the server-state row text and styling state."""
         display_text = text if text is not None else state.capitalize()
@@ -289,7 +291,7 @@ class BridgeStatusContent(QFrame, Block):
         self.ui.status_row.set_value_state(state)
 
     def set_adb_values(
-        self,
+        self: Self,
         server_state: ADB_SERVER_STATE | None = None,
         server_state_text: str | None = None,
         adb_version: str | None = None,
@@ -343,7 +345,7 @@ class BridgeStatusCardBlock(QFrame, Block):
         indicator: ConditionIndicator
         wrapper: GridLayoutWrapper
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the grouped ADB bridge card with its status indicator."""
         super().__init__(parent)
         self.texts = BridgeStatusCardBlock.Text()
@@ -385,18 +387,18 @@ class BridgeStatusCardBlock(QFrame, Block):
         self._finalize_ui_hooks()
         self.set_placeholder_values()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for the ADB bridge card group box."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.group_box.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Keep the ADB bridge card wrapper anchored to the top."""
         self.layout().setAlignment(self.ui.wrapper, Qt.AlignmentFlag.AlignTop)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect card signals."""
         signals.ADB_SERVER.ADBServerStarted.connect(self._on_adb_server_started)
         signals.ADB_SERVER.ADBServerStopped.connect(self._on_adb_server_stopped)
@@ -404,16 +406,16 @@ class BridgeStatusCardBlock(QFrame, Block):
     ### Slots ###
 
     @Slot()
-    def _on_adb_server_started(self) -> None:
+    def _on_adb_server_started(self: Self) -> None:
         """Update bridge card when the ADB server starts."""
         self.set_adb_values(server_state="running", indicator_state="valid")
 
     @Slot()
-    def _on_adb_server_stopped(self) -> None:
+    def _on_adb_server_stopped(self: Self) -> None:
         """Update bridge card when the ADB server stops."""
         self.set_adb_values(server_state="stopped", indicator_state="error")
 
-    def set_placeholder_values(self) -> None:
+    def set_placeholder_values(self: Self) -> None:
         """Populate the card with generated placeholder ADB bridge values."""
         self.set_adb_values(
             server_state="running",
@@ -426,7 +428,7 @@ class BridgeStatusCardBlock(QFrame, Block):
         )
 
     def set_adb_values(
-        self,
+        self: Self,
         server_state: ADB_SERVER_STATE | None = None,
         server_state_text: str | None = None,
         adb_version: str | None = None,
@@ -447,17 +449,17 @@ class BridgeStatusCardBlock(QFrame, Block):
         if indicator_state is not None:
             self.ui.indicator.set_state(indicator_state)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh theme-dependent icons inside the ADB bridge card."""
         self.ui.content.apply_theme_icons(theme)
 
     @property
-    def content(self) -> BridgeStatusContent:
+    def content(self: Self) -> BridgeStatusContent:
         """Return the ADB bridge card content widget."""
         return self.ui.content
 
     @property
-    def indicator(self) -> ConditionIndicator:
+    def indicator(self: Self) -> ConditionIndicator:
         """Return the ADB bridge state indicator."""
         return self.ui.indicator
 

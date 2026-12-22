@@ -1,6 +1,8 @@
 import ipaddress
 import socket
 
+from logger import logger
+
 
 def is_non_loopback_ipv4(value: str) -> bool:
     """Return whether ``value`` is a valid non-loopback IPv4 address."""
@@ -17,8 +19,11 @@ def resolve_network_identity() -> tuple[str, bool]:
         ip = socket.gethostbyname(socket.gethostname())
         if is_non_loopback_ipv4(ip):
             return ip, True
-    except OSError:
-        pass
+    except OSError as error:
+        logger.debug(
+            "Hostname lookup failed while resolving host IPv4",
+            error_type=type(error).__name__,
+        )
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             # UDP connect selects a local route without sending application data.
@@ -26,8 +31,11 @@ def resolve_network_identity() -> tuple[str, bool]:
             ip = sock.getsockname()[0]
         if is_non_loopback_ipv4(ip):
             return ip, True
-    except OSError:
-        pass
+    except OSError as error:
+        logger.debug(
+            "UDP route lookup failed while resolving host IPv4",
+            error_type=type(error).__name__,
+        )
     return "127.0.0.1", False
 
 

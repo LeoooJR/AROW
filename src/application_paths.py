@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Final
+from typing import Final, Self
 
 from arow_contract.reference import DATABASE_DATA_REVISION, DATABASE_SCHEMA_VERSION
 from faker import Faker
@@ -55,7 +55,7 @@ class ApplicationPaths:
 
     @classmethod
     def from_environment(
-        cls,
+        cls: type[Self],
         *,
         platform: str | None = None,
         environment: Mapping[str, str] | None = None,
@@ -107,53 +107,53 @@ class ApplicationPaths:
         )
 
     @property
-    def logs_dir(self) -> Path:
+    def logs_dir(self: Self) -> Path:
         """Directory containing user activity and low-level application logs."""
         return self.application_dir / "logs"
 
-    def activity_log_file(self, *, now: datetime | None = None) -> Path:
+    def activity_log_file(self: Self, *, now: datetime | None = None) -> Path:
         """Dated user-facing activity log file."""
         day_stamp = (now or datetime.now()).strftime("%Y%m%d")
         return self.logs_dir / f"activity_{day_stamp}.log"
 
-    def application_log_file(self, *, run_identifier: str | None = None) -> Path:
+    def application_log_file(self: Self, *, run_identifier: str | None = None) -> Path:
         """UUID4-named low-level log file for one process run."""
         identifier = run_identifier or _application_log_faker.uuid4()
         return self.logs_dir / f"{identifier}.log"
 
     @property
-    def install_identity_file(self) -> Path:
+    def install_identity_file(self: Self) -> Path:
         """Persisted per-install host identity token."""
         return self.application_dir / "install_identity"
 
     @property
-    def simulations_dir(self) -> Path:
+    def simulations_dir(self: Self) -> Path:
         """Root directory for persisted simulations."""
         directory = "mock-simulations" if self.mock_simulations else "simulations"
         return self.application_dir / directory
 
     @property
-    def simulation_index_file(self) -> Path:
+    def simulation_index_file(self: Self) -> Path:
         """Persisted simulation repository index."""
         return self.simulations_dir / "index.json"
 
-    def simulation_dir(self, simulation_id: str) -> Path:
+    def simulation_dir(self: Self, simulation_id: str) -> Path:
         """Directory containing one simulation's artifacts."""
         return self.simulations_dir / simulation_id
 
-    def simulation_metadata_file(self, simulation_id: str) -> Path:
+    def simulation_metadata_file(self: Self, simulation_id: str) -> Path:
         """Metadata file for one persisted simulation."""
         return self.simulation_dir(simulation_id) / "simulation.json"
 
-    def simulation_log_file(self, simulation_id: str) -> Path:
+    def simulation_log_file(self: Self, simulation_id: str) -> Path:
         """Log file for one persisted simulation."""
         return self.simulation_dir(simulation_id) / f"{simulation_id}.log"
 
-    def simulation_map_dir(self, simulation_id: str) -> Path:
+    def simulation_map_dir(self: Self, simulation_id: str) -> Path:
         """Directory containing one simulation's rendered map."""
         return self.simulation_dir(simulation_id) / "map"
 
-    def simulation_map_file(self, simulation_id: str) -> Path:
+    def simulation_map_file(self: Self, simulation_id: str) -> Path:
         """Rendered HTML map file for one simulation."""
         return (
             self.simulation_map_dir(simulation_id)
@@ -161,12 +161,12 @@ class ApplicationPaths:
         )
 
     @property
-    def assets_dir(self) -> Path:
+    def assets_dir(self: Self) -> Path:
         """Root directory for application-bundled assets."""
         return self.source_dir / "assets"
 
     @property
-    def adb_binary(self) -> Path:
+    def adb_binary(self: Self) -> Path:
         """Bundled ADB executable for the configured operating system."""
         platform_parts = {
             "darwin": ("macos", "adb"),
@@ -182,25 +182,25 @@ class ApplicationPaths:
         return self.assets_dir / platform_folder / "platform-tools" / binary_name
 
     @property
-    def mock_adb_binary(self) -> Path:
+    def mock_adb_binary(self: Self) -> Path:
         """Synthetic binary path used by the mock ADB runtime."""
         return Path("/mock/adb")
 
     @property
-    def geo_datasets_dir(self) -> Path:
+    def geo_datasets_dir(self: Self) -> Path:
         """Directory containing bundled geospatial datasets."""
         return self.source_dir / "core" / "geo" / "statics"
 
-    def geo_dataset_file(self, filename: str) -> Path:
+    def geo_dataset_file(self: Self, filename: str) -> Path:
         """Path to one bundled geospatial dataset."""
         return self.geo_datasets_dir / filename
 
     @property
-    def geo_icons_dir(self) -> Path:
+    def geo_icons_dir(self: Self) -> Path:
         """Directory containing bundled map icon assets."""
         return self.source_dir / "core" / "geo" / "assets"
 
-    def geo_icon_file(self, filename: str) -> Path:
+    def geo_icon_file(self: Self, filename: str) -> Path:
         """Path to one bundled map icon."""
         return self.geo_icons_dir / filename
 

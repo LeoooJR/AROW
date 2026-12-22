@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Final
+from typing import Final, Self
 
 from loguru import logger
 from PySide6.QtGui import QFontDatabase
@@ -66,7 +66,7 @@ class StaticFonts:
     directories: tuple[Path, ...]
 
     @classmethod
-    def discover(cls, base: Path | None = None) -> StaticFonts:
+    def discover(cls: type[Self], base: Path | None = None) -> StaticFonts:
         """Collect ``family/static`` directories under the bundled fonts root."""
         root: Path = base if base is not None else _FONTS_BASE
         dirs: list[Path] = []
@@ -77,7 +77,7 @@ class StaticFonts:
                     dirs.append(static_sub)
         return cls(directories=tuple(dirs))
 
-    def iter_ttf_paths(self) -> list[Path]:
+    def iter_ttf_paths(self: Self) -> list[Path]:
         """All bundled static ``.ttf`` paths in deterministic order."""
         paths: list[Path] = []
         for directory in self.directories:

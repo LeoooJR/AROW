@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -40,17 +41,12 @@ def test_init_loads_last_active_device_id_from_index(tmp_path: Path) -> None:
     save_dir = tmp_path / "simulations"
     save_dir.mkdir(parents=True)
     index_path = save_dir / INDEX_FILENAME
-    index_path.write_text(
-        json.dumps(
-            {
-                "schema_version": SIMULATION_REPOSITORY_SCHEMA_VERSION,
-                "simulations": [],
-                "last_active_device_id": "device-1",
-            }
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    payload = {
+        "schema_version": SIMULATION_REPOSITORY_SCHEMA_VERSION,
+        "simulations": [],
+        "last_active_device_id": "device-1",
+    }
+    index_path.write_text(f"{json.dumps(payload)}\n", encoding="utf-8")
 
     repository = SimulationRepository(save_dir)
 
@@ -85,16 +81,11 @@ def test_init_preserves_existing_index(tmp_path: Path) -> None:
     save_dir = tmp_path / "simulations"
     save_dir.mkdir(parents=True)
     index_path = save_dir / INDEX_FILENAME
-    index_path.write_text(
-        json.dumps(
-            {
-                "schema_version": SIMULATION_REPOSITORY_SCHEMA_VERSION,
-                "simulations": ["sim-1"],
-            }
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    payload = {
+        "schema_version": SIMULATION_REPOSITORY_SCHEMA_VERSION,
+        "simulations": ["sim-1"],
+    }
+    index_path.write_text(f"{json.dumps(payload)}\n", encoding="utf-8")
 
     repository = SimulationRepository(save_dir)
 
@@ -171,7 +162,7 @@ def test_simulation_from_payload_rebuilds_fields(tmp_path: Path) -> None:
         active=True,
     )
     payload = simulation.serialize(simulation_dir, json_compatible=True)
-    restored = Simulation.deserialize(payload, simulation_dir)
+    restored = Simulation.deserialize(payload, simulation_dir=simulation_dir)
 
     assert restored.id == "sim-1"
     assert restored.device is not None
@@ -197,7 +188,7 @@ def test_simulation_deserialize_ignores_legacy_device_timestamp(tmp_path: Path) 
     device_payload["state"] = "offline"
     device_payload["last_communication"] = "2025-06-15T10:30:00"
 
-    restored = Simulation.deserialize(payload, simulation_dir)
+    restored = Simulation.deserialize(payload, simulation_dir=simulation_dir)
 
     assert restored.device is not None
     assert restored.device.connections[0].id == "device-1"
@@ -221,7 +212,7 @@ def test_simulation_payload_round_trips_external_artifact_paths(
     )
 
     payload = simulation.serialize(simulation_dir, json_compatible=True)
-    restored = Simulation.deserialize(payload, simulation_dir)
+    restored = Simulation.deserialize(payload, simulation_dir=simulation_dir)
 
     assert payload["map_file"] == str(map_file)
     assert payload["log_file"] == str(log_file)
@@ -455,7 +446,12 @@ def test_failed_new_save_keeps_committed_simulations_and_index(
     repository.add(existing)
     committed_index = repository.index_file.read_bytes()
 
-    def fail_index(self: SimulationDiskStore, *args: object) -> Path:
+    def fail_index(
+        store: SimulationDiskStore,
+        simulation_ids: Iterable[str],
+        last_active_device_id: str | None,
+    ) -> Path:
+        """Simulate a locked index after a candidate save starts writing."""
         raise PermissionError("locked")
 
     monkeypatch.setattr(SimulationDiskStore, "write_index", fail_index)
@@ -481,7 +477,7 @@ def test_load_all_for_devices_deletes_invalid_persisted_simulation(
     metadata_path = repository.simulation_metadata_file("sim-1")
     payload = json.loads(metadata_path.read_text(encoding="utf-8"))
     payload["schema_version"] = 999
-    metadata_path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    metadata_path.write_text(f"{json.dumps(payload)}\n", encoding="utf-8")
 
     loaded_repository = SimulationRepository(save_dir)
     paired_devices = PhoneRepository()
@@ -507,7 +503,7 @@ def test_load_all_for_devices_deletes_simulation_with_missing_location_payload(
     metadata_path = repository.simulation_metadata_file("sim-1")
     payload = json.loads(metadata_path.read_text(encoding="utf-8"))
     payload.pop("real_location")
-    metadata_path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    metadata_path.write_text(f"{json.dumps(payload)}\n", encoding="utf-8")
 
     loaded_repository = SimulationRepository(save_dir)
     paired_devices = PhoneRepository()
@@ -533,7 +529,7 @@ def test_load_all_for_devices_deletes_simulation_without_persisted_device(
     metadata_path = repository.simulation_metadata_file("sim-1")
     payload = json.loads(metadata_path.read_text(encoding="utf-8"))
     payload["device"] = None
-    metadata_path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    metadata_path.write_text(f"{json.dumps(payload)}\n", encoding="utf-8")
 
     loaded_repository = SimulationRepository(save_dir)
     paired_devices = PhoneRepository()
@@ -644,4 +640,4 @@ def test_json_files_use_atomic_suffix_pattern(
 
     target = repository.save_dir / relative_path
     assert target.is_file()
-    assert not target.with_suffix(target.suffix + ".tmp").exists()
+    assert not target.with_suffix(f"{target.suffix}.tmp").exists()

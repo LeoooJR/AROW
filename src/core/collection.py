@@ -1,5 +1,5 @@
 from abc import ABC
-from typing import Generic, Iterator, Protocol, TypeVar
+from typing import Generic, Iterator, Protocol, Self, TypeVar
 
 from loguru import logger
 
@@ -8,7 +8,7 @@ class Identifiable(Protocol):
     """Objects stored in a repository must expose a stable string id."""
 
     @property
-    def id(self) -> str:
+    def id(self: Self) -> str:
         """Return the stable identifier used as the repository key."""
         ...
 
@@ -19,15 +19,15 @@ RepositoryObject = TypeVar("RepositoryObject", bound=Identifiable)
 class Repository(ABC, Generic[RepositoryObject]):
     """Repository for the collection."""
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         """Initialize an empty repository keyed by object identifier."""
         self._repository: dict[str, RepositoryObject] = dict()
 
-    def get(self, id: str) -> RepositoryObject | None:
+    def get(self: Self, id: str) -> RepositoryObject | None:
         """Get the item for the repository."""
         return self._repository.get(id, None)
 
-    def add(self, item: RepositoryObject) -> bool:
+    def add(self: Self, item: RepositoryObject) -> bool:
         """Add an item to the repository.
 
         Args:
@@ -50,7 +50,7 @@ class Repository(ABC, Generic[RepositoryObject]):
         )
         return True
 
-    def add_all(self, items: list[RepositoryObject]) -> bool:
+    def add_all(self: Self, items: list[RepositoryObject]) -> bool:
         """Add items in order without rolling back earlier insertions.
 
         Args:
@@ -76,7 +76,7 @@ class Repository(ABC, Generic[RepositoryObject]):
         )
         return added_count > 0
 
-    def remove(self, item: RepositoryObject) -> bool:
+    def remove(self: Self, item: RepositoryObject) -> bool:
         """Remove the exact owned instance from the repository.
 
         Args:
@@ -104,7 +104,7 @@ class Repository(ABC, Generic[RepositoryObject]):
         )
         return True
 
-    def clear(self) -> bool:
+    def clear(self: Self) -> bool:
         """Clear the in-memory collection.
 
         Returns:
@@ -119,14 +119,14 @@ class Repository(ABC, Generic[RepositoryObject]):
         )
         return changed
 
-    def __len__(self) -> int:
+    def __len__(self: Self) -> int:
         """Get the number of items in the repository."""
         return len(self._repository)
 
-    def __iter__(self) -> Iterator[RepositoryObject]:
+    def __iter__(self: Self) -> Iterator[RepositoryObject]:
         """Iterate over the items in the repository."""
         return iter(self._repository.values())
 
-    def __contains__(self, item: RepositoryObject) -> bool:
+    def __contains__(self: Self, item: RepositoryObject) -> bool:
         """Return whether ``item`` is the exact instance stored for its id."""
         return self._repository.get(item.id) is item

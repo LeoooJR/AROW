@@ -11,7 +11,7 @@ from concurrent.futures import (
 )
 from dataclasses import dataclass, field
 from threading import Lock, Timer
-from typing import Any, Callable, ClassVar, Literal, Optional
+from typing import Any, Callable, ClassVar, Literal, Optional, Self
 
 from loguru import logger
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
@@ -113,19 +113,19 @@ class CancelToken:
 
     __slots__ = ("_cancelled",)
 
-    def __init__(self):
+    def __init__(self: Self) -> None:
         """Initialize an active cancellation token."""
         self._cancelled: bool = False
 
-    def cancel(self) -> None:
+    def cancel(self: Self) -> None:
         """Mark the associated job as cancelled."""
         self._cancelled = True
 
-    def is_cancelled(self) -> bool:
+    def is_cancelled(self: Self) -> bool:
         """Return whether cancellation has been requested."""
         return self._cancelled
 
-    def throw_if_cancelled(self) -> None:
+    def throw_if_cancelled(self: Self) -> None:
         """Raise when cancellation has been requested.
 
         Raises:
@@ -180,7 +180,8 @@ class JobSpecification:
         default=None,
     )
 
-    def __post_init__(self) -> None:
+    def __post_init__(self: Self) -> None:
+        """Reject timeouts that cannot reliably constrain a running job."""
         if self.timeout is not None and (
             not math.isfinite(self.timeout) or self.timeout <= 0
         ):
@@ -266,6 +267,7 @@ def _observe_future(
     timeout = job.timeout
 
     def _claim_terminal() -> bool:
+        """Ensure completion and timeout cannot both publish a result for the same attempt."""
         nonlocal terminal_emitted
         with state_lock:
             if terminal_emitted:
@@ -277,6 +279,7 @@ def _observe_future(
         return True
 
     def _on_done(completed_future: Future[Any]) -> None:
+        """Translate executor completion into a proposal for the runner's main thread."""
         if not _claim_terminal():
             logger.debug(
                 "Late async job result discarded",
@@ -314,6 +317,7 @@ def _observe_future(
         propose_terminal(job_id, _CompletedProposal(result))
 
     def _on_timeout() -> None:
+        """Claim the terminal result before reporting a timed-out attempt."""
         if timeout is None:
             return
         if not _claim_terminal():
@@ -363,7 +367,8 @@ class _ExecutorPool:
     _display_name: ClassVar[str]
     _pool_name: ClassVar[str]
 
-    def __init__(self, max_workers: Optional[int] = None) -> None:
+    def __init__(self: Self, max_workers: Optional[int] = None) -> None:
+        """Store executor capacity so each pool can initialize its worker resources lazily."""
         self._max_workers = max_workers
         try:
             self._executor = self._create_executor(max_workers)
@@ -380,11 +385,12 @@ class _ExecutorPool:
             max_workers=max_workers,
         )
 
-    def _create_executor(self, max_workers: int | None) -> Executor:
+    def _create_executor(self: Self, max_workers: int | None) -> Executor:
+        """Supply the executor appropriate to the pool's worker isolation model."""
         raise NotImplementedError
 
     def submit(
-        self,
+        self: Self,
         job_id: str,
         job: JobSpecification,
         cancel_token: CancelToken,
@@ -414,7 +420,7 @@ class _ExecutorPool:
         )
         return fut
 
-    def shutdown(self) -> None:
+    def shutdown(self: Self) -> None:
         """Request non-blocking executor shutdown and cancel queued work."""
         logger.debug(
             f"{self._display_name} pool shutdown requested",
@@ -436,7 +442,8 @@ class ProcessPool(_ExecutorPool):
     _display_name = "Process"
     _pool_name = "process"
 
-    def _create_executor(self, max_workers: int | None) -> Executor:
+    def _create_executor(self: Self, max_workers: int | None) -> Executor:
+        """Supply the executor appropriate to the pool's worker isolation model."""
         worker_log_path = resolve_worker_application_log_file_path(process_id="{pid}")
         logger.debug(
             "Opening process pool",
@@ -456,7 +463,8 @@ class ThreadPool(_ExecutorPool):
     _display_name = "Thread"
     _pool_name = "thread"
 
-    def _create_executor(self, max_workers: int | None) -> Executor:
+    def _create_executor(self: Self, max_workers: int | None) -> Executor:
+        """Supply the executor appropriate to the pool's worker isolation model."""
         return ThreadPoolExecutor(max_workers=max_workers)
 
 
@@ -480,7 +488,7 @@ class AsyncRunner(QObject):
     _progress_ready = Signal(str, ProgressEvent)
     _terminal_ready = Signal(str, object)
 
-    def __init__(self, parent: Optional[QObject] = None) -> None:
+    def __init__(self: Self, parent: Optional[QObject] = None) -> None:
         """Initialize worker pools, runner signals, and active-job tracking.
 
         Args:
@@ -528,11 +536,11 @@ class AsyncRunner(QObject):
         )
 
     @property
-    def signals(self) -> RunnerSignals:
+    def signals(self: Self) -> RunnerSignals:
         """Expose runner-level signals for connections."""
         return self._signals
 
-    def submit(self, job: JobSpecification) -> JobHandler | None:
+    def submit(self: Self, job: JobSpecification) -> JobHandler | None:
         """Validate, register, and dispatch a job, or return ``None`` if skipped."""
         if job.fn is None:
             raise ValueError("JobSpecification.fn must be set (callable)")
@@ -546,7 +554,7 @@ class AsyncRunner(QObject):
         self._dispatch(job.type, job, job_handler)
         return job_handler
 
-    def _passes_preflight(self, job: JobSpecification) -> bool:
+    def _passes_preflight(self: Self, job: JobSpecification) -> bool:
         """Return whether submission may proceed, logging an expected skip."""
         if job.preflight is None or job.preflight():
             return True
@@ -559,7 +567,7 @@ class AsyncRunner(QObject):
         )
         return False
 
-    def _register_job(self, job: JobSpecification) -> JobHandler | None:
+    def _register_job(self: Self, job: JobSpecification) -> JobHandler | None:
         """Create a handle and reserve its active/coalescing state."""
         job_handler = JobHandler(
             job_id=uuid.uuid4().hex,
@@ -576,7 +584,7 @@ class AsyncRunner(QObject):
         return job_handler
 
     def _reserve_coalescing_slot(
-        self, job: JobSpecification, job_handler: JobHandler
+        self: Self, job: JobSpecification, job_handler: JobHandler
     ) -> bool:
         """Apply at-most-once or latest-wins policy for a keyed job."""
         key = job.coalesce_key
@@ -613,7 +621,7 @@ class AsyncRunner(QObject):
         return True
 
     def _dispatch(
-        self,
+        self: Self,
         job_type: jobtype,
         job: JobSpecification,
         job_handler: JobHandler,
@@ -638,20 +646,22 @@ class AsyncRunner(QObject):
         if active_job is not None:
             active_job.future = future
 
-    def _marshal_progress(self, job_id: str, progress: ProgressEvent) -> None:
+    def _marshal_progress(self: Self, job_id: str, progress: ProgressEvent) -> None:
+        """Move worker progress onto the runner's Qt thread."""
         self._progress_ready.emit(job_id, progress)
 
-    def _marshal_terminal(self, job_id: str, proposal: _TerminalProposal) -> None:
+    def _marshal_terminal(self: Self, job_id: str, proposal: _TerminalProposal) -> None:
+        """Move terminal proposals onto the Qt thread for state reconciliation."""
         self._terminal_ready.emit(job_id, proposal)
 
-    def shutdown(self) -> None:
+    def shutdown(self: Self) -> None:
         """Shutdown process and thread pools."""
         logger.info("Async runner shutdown started")
         self._process_pool.shutdown()
         self._thread_pool.shutdown()
 
     def cancel_active(
-        self,
+        self: Self,
         *,
         excluding_names: Collection[str] = (),
     ) -> None:
@@ -661,7 +671,7 @@ class AsyncRunner(QObject):
             if active_job.handle.name not in excluded:
                 self.cancel(active_job.handle.job_id)
 
-    def request_drain(self, timeout: float | None) -> DrainHandle:
+    def request_drain(self: Self, timeout: float | None) -> DrainHandle:
         """Observe runner quiescence without nesting or blocking the Qt event loop."""
         if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
             raise ValueError(
@@ -685,11 +695,11 @@ class AsyncRunner(QObject):
         QTimer.singleShot(0, self._evaluate_drains)
         return handle
 
-    def is_active(self, handle: JobHandler) -> bool:
+    def is_active(self: Self, handle: JobHandler) -> bool:
         """Return whether *handle* still represents an active runner job."""
         return handle.job_id in self._active_jobs
 
-    def cancel(self, job_id: str) -> None:
+    def cancel(self: Self, job_id: str) -> None:
         """Promptly commit cancellation and discard any eventual worker outcome."""
         active_job = self._active_jobs.get(job_id)
         if active_job is not None:
@@ -710,21 +720,21 @@ class AsyncRunner(QObject):
                 job_id=job_id,
             )
 
-    def bind_handle_signals(self, handle: JobHandler) -> JobHandlerSignals:
+    def bind_handle_signals(self: Self, handle: JobHandler) -> JobHandlerSignals:
         """
         Return per-job signals for this handle. Use in controller:
         hs = runner.bind_handle_signals(handle); hs.Completed.connect(...)
         """
         return self._active_jobs[handle.job_id].signals
 
-    def _emit_progress_safe(self, job_id: str, evt: ProgressEvent) -> None:
+    def _emit_progress_safe(self: Self, job_id: str, evt: ProgressEvent) -> None:
         """Emit progress on main thread (runner + handle signals)."""
         self._signals.Progress.emit(job_id, evt)
         active_job = self._active_jobs.get(job_id)
         if active_job is not None:
             active_job.signals.Progress.emit(evt)
 
-    def _commit_terminal(self, job_id: str, proposal: _TerminalProposal) -> None:
+    def _commit_terminal(self: Self, job_id: str, proposal: _TerminalProposal) -> None:
         """Commit one terminal outcome using the latest main-thread job state."""
         active_job = self._active_jobs.get(job_id)
         if active_job is None:
@@ -780,7 +790,7 @@ class AsyncRunner(QObject):
         # quiescence on the next Qt turn so those jobs join the same drain.
         QTimer.singleShot(0, self._evaluate_drains)
 
-    def _cleanup(self, handle: JobHandler) -> None:
+    def _cleanup(self: Self, handle: JobHandler) -> None:
         """Remove a terminal job and its current coalescing entry."""
         job_id = handle.job_id
         self._active_jobs.pop(job_id, None)
@@ -794,21 +804,20 @@ class AsyncRunner(QObject):
             del self._coalesce_latest[key]
         logger.debug("Async job history cleared", job_id=job_id)
 
-    def _evaluate_drains(self) -> None:
+    def _evaluate_drains(self: Self) -> None:
         """Complete pending drains once no registered job remains active."""
         if self._active_jobs:
             return
         for drain_id in tuple(self._drains):
             state = self._drains.pop(drain_id, None)
-            if state is None:
-                continue
-            handle, timer = state
-            if timer is not None:
-                timer.stop()
-            logger.debug("Async runner drained", drain_id=drain_id)
-            handle.Drained.emit()
+            if state is not None:
+                handle, timer = state
+                if timer is not None:
+                    timer.stop()
+                logger.debug("Async runner drained", drain_id=drain_id)
+                handle.Drained.emit()
 
-    def _timeout_drain(self, drain_id: str) -> None:
+    def _timeout_drain(self: Self, drain_id: str) -> None:
         """Fail one pending drain without mutating the jobs it observes."""
         state = self._drains.pop(drain_id, None)
         if state is None:

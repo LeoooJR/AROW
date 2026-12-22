@@ -39,7 +39,8 @@ def _phone(
     )
 
 
-def _repository(*phones: Phone) -> PhoneRepository:
+def _repository(phones: tuple[Phone, ...] = ()) -> PhoneRepository:
+    """Start reconciliation with known owners already registered."""
     repository = PhoneRepository()
     repository.add_all(list(phones))
     return repository
@@ -66,7 +67,7 @@ def test_simultaneous_usb_and_wifi_group_into_one_physical_phone() -> None:
 
 def test_same_snapshot_is_independent_of_repository_history() -> None:
     paired = _phone("usb-1", serial="SERIAL-1")
-    repository = _repository(paired)
+    repository = _repository((paired,))
     usb = _phone("usb-1", serial="SERIAL-1")
     wifi = _phone("wifi-1", serial="SERIAL-1", kind="wifi")
 
@@ -82,7 +83,7 @@ def test_missing_connection_is_pruned_but_phone_instance_survives() -> None:
     paired.add_connection(
         AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
     )
-    repository = _repository(paired)
+    repository = _repository((paired,))
 
     result = ReconciliationEngine().reconcile(
         repository, [_phone("usb-1", serial="SERIAL-1")]
@@ -95,7 +96,7 @@ def test_missing_connection_is_pruned_but_phone_instance_survives() -> None:
 
 def test_absent_phone_is_removed_by_physical_identity() -> None:
     paired = _phone("usb-1", serial="SERIAL-1")
-    repository = _repository(paired)
+    repository = _repository((paired,))
 
     result = ReconciliationEngine().reconcile(repository, [])
 
@@ -108,7 +109,7 @@ def test_active_timestamp_advances_and_inactive_preserves() -> None:
     earlier = datetime.datetime(2025, 6, 15, 10, 30)
     later = datetime.datetime(2025, 6, 15, 10, 31)
     paired = _phone("usb-1", serial="SERIAL-1", at=earlier)
-    repository = _repository(paired)
+    repository = _repository((paired,))
 
     active_result = ReconciliationEngine().reconcile(
         repository, [_phone("usb-1", serial="SERIAL-1", at=later)]
@@ -126,7 +127,7 @@ def test_active_timestamp_advances_and_inactive_preserves() -> None:
 def test_provisional_identity_promotes_and_reports_rebinding() -> None:
     paired = _phone("usb-1")
     old_identity = paired.identity.value
-    repository = _repository(paired)
+    repository = _repository((paired,))
 
     result = ReconciliationEngine().reconcile(
         repository, [_phone("usb-1", serial="SERIAL-1")]
@@ -141,7 +142,7 @@ def test_provisional_identity_promotes_and_reports_rebinding() -> None:
 def test_identity_promotion_merges_usb_and_wifi_into_canonical_phone() -> None:
     paired = _phone("usb-1")
     old_identity = paired.identity.value
-    repository = _repository(paired)
+    repository = _repository((paired,))
     usb = _phone("usb-1", serial="SERIAL-1")
     wifi = _phone("wifi-1", serial="SERIAL-1", kind="wifi")
 
@@ -158,13 +159,13 @@ def test_identity_promotion_merges_usb_and_wifi_into_canonical_phone() -> None:
 
 
 @pytest.mark.parametrize("reverse", [False, True])
-def test_mixed_tier_one_and_owned_endpoint_form_one_snapshot(reverse: bool) -> None:
+def test_mixed_tier_one_and_owned_endpoint_form_one_snapshot(*, reverse: bool) -> None:
     """Missing serial on an owned endpoint cannot split its known handset."""
     paired = _phone("usb-1", serial="SERIAL-1")
     paired.add_connection(
         AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
     )
-    repository = _repository(paired)
+    repository = _repository((paired,))
     usb = _phone("usb-1", serial="SERIAL-1")
     wifi = _phone("wifi-1", kind="wifi")
     observations = [wifi, usb] if reverse else [usb, wifi]
@@ -187,7 +188,7 @@ def test_provisional_owner_bridges_tier_one_and_unknown_endpoints() -> None:
         AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
     )
     old_id = paired.id
-    repository = _repository(paired)
+    repository = _repository((paired,))
 
     report = ReconciliationEngine().reconcile(
         repository,
@@ -208,11 +209,11 @@ def test_provisional_owner_bridges_tier_one_and_unknown_endpoints() -> None:
 
 
 @pytest.mark.parametrize("reverse", [False, True])
-def test_shared_serial_consolidates_two_provisional_owners(reverse: bool) -> None:
+def test_shared_serial_consolidates_two_provisional_owners(*, reverse: bool) -> None:
     """All endpoint owners join one validated Tier-1 physical-phone group."""
     usb = _phone("usb-1")
     wifi = _phone("wifi-1", kind="wifi")
-    repository = _repository(usb, wifi)
+    repository = _repository((usb, wifi))
     usb_id, wifi_id = usb.id, wifi.id
     observations = [
         _phone("usb-1", serial="SERIAL-1"),
@@ -242,7 +243,7 @@ def test_keyless_owned_endpoint_joins_multi_owner_tier_one_group() -> None:
     first = _phone("usb-1")
     first.add_connection(AdbConnection.observed("wifi-1", state="device"))
     second = _phone("wifi-2", kind="wifi")
-    repository = _repository(first, second)
+    repository = _repository((first, second))
     previous_id = first.id
     second_id = second.id
 
@@ -271,7 +272,7 @@ def test_consolidation_preserves_absorbed_inactive_timestamp() -> None:
     earlier = datetime.datetime(2025, 6, 15, 10, 30)
     first = _phone("usb-1", at=earlier)
     second = _phone("wifi-1", kind="wifi", at=earlier)
-    repository = _repository(first, second)
+    repository = _repository((first, second))
 
     ReconciliationEngine().reconcile(
         repository,
@@ -291,7 +292,7 @@ def test_established_tier_one_owner_survives_provisional_absorption() -> None:
     """An established identity outranks selected provisional ownership."""
     provisional = _phone("usb-1")
     established = _phone("wifi-1", serial="SERIAL-1", kind="wifi")
-    repository = _repository(provisional, established)
+    repository = _repository((provisional, established))
     provisional_id = provisional.id
 
     report = ReconciliationEngine().reconcile(
@@ -312,7 +313,7 @@ def test_selected_provisional_owner_survives_over_usb_owner() -> None:
     """Selection precedes transport preference among provisional owners."""
     usb = _phone("usb-1")
     wifi = _phone("wifi-1", kind="wifi")
-    repository = _repository(usb, wifi)
+    repository = _repository((usb, wifi))
     repository.working_device = wifi
     usb_id = usb.id
 
@@ -333,7 +334,7 @@ def test_multiple_provisional_owners_without_tier_one_cannot_merge() -> None:
     """A raw observation spanning owners needs physical evidence to merge."""
     first = _phone("usb-1")
     second = _phone("wifi-1", kind="wifi")
-    repository = _repository(first, second)
+    repository = _repository((first, second))
     observation = _phone("usb-1")
     observation.add_connection(
         AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
@@ -350,7 +351,7 @@ def test_conflicting_serial_after_valid_row_aborts_two_owner_merge() -> None:
     first = _phone("usb-1")
     first.add_connection(AdbConnection.observed("wifi-2", state="device"))
     second = _phone("wifi-1", kind="wifi")
-    repository = _repository(first, second)
+    repository = _repository((first, second))
     originals = [(phone, phone.serialize()) for phone in repository]
     valid = _phone("new-1", serial="NEW-1")
 
@@ -373,7 +374,7 @@ def test_conflicting_serial_after_valid_row_aborts_two_owner_merge() -> None:
 def test_one_multi_endpoint_observation_keeps_its_owned_connection() -> None:
     """A grouped observation cannot claim its canonical phone twice."""
     paired = _phone("usb-1", serial="SERIAL-1")
-    repository = _repository(paired)
+    repository = _repository((paired,))
     observed = _phone("usb-1", serial="SERIAL-1")
     observed.add_connection(
         AdbConnection.observed("wifi-1", state="device", connectivity_type="wifi")
@@ -391,7 +392,7 @@ def test_multi_endpoint_observation_cannot_join_two_owners() -> None:
     """A single raw aggregate with endpoints owned by two phones is invalid."""
     first = _phone("usb-1", serial="SERIAL-1")
     second = _phone("usb-2", serial="SERIAL-2")
-    repository = _repository(first, second)
+    repository = _repository((first, second))
     observed = _phone("usb-1")
     observed.add_connection(AdbConnection.observed("usb-2", state="device"))
     valid = _phone("new-1", serial="NEW-1")
@@ -407,7 +408,7 @@ def test_multi_endpoint_observation_cannot_join_two_owners() -> None:
 def test_conflicting_evidence_aborts_before_any_mutation(conflict: str) -> None:
     """A later conflict cannot partially apply an earlier valid observation."""
     paired = _phone("usb-1", serial="SERIAL-1" if conflict != "two_keys" else "")
-    repository = _repository(paired)
+    repository = _repository((paired,))
     conflicting = _phone("usb-1", serial="SERIAL-2")
     if conflict == "two_owners":
         other = _phone("usb-2", serial="SERIAL-2")
@@ -475,7 +476,7 @@ def test_events_follow_discovery_then_repository_removal_order() -> None:
     second_stale = _phone("stale-2", serial="STALE-2")
     first_new = _phone("new-1", serial="NEW-1")
     second_new = _phone("new-2", serial="NEW-2")
-    repository = _repository(first_stale, second_stale)
+    repository = _repository((first_stale, second_stale))
 
     result = ReconciliationEngine().reconcile(repository, [first_new, second_new])
 
@@ -490,7 +491,7 @@ def test_events_follow_discovery_then_repository_removal_order() -> None:
 def test_register_pairing_adds_phone_without_removing_unrelated_phone() -> None:
     existing = _phone("usb-1", serial="SERIAL-1")
     paired = _phone("wifi-2", serial="SERIAL-2", kind="wifi")
-    repository = _repository(existing)
+    repository = _repository((existing,))
 
     registration = ReconciliationEngine().register_pairing(repository, paired)
 
@@ -502,7 +503,7 @@ def test_register_pairing_adds_phone_without_removing_unrelated_phone() -> None:
 
 def test_register_pairing_uses_tier_one_match_and_keeps_old_endpoint() -> None:
     existing = _phone("usb-1", serial="SERIAL-1")
-    repository = _repository(existing)
+    repository = _repository((existing,))
     paired = _phone("wifi-1", serial="SERIAL-1", kind="wifi")
 
     registration = ReconciliationEngine().register_pairing(repository, paired)
@@ -516,7 +517,7 @@ def test_register_pairing_uses_tier_one_match_and_keeps_old_endpoint() -> None:
 def test_register_pairing_promotes_owned_provisional_phone() -> None:
     existing = _phone("usb-1")
     previous_id = existing.id
-    repository = _repository(existing)
+    repository = _repository((existing,))
 
     registration = ReconciliationEngine().register_pairing(
         repository, _phone("usb-1", serial="SERIAL-1")
@@ -533,7 +534,7 @@ def test_register_pairing_promotes_owned_provisional_phone() -> None:
 def test_register_pairing_rejects_conflicting_evidence_before_mutation() -> None:
     first = _phone("usb-1", serial="SERIAL-1")
     second = _phone("usb-2", serial="SERIAL-2")
-    repository = _repository(first, second)
+    repository = _repository((first, second))
 
     with pytest.raises(ValueError, match="different phones"):
         ReconciliationEngine().register_pairing(
@@ -576,7 +577,7 @@ def test_rejected_discovery_removal_does_not_record_event(
 ) -> None:
     """Rejected removals retain canonical ownership without a removal event."""
     phone = _phone("usb-1")
-    repository = _repository(phone)
+    repository = _repository((phone,))
     monkeypatch.setattr(repository, "remove", lambda phone: False)
 
     report = ReconciliationEngine().reconcile(repository, [])

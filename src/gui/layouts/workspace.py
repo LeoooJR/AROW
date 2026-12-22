@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, QTimer, Slot
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
@@ -49,7 +49,7 @@ class WorkspaceLayout(QWidget):
         left_panels_wrapper: VerticalLayoutWrapper
         right_panels_wrapper: VerticalLayoutWrapper
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the routed workspace and its collapsible side panels.
 
         Args:
@@ -147,7 +147,8 @@ class WorkspaceLayout(QWidget):
         )
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
+        """Connect navigation and progress events after the workspace builds all pages."""
         self.ui.router.route_changed.connect(self._on_route_changed)
         signals.DEVICE.DeviceSelectionSucceeded.connect(
             self._on_device_selection_succeeded
@@ -165,16 +166,18 @@ class WorkspaceLayout(QWidget):
         )
 
     @Slot(object)
-    def _on_route_changed(self, route: PageRoute) -> None:
+    def _on_route_changed(self: Self, route: PageRoute) -> None:
+        """Notify the map when it becomes visible and can lay out its canvas."""
         if route is PageRoute.MAP:
             signals.UI.MapTabActivated.emit()
 
     @Slot()
-    def _on_target_selection_requested(self) -> None:
+    def _on_target_selection_requested(self: Self) -> None:
+        """Bring the map into view when the operator requests a milestone target."""
         if self.ui.router.current_route is not PageRoute.MAP:
             self.ui.router.navigate(PageRoute.MAP)
 
-    def set_left_panels_visibility(self, visible: bool) -> None:
+    def set_left_panels_visibility(self: Self, *, visible: bool) -> None:
         """Animate the left panel group to the requested visibility."""
         self._left_panels_visible = visible
         animate_widget_visibility(
@@ -189,7 +192,7 @@ class WorkspaceLayout(QWidget):
         )
         self._refresh_log_panel_layout_later()
 
-    def set_right_panels_visibility(self, visible: bool) -> None:
+    def set_right_panels_visibility(self: Self, *, visible: bool) -> None:
         """Animate the right panel group to the requested visibility."""
         self._right_panels_visible = visible
         animate_widget_visibility(
@@ -208,7 +211,8 @@ class WorkspaceLayout(QWidget):
         )
         self._refresh_log_panel_layout_later()
 
-    def _refresh_log_panel_layout_later(self) -> None:
+    def _refresh_log_panel_layout_later(self: Self) -> None:
+        """Let the activity panel recalculate its layout after sidebars move."""
         self.ui.log_panel.refresh_layout()
         QTimer.singleShot(
             Settings.ANIMATION.PANEL_VISIBILITY_DURATION + Settings.SPACING.SM,
@@ -216,28 +220,32 @@ class WorkspaceLayout(QWidget):
         )
 
     def _sync_welcome_workspace_mode_later(
-        self, *, left_visible: bool, right_visible: bool
+        self: Self, *, left_visible: bool, right_visible: bool
     ) -> None:
+        """Coordinate the welcome layout with the final state of sidebar animations."""
         enabled = not left_visible and not right_visible
         delay_ms = Settings.ANIMATION.PANEL_VISIBILITY_DURATION + Settings.SPACING.SM
         if enabled:
-            self._set_welcome_workspace_mode(True)
+            self._set_welcome_workspace_mode(enabled=True)
             QTimer.singleShot(delay_ms, self._enable_welcome_workspace_mode_deferred)
             return
         QTimer.singleShot(delay_ms, self._disable_welcome_workspace_mode_deferred)
 
     @Slot()
-    def _enable_welcome_workspace_mode_deferred(self) -> None:
-        self._set_welcome_workspace_mode(True)
+    def _enable_welcome_workspace_mode_deferred(self: Self) -> None:
+        """Expand landing content once both sidebars have cleared its space."""
+        self._set_welcome_workspace_mode(enabled=True)
 
     @Slot()
-    def _disable_welcome_workspace_mode_deferred(self) -> None:
-        self._set_welcome_workspace_mode(False)
+    def _disable_welcome_workspace_mode_deferred(self: Self) -> None:
+        """Restore the compact landing layout when a sidebar returns."""
+        self._set_welcome_workspace_mode(enabled=False)
 
-    def _set_welcome_workspace_mode(self, enabled: bool) -> None:
-        self.ui.welcome_page.set_expanded_workspace_mode(enabled)
+    def _set_welcome_workspace_mode(self: Self, *, enabled: bool) -> None:
+        """Coordinate the landing page and surrounding panels when entering or leaving the workspace."""
+        self.ui.welcome_page.set_expanded_workspace_mode(enabled=enabled)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh workspace child icons for the active theme."""
         self.ui.router.apply_theme_icons(theme)
         for page in (self.ui.map_page, self.ui.device_page):
@@ -248,19 +256,21 @@ class WorkspaceLayout(QWidget):
 
     @Slot(str, str, str)
     def _on_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
+        """Advance workspace progress after the model confirms a phone selection."""
         self.ui.progress_bar.setValue(1)
         self.ui.router.navigate(PageRoute.MAP)
 
     @Slot(str)
-    def _on_active_device_cleared(self, device_id: str) -> None:
+    def _on_active_device_cleared(self: Self, device_id: str) -> None:
+        """Reset progress when the workspace no longer has a working phone."""
         self.ui.progress_bar.setValue(0)
         self.ui.router.navigate(PageRoute.WELCOME)
 
     @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
-        self,
+        self: Self,
         simulation_id: str,
         position_m: int,
         line_code: str,
@@ -269,4 +279,5 @@ class WorkspaceLayout(QWidget):
         lon: float,
         label: str,
     ) -> None:
+        """Mark milestone selection complete after the model accepts the location."""
         self.ui.progress_bar.setValue(2)

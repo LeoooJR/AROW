@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Optional
+from typing import Final, Optional, Self
 
 from PySide6.QtCore import (
     QAbstractAnimation,
@@ -71,7 +71,7 @@ class TopBar(QWidget, Block):
         right_panel_visibility_request_button: ToolButton
         layout_buttons_wrapper: GridLayoutWrapper
 
-    def __init__(self, parent=None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Initialize the header widget.
 
         Args:
@@ -170,7 +170,7 @@ class TopBar(QWidget, Block):
 
         self.setLayout(layout)
 
-        self.ui: TopBar.UI = TopBar.UI(
+        self.ui = TopBar.UI(
             name=name,
             light_palette_button=light_palette_button,
             dark_palette_button=dark_palette_button,
@@ -184,13 +184,13 @@ class TopBar(QWidget, Block):
 
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the header."""
         self._connect_signals()
         self._set_alignment()
         self._set_size_policy()
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the header widgets."""
 
         #### Signals for toggling the left and right panels visibility ####
@@ -216,7 +216,7 @@ class TopBar(QWidget, Block):
             self._on_palette_button_clicked
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Set the alignment of the header widgets."""
         self.layout().setAlignment(self.ui.name, Qt.AlignmentFlag.AlignCenter)
         self.layout().setAlignment(
@@ -228,7 +228,7 @@ class TopBar(QWidget, Block):
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
         )
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set the size policy of the header widgets."""
         self.ui.left_panel_visibility_request_button.setSizePolicy(
             QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
@@ -250,30 +250,32 @@ class TopBar(QWidget, Block):
         )
 
     @property
-    def left_panel_visibility_request_button(self) -> ToolButton:
+    def left_panel_visibility_request_button(self: Self) -> ToolButton:
         """Return the left panels visibility request button."""
         return self.ui.left_panel_visibility_request_button
 
     @property
-    def right_panel_visibility_request_button(self) -> ToolButton:
+    def right_panel_visibility_request_button(self: Self) -> ToolButton:
         """Return the right panels visibility request button."""
         return self.ui.right_panel_visibility_request_button
 
     @property
-    def light_palette_button(self) -> ToolButton:
+    def light_palette_button(self: Self) -> ToolButton:
         """Return the light palette button."""
         return self.ui.light_palette_button
 
     @property
-    def dark_palette_button(self) -> ToolButton:
+    def dark_palette_button(self: Self) -> ToolButton:
         """Return the dark palette button."""
         return self.ui.dark_palette_button
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh header chrome icon resources for ``theme``."""
         self.ui.light_palette_button.apply_theme_icons(theme)
         self.ui.dark_palette_button.apply_theme_icons(theme)
-        self.ui.name.set_path(icon_qt_path_for_theme(theme, ApplicationIcons.NAME))
+        self.ui.name.set_path(
+            icon_qt_path_for_theme(theme, member=ApplicationIcons.NAME)
+        )
         left_btn = self.ui.left_panel_visibility_request_button
         left_icon = (
             GenericIcons.LAYOUT_SIDEBAR_INSET
@@ -296,27 +298,27 @@ class TopBar(QWidget, Block):
     ### Slots ###
 
     @Slot()
-    def _on_display_left_panels_requested(self) -> None:
+    def _on_display_left_panels_requested(self: Self) -> None:
         """Sync left sidebar button state when panels are shown."""
-        self._set_left_panels_button_displayed(True)
+        self._set_left_panels_button_displayed(displayed=True)
 
     @Slot()
-    def _on_hide_left_panels_requested(self) -> None:
+    def _on_hide_left_panels_requested(self: Self) -> None:
         """Sync left sidebar button state when panels are hidden."""
-        self._set_left_panels_button_displayed(False)
+        self._set_left_panels_button_displayed(displayed=False)
 
     @Slot()
-    def _on_display_right_panels_requested(self) -> None:
+    def _on_display_right_panels_requested(self: Self) -> None:
         """Sync right sidebar button state when panels are shown."""
-        self._set_right_panels_button_displayed(True)
+        self._set_right_panels_button_displayed(displayed=True)
 
     @Slot()
-    def _on_hide_right_panels_requested(self) -> None:
+    def _on_hide_right_panels_requested(self: Self) -> None:
         """Sync right sidebar button state when panels are hidden."""
-        self._set_right_panels_button_displayed(False)
+        self._set_right_panels_button_displayed(displayed=False)
 
     @Slot()
-    def _on_left_panel_visibility_button_clicked(self) -> None:
+    def _on_left_panel_visibility_button_clicked(self: Self) -> None:
         """Toggle left sidebar visibility from the header button."""
         if bool(self.ui.left_panel_visibility_request_button.property("visibility")):
             signals.UI.HideLeftPanelsRequested.emit()
@@ -324,14 +326,14 @@ class TopBar(QWidget, Block):
             signals.UI.DisplayLeftPanelsRequested.emit()
 
     @Slot()
-    def _on_right_panel_visibility_button_clicked(self) -> None:
+    def _on_right_panel_visibility_button_clicked(self: Self) -> None:
         """Toggle right sidebar visibility from the header button."""
         if bool(self.ui.right_panel_visibility_request_button.property("visibility")):
             signals.UI.HideRightPanelsRequested.emit()
         else:
             signals.UI.DisplayRightPanelsRequested.emit()
 
-    def _set_left_panels_button_displayed(self, displayed: bool) -> None:
+    def _set_left_panels_button_displayed(self: Self, *, displayed: bool) -> None:
         """Update left sidebar button icon and properties to match panel visibility."""
         button = self.ui.left_panel_visibility_request_button
         button.setProperty("inset", displayed)
@@ -342,7 +344,7 @@ class TopBar(QWidget, Block):
             else GenericIcons.LAYOUT_SIDEBAR
         )
 
-    def _set_right_panels_button_displayed(self, displayed: bool) -> None:
+    def _set_right_panels_button_displayed(self: Self, *, displayed: bool) -> None:
         """Update right sidebar button icon and properties to match panel visibility."""
         button = self.ui.right_panel_visibility_request_button
         button.setProperty("inset", displayed)
@@ -354,7 +356,7 @@ class TopBar(QWidget, Block):
         )
 
     @Slot()
-    def _update_palette_thumb_geometry(self) -> None:
+    def _update_palette_thumb_geometry(self: Self) -> None:
         """Position the palette thumb over the active theme button (initial or after layout)."""
         if not isValid(self):
             return
@@ -374,7 +376,7 @@ class TopBar(QWidget, Block):
         btn.raise_()
 
     @Slot(QAbstractButton)
-    def _on_palette_button_clicked(self, button: QAbstractButton) -> None:
+    def _on_palette_button_clicked(self: Self, button: QAbstractButton) -> None:
         """Handle the palette button click."""
 
         ### Palette button signal emission ###

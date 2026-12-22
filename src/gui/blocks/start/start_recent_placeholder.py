@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QIcon, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPen, QPolygonF
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from gui.blocks.base import Block
@@ -30,7 +30,7 @@ class RecentSessionGlyph(QFrame):
     )
     _FILE_ICON_PX = start_settings.RECENT_EMPTY_FILE_ICON_SIZE
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Create the painted recent-session glyph."""
         super().__init__(parent)
         self.setObjectName("start-recent-placeholder-glyph")
@@ -38,16 +38,16 @@ class RecentSessionGlyph(QFrame):
         self.setFixedSize(self._SIZE)
         self._theme: Theme = get_current_theme()
 
-    def sizeHint(self) -> QSize:
+    def sizeHint(self: Self) -> QSize:
         """Return the fixed visual size used by the empty-state layout."""
         return self._SIZE
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the file icon color after a theme change."""
         self._theme = theme
         self.update()
 
-    def paintEvent(self, event) -> None:
+    def paintEvent(self: Self, event: QPaintEvent) -> None:
         """Paint the file, side timeline points, connector segments, and stars."""
         super().paintEvent(event)
         palette = get_current_palette()
@@ -76,7 +76,7 @@ class RecentSessionGlyph(QFrame):
         for x in (22, 120):
             painter.drawEllipse(QRectF(x - 4, center.y() - 4, 8, 8))
 
-        icon = QIcon(icon_qt_path_for_theme(self._theme, GenericIcons.FILE))
+        icon = QIcon(icon_qt_path_for_theme(self._theme, member=GenericIcons.FILE))
         pixmap = icon.pixmap(QSize(self._FILE_ICON_PX, self._FILE_ICON_PX))
         painter.drawPixmap(
             center.x() - self._FILE_ICON_PX // 2,
@@ -127,7 +127,7 @@ class StartRecentPlaceholder(QFrame, Block):
         title_label: QLabel
         description_label: QLabel
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the recent-session empty placeholder."""
         super().__init__(parent)
         self.texts = StartRecentPlaceholder.Text()
@@ -161,7 +161,7 @@ class StartRecentPlaceholder(QFrame, Block):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Let the placeholder fill the recent-session card width."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setMinimumHeight(start_settings.RECENT_EMPTY_PLACEHOLDER_MIN_HEIGHT)
@@ -179,17 +179,17 @@ class StartRecentPlaceholder(QFrame, Block):
             start_settings.RECENT_EMPTY_CONTENT_MAX_WIDTH
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Center empty-state content."""
         self.layout().setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.description_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """No CTA or external signal is owned by this passive placeholder."""
         pass
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the file icon for the active theme."""
         self.ui.glyph.apply_theme_icons(theme)
 

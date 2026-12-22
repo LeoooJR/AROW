@@ -131,18 +131,21 @@ def _sanitize_json_extra_value(key: str, value: Any) -> Any:
         return redact_stable_identifier(value)
     if isinstance(value, Mapping):
         return {
-            str(nested_key): _sanitize_json_extra_value(str(nested_key), nested_value)
+            str(nested_key): _sanitize_json_extra_value(
+                str(nested_key), value=nested_value
+            )
             for nested_key, nested_value in value.items()
         }
     if isinstance(value, (list, tuple)):
-        return [_sanitize_json_extra_value(key, item) for item in value]
+        return [_sanitize_json_extra_value(key, value=item) for item in value]
     if isinstance(value, (set, frozenset)):
         return [
-            _sanitize_json_extra_value(key, item) for item in sorted(value, key=repr)
+            _sanitize_json_extra_value(key, value=item)
+            for item in sorted(value, key=repr)
         ]
     if value is None or isinstance(value, (bool, int, float)):
         return value
-    return maybe_redact_extra_value(key, value)
+    return maybe_redact_extra_value(key, value=value)
 
 
 def logger_for(origin: LogOrigin) -> Any:
@@ -151,6 +154,7 @@ def logger_for(origin: LogOrigin) -> Any:
 
 
 def _parse_origin_extra(raw: Any) -> LogOrigin | None:
+    """Accept structured origin hints only when they identify a known layer."""
     if raw is None:
         return None
     if isinstance(raw, LogOrigin):
@@ -163,6 +167,7 @@ def _parse_origin_extra(raw: Any) -> LogOrigin | None:
 
 
 def _infer_origin_from_path(file_path: str) -> LogOrigin | None:
+    """Recover a useful origin for records emitted without explicit layer context."""
     parts = [p.lower() for p in Path(file_path).parts]
     try:
         i = parts.index("src")
@@ -174,6 +179,7 @@ def _infer_origin_from_path(file_path: str) -> LogOrigin | None:
 
 
 def _resolve_origin(record: dict[str, Any]) -> LogOrigin | None:
+    """Prefer explicit event origin before falling back to caller information."""
     extra = record.get("extra") or {}
     explicit = _parse_origin_extra(extra.get("origin"))
     if explicit is not None:
@@ -188,6 +194,7 @@ def _resolve_origin(record: dict[str, Any]) -> LogOrigin | None:
 
 
 def _origin_column(record: dict[str, Any]) -> str:
+    """Render the origin in the fixed-width column used by the text sink."""
     origin = _resolve_origin(record)
     if origin is None:
         return f"{'?':<{_ORIGIN_COL_WIDTH}}"
@@ -203,12 +210,10 @@ def _serialize_extras(record: dict[str, Any]) -> str:
     if not extra:
         return ""
     parts: list[str] = []
-    for key in sorted(extra.keys()):
-        if key in _RESERVED_EXTRA_KEYS:
-            continue
+    for key in sorted(extra.keys() - _RESERVED_EXTRA_KEYS):
         value = extra[key]
         try:
-            parts.append(f"{key}={maybe_redact_extra_value(key, value)}")
+            parts.append(f"{key}={maybe_redact_extra_value(key, value=value)}")
         except Exception:
             parts.append(f"{key}=<?>")
     return f" | {' '.join(parts)}"
@@ -234,16 +239,15 @@ def _loguru_format(record: dict[str, Any]) -> str:
     """
     Format template for loguru: standard fields plus any keyword/extra context appended literally.
     """
-    suffix = _escape_braces_for_loguru_format_fragment(_serialize_extras(record))
-    origin = _escape_braces_for_loguru_format_fragment(_origin_column(record))
-    suffix = _escape_loguru_markup_literals(suffix)
-    origin = _escape_loguru_markup_literals(origin)
+    origin = _escape_loguru_markup_literals(
+        _escape_braces_for_loguru_format_fragment(_origin_column(record))
+    )
+    suffix = _escape_loguru_markup_literals(
+        _escape_braces_for_loguru_format_fragment(_serialize_extras(record))
+    )
     return (
-        "{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | "
-        + origin
-        + " | {name}:{function}:{line} | {message}"
-        + suffix
-        + "\n{exception}"
+        f"{{time:YYYY-MM-DD HH:mm:ss.SSS}} | {{level: <8}} | {origin}"
+        f" | {{name}}:{{function}}:{{line}} | {{message}}{suffix}\n{{exception}}"
     )
 
 
@@ -259,7 +263,7 @@ def _json_loguru_format(record: dict[str, Any]) -> str:
     origin = _resolve_origin(record)
     raw_extra = record.get("extra") or {}
     sanitized_extra = {
-        str(key): _sanitize_json_extra_value(str(key), value)
+        str(key): _sanitize_json_extra_value(str(key), value=value)
         for key, value in raw_extra.items()
         if key != "origin"
     }
@@ -311,19 +315,24 @@ def _prune_expired_application_logs(log_dir: Path) -> None:
         return
 
     for candidate in candidates:
-        run_identifier = candidate.name.partition(".")[0]
-        try:
-            parsed_identifier = UUID(run_identifier)
-        except ValueError:
-            continue
-        if parsed_identifier.version != 4 or str(parsed_identifier) != run_identifier:
-            continue
-        try:
-            if candidate.is_file() and candidate.stat().st_mtime <= cutoff:
-                candidate.unlink()
-        except OSError:
-            # Retention must not prevent the application from starting or logging.
-            continue
+        _prune_application_log(candidate, cutoff=cutoff)
+
+
+def _prune_application_log(candidate: Path, *, cutoff: float) -> None:
+    """Prune an expired run log while tolerating concurrent file cleanup."""
+    run_identifier = candidate.name.partition(".")[0]
+    try:
+        parsed_identifier = UUID(run_identifier)
+    except ValueError:
+        return
+    if parsed_identifier.version != 4 or str(parsed_identifier) != run_identifier:
+        return
+    try:
+        if candidate.is_file() and candidate.stat().st_mtime <= cutoff:
+            candidate.unlink()
+    except OSError:
+        # Retention must not prevent the application from starting or logging.
+        return
 
 
 def _resolve_log_serialization(serialize: bool | None) -> bool:

@@ -71,7 +71,7 @@ def test_mock_server_binary_version_output_matches_parser() -> None:
 
 
 def test_model_entrypoint_startup_mock_returns_outcome_without_emitting(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     paths = ApplicationPaths(
         application_dir=tmp_path,
@@ -101,6 +101,7 @@ def test_model_entrypoint_startup_mock_returns_outcome_without_emitting(
     ids=["cli-option", "environment-override"],
 )
 def test_model_entrypoint_mock_startup_ignores_unsupported_real_adb_platform(
+    *,
     use_mock_adb: bool,
     environment_value: str | None,
     monkeypatch: pytest.MonkeyPatch,

@@ -7,6 +7,7 @@ Block-internal activity row and filtering behavior lives under
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -19,7 +20,9 @@ from gui.signals import signals
 from gui.windows import MainWindow
 
 
-def test_activity_log_resyncs_after_panel_visibility_sequence(monkeypatch) -> None:
+def test_activity_log_resyncs_after_panel_visibility_sequence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("AROW_GUI_TEST_SCREEN_SIZE", raising=False)
     app = QApplication.instance() or QApplication([])
@@ -31,11 +34,11 @@ def test_activity_log_resyncs_after_panel_visibility_sequence(monkeypatch) -> No
     workspace = window.ui.app_shell.ui.workspace
     signals.ADB_SERVER.ADBServerStarted.emit()
 
-    workspace.set_left_panels_visibility(False)
+    workspace.set_left_panels_visibility(visible=False)
     app.processEvents()
     QTest.qWait(Settings.ANIMATION.PANEL_VISIBILITY_DURATION + 40)
     app.processEvents()
-    workspace.set_left_panels_visibility(True)
+    workspace.set_left_panels_visibility(visible=True)
     app.processEvents()
     QTest.qWait(Settings.ANIMATION.PANEL_VISIBILITY_DURATION + 40)
     app.processEvents()
@@ -63,7 +66,9 @@ def test_activity_log_resyncs_after_panel_visibility_sequence(monkeypatch) -> No
     app.processEvents()
 
 
-def test_welcome_workspace_mode_tracks_outer_sidebars(monkeypatch) -> None:
+def test_welcome_workspace_mode_tracks_outer_sidebars(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("AROW_GUI_TEST_SCREEN_SIZE", raising=False)
     app = QApplication.instance() or QApplication([])
@@ -75,15 +80,15 @@ def test_welcome_workspace_mode_tracks_outer_sidebars(monkeypatch) -> None:
     workspace = window.ui.app_shell.ui.workspace
     welcome = workspace.ui.router.page(PageRoute.WELCOME)
 
-    workspace.set_left_panels_visibility(False)
+    workspace.set_left_panels_visibility(visible=False)
     app.processEvents()
     assert welcome._expanded_workspace_mode is False
 
-    workspace.set_right_panels_visibility(False)
+    workspace.set_right_panels_visibility(visible=False)
     app.processEvents()
     assert welcome._expanded_workspace_mode is True
 
-    workspace.set_left_panels_visibility(True)
+    workspace.set_left_panels_visibility(visible=True)
     app.processEvents()
     assert welcome._expanded_workspace_mode is True
 

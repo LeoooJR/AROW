@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.components.dialogs import QuestionDialog, WarningDialog
 from gui.constants.icons import GenericIcons
@@ -12,7 +15,7 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.mark.screenshot
-def test_question_dialog_device_icon_screenshot(qtbot, tmp_path) -> None:
+def test_question_dialog_device_icon_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     dialog = QuestionDialog(
         icon=GenericIcons.DEVICE,
         title="Connect device",
@@ -21,14 +24,14 @@ def test_question_dialog_device_icon_screenshot(qtbot, tmp_path) -> None:
     )
     capture_styled_top_level_screenshot(
         qtbot,
-        dialog,
+        widget=dialog,
         tmp_path=tmp_path,
         filename="question_dialog_device.png",
     )
 
 
 @pytest.mark.screenshot
-def test_warning_dialog_device_icon_screenshot(qtbot, tmp_path) -> None:
+def test_warning_dialog_device_icon_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     dialog = WarningDialog(
         icon=GenericIcons.DEVICE,
         title="Device warning",
@@ -37,7 +40,7 @@ def test_warning_dialog_device_icon_screenshot(qtbot, tmp_path) -> None:
     )
     capture_styled_top_level_screenshot(
         qtbot,
-        dialog,
+        widget=dialog,
         tmp_path=tmp_path,
         filename="warning_dialog_device.png",
     )

@@ -1,6 +1,11 @@
+from typing import Self
+
 from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QTimer, Signal, Slot
 
 from gui.constants.settings import Settings
+
+_DEFAULT_IDLE_MS = 30_000
+_MOUSE_MOVE_INTERVAL_MS = 200
 
 
 class ActivityTracker(QObject):
@@ -10,8 +15,12 @@ class ActivityTracker(QObject):
     became_idle = Signal()  # Emitted when user becomes idle
 
     def __init__(
-        self, parent=None, idle_ms: int = 30_000, track_mouse_move: bool = False
-    ):
+        self: Self,
+        parent: QObject | None = None,
+        *,
+        idle_ms: int = _DEFAULT_IDLE_MS,
+        track_mouse_move: bool = False,
+    ) -> None:
         """Create an application-wide user-activity tracker.
 
         Args:
@@ -31,7 +40,6 @@ class ActivityTracker(QObject):
 
         # throttle mouse move (sinon spam)
         self._mm_timer = QElapsedTimer()
-        self._mm_interval_ms = 200
         self._mm_timer.start()
 
         self._is_idle = False
@@ -39,7 +47,7 @@ class ActivityTracker(QObject):
         self._idle_stretch_index: int = 0
         self.reset_idle_timer()
 
-    def reset_idle_timer(self, msecs: int | None = None):
+    def reset_idle_timer(self: Self, msecs: int | None = None) -> None:
         """Reset the idle timer.
 
         Args:
@@ -48,7 +56,8 @@ class ActivityTracker(QObject):
         self._idle_timer.stop()
         self._idle_timer.start(msecs if msecs is not None else self.idle_ms)
 
-    def _mark_activity(self):
+    def _mark_activity(self: Self) -> None:
+        """Reset idle escalation in response to accepted input."""
         if self._is_idle:
             self._is_idle = False
         self._idle_stretch_index = 0
@@ -58,7 +67,8 @@ class ActivityTracker(QObject):
     ### Slots ###
 
     @Slot()
-    def _on_idle_timeout(self):
+    def _on_idle_timeout(self: Self) -> None:
+        """Notify listeners and extend the next idle interval within its cap."""
         self._is_idle = True
         self.became_idle.emit()
         # Each following timeout uses a longer interval (capped) until the user acts again.
@@ -68,7 +78,7 @@ class ActivityTracker(QObject):
         self._idle_stretch_index += 1
         self.reset_idle_timer(msecs=next_ms)
 
-    def eventFilter(self, obj, event):
+    def eventFilter(self: Self, obj: QObject, event: QEvent) -> bool:
         """Observe configured input events and reset the idle timer.
 
         Args:
@@ -96,7 +106,7 @@ class ActivityTracker(QObject):
 
         # Mouse move: utile pour "présence", mais à limiter
         if self.track_mouse_move and et == QEvent.Type.MouseMove:
-            if self._mm_timer.elapsed() >= self._mm_interval_ms:
+            if self._mm_timer.elapsed() >= _MOUSE_MOVE_INTERVAL_MS:
                 self._mm_timer.restart()
                 self._mark_activity()
             return False

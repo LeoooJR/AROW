@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import (
     QAbstractAnimation,
@@ -15,7 +15,7 @@ from PySide6.QtCore import (
     QSize,
     Qt,
 )
-from PySide6.QtGui import QIcon, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
@@ -47,7 +47,7 @@ class DeviceRequiredMapGlyph(QFrame):
     _PHONE_ICON_PX = 42
     _HAND_ICON_PX = 46
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Create the painted glyph."""
         super().__init__(parent)
         self.setObjectName("map-device-required-glyph")
@@ -55,16 +55,16 @@ class DeviceRequiredMapGlyph(QFrame):
         self.setFixedSize(self._SIZE)
         self._theme: Theme = get_current_theme()
 
-    def sizeHint(self) -> QSize:
+    def sizeHint(self: Self) -> QSize:
         """Return the preferred visual size."""
         return self._SIZE
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the device icon for the active theme."""
         self._theme = theme
         self.update()
 
-    def paintEvent(self, event) -> None:
+    def paintEvent(self: Self, event: QPaintEvent) -> None:
         """Paint the state glyph."""
         super().paintEvent(event)
         palette = get_current_palette()
@@ -86,7 +86,7 @@ class DeviceRequiredMapGlyph(QFrame):
             QRectF(icon_center.x() - 26, icon_center.y() - 32, 52, 64), 10, 10
         )
 
-        icon = QIcon(icon_qt_path_for_theme(self._theme, GenericIcons.DEVICE))
+        icon = QIcon(icon_qt_path_for_theme(self._theme, member=GenericIcons.DEVICE))
         pixmap = icon.pixmap(QSize(self._PHONE_ICON_PX, self._PHONE_ICON_PX))
         painter.drawPixmap(
             int(icon_center.x() - self._PHONE_ICON_PX / 2),
@@ -94,7 +94,9 @@ class DeviceRequiredMapGlyph(QFrame):
             pixmap,
         )
 
-        hand_icon = QIcon(icon_qt_path_for_theme(self._theme, GenericIcons.HAND_INDEX))
+        hand_icon = QIcon(
+            icon_qt_path_for_theme(self._theme, member=GenericIcons.HAND_INDEX)
+        )
         hand_pixmap = hand_icon.pixmap(QSize(self._HAND_ICON_PX, self._HAND_ICON_PX))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(qcolor_from_css(palette.PRIMARY_SOFT))
@@ -150,7 +152,7 @@ class DeviceRequiredMapPlaceholder(QFrame, Block):
         description_label: QLabel
         open_device_list_button: QPushButton
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the no-device map placeholder."""
         super().__init__(parent)
         self.texts = DeviceRequiredMapPlaceholder.Text()
@@ -170,7 +172,7 @@ class DeviceRequiredMapPlaceholder(QFrame, Block):
         open_device_list_button = QPushButton(f" {self.texts.cta}", self)
         open_device_list_button.setObjectName("map-placeholder-open-device-list")
         open_device_list_button.setIcon(
-            QIcon(icon_qt_path_for_theme("light", GenericIcons.LIST_UL))
+            QIcon(icon_qt_path_for_theme("light", member=GenericIcons.LIST_UL))
         )
         open_device_list_button.setIconSize(get_svg_size(Settings.FONT.SIZE_DEFAULT))
 
@@ -196,7 +198,7 @@ class DeviceRequiredMapPlaceholder(QFrame, Block):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Preserve the expanding map placeholder behavior."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.glyph.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -214,7 +216,7 @@ class DeviceRequiredMapPlaceholder(QFrame, Block):
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align no-device placeholder content."""
         self.layout().setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -229,14 +231,14 @@ class DeviceRequiredMapPlaceholder(QFrame, Block):
             self.ui.open_device_list_button, Qt.AlignmentFlag.AlignCenter
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect the CTA to the left-panel visibility request."""
         self.ui.open_device_list_button.clicked.connect(
             signals.UI.DisplayLeftPanelsRequested.emit
         )
 
     def play_helper_animation(
-        self,
+        self: Self,
         previous_animation: QSequentialAnimationGroup | None,
     ) -> QSequentialAnimationGroup:
         """Pulse the painted glyph to draw attention to this placeholder."""
@@ -273,6 +275,6 @@ class DeviceRequiredMapPlaceholder(QFrame, Block):
         animation.start()
         return animation
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh painted glyph icons while keeping the CTA icon black."""
         self.ui.glyph.apply_theme_icons(theme)

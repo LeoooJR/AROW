@@ -11,6 +11,7 @@ import time
 from collections import OrderedDict
 from dataclasses import FrozenInstanceError
 from pathlib import Path
+from typing import Self
 
 import pytest
 
@@ -45,7 +46,7 @@ pytestmark = [pytest.mark.adb, pytest.mark.adb_server]
 class TestAdbCommandSpecification:
     """Canonical command specifications and invocations."""
 
-    def test_specification_is_immutable_and_hashable(self) -> None:
+    def test_specification_is_immutable_and_hashable(self: Self) -> None:
         command = AdbCommands.LIST_CONNECTIONS
 
         assert command.argv == ("devices", "-l")
@@ -53,9 +54,9 @@ class TestAdbCommandSpecification:
         with pytest.raises(FrozenInstanceError):
             setattr(command, "argv", ("devices",))
 
-    def test_invocation_builds_complete_argv(self, adb_binary_path: Path) -> None:
+    def test_invocation_builds_complete_argv(self: Self, adb_binary_path: Path) -> None:
         invocation = AdbCommands.SEND_NOTIFICATION.invoke(
-            "-t", "Train ready", "-m", "Board now"
+            ("-t", "Train ready", "-m", "Board now")
         )
 
         assert invocation.argv(adb_binary_path, device_id="device-123") == [
@@ -79,13 +80,13 @@ class TestAdbCommandSpecification:
             "-l",
         ]
 
-    def test_catalog_exposes_typed_specifications(self) -> None:
+    def test_catalog_exposes_typed_specifications(self: Self) -> None:
         command = AdbCommands.PAIR
 
         assert isinstance(command, AdbCommandSpec)
         assert command.retry_policy is AdbRetryPolicy.PAIR
         assert isinstance(
-            command.invoke("10.0.0.2:41000", "123456"), AdbCommandInvocation
+            command.invoke(("10.0.0.2:41000", "123456")), AdbCommandInvocation
         )
 
 
@@ -120,7 +121,7 @@ class TestAdbServerStartSuccess:
     """ADB start-server success cases."""
 
     def test_server_init_has_no_external_side_effects(
-        self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """AdbServer construction only establishes in-memory state."""
         calls: list[str] = []
@@ -159,7 +160,7 @@ class TestAdbServerStartSuccess:
         assert server.network_available is False
 
     def test_server_start_only_starts_daemon(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """start() records only the daemon lifecycle command."""
         phone = Phone(
@@ -193,7 +194,7 @@ class TestAdbServerStartSuccess:
         assert last_result.status == AdbCommandResultStatus.SUCCESS
 
     def test_server_restart_preserves_paired_devices(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """restart() performs daemon lifecycle commands without device discovery."""
         phone = Phone(
@@ -226,7 +227,7 @@ class TestAdbServerStartSuccess:
         assert server.paired_devices.get(phone.id) is phone
 
     def test_refresh_mdns_availability_sets_property_on_success(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """refresh_mdns_availability stores and returns a parsed success signal."""
 
@@ -246,7 +247,7 @@ class TestAdbServerStartSuccess:
         assert server.mdns_available is True
 
     def test_refresh_mdns_availability_noops_startup_on_failure(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """mDNS preflight failures are advisory and leave availability false."""
 
@@ -267,7 +268,7 @@ class TestAdbServerStartSuccess:
         assert server.mdns_available is False
 
     def test_refresh_mdns_availability_handles_execute_exception(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """mDNS preflight exceptions are advisory and leave availability false."""
 
@@ -283,7 +284,7 @@ class TestAdbServerStartSuccess:
         assert server.mdns_available is False
 
     def test_refresh_network_availability_updates_cached_property(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
             "core.adb.server.resolve_network_identity",
@@ -294,7 +295,7 @@ class TestAdbServerStartSuccess:
         assert server.network_available is True
 
     def test_refresh_network_availability_clears_previous_state(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         server._network_available = True
         monkeypatch.setattr(
@@ -310,7 +311,7 @@ class TestAdbServerHealthProbe:
     """Server-running checks should read lifecycle history without new ADB side effects."""
 
     def test_is_server_running_true_after_successful_start(
-        self, server: AdbServer
+        self: Self, server: AdbServer
     ) -> None:
         server.add_to_history(
             AdbCommands.START_SERVER,
@@ -324,7 +325,7 @@ class TestAdbServerHealthProbe:
         assert server.is_server_running() is True
 
     def test_is_server_running_false_after_successful_stop(
-        self, server: AdbServer
+        self: Self, server: AdbServer
     ) -> None:
         server.add_to_history(
             AdbCommands.START_SERVER,
@@ -347,7 +348,7 @@ class TestAdbServerHealthProbe:
         assert server.is_server_running() is False
 
     def test_is_server_running_false_without_lifecycle_history(
-        self, server: AdbServer
+        self: Self, server: AdbServer
     ) -> None:
         assert server.is_server_running() is False
 
@@ -356,7 +357,7 @@ class TestAdbClientDeviceStatus:
     """Device ``adb get-state`` belongs on the client, not the server."""
 
     def test_client_status_returns_trimmed_device_state(
-        self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from core.adb.client import AdbClient
 
@@ -381,7 +382,7 @@ class TestAdbClientDeviceStatus:
         monkeypatch.setattr(client, "_execute", fake_execute)
         assert client.status(connection) == "device"
 
-    def test_status_command_describes_device_state_not_server(self) -> None:
+    def test_status_command_describes_device_state_not_server(self: Self) -> None:
         status = AdbCommands.STATUS
         assert status.argv == ("get-state",)
         assert "device" in status.description.casefold()
@@ -391,19 +392,21 @@ class TestAdbClientDeviceStatus:
 class TestAdbClientUnsupportedLocationOperations:
     """Unimplemented location operations must fail explicitly."""
 
-    def test_enable_location_services_raises(self, adb_binary: AdbBinary) -> None:
+    def test_enable_location_services_raises(self: Self, adb_binary: AdbBinary) -> None:
         client = AdbClient(adb_binary)
 
         with pytest.raises(NotImplementedError, match="not implemented"):
             client.enable_location_services()
 
-    def test_disable_location_services_raises(self, adb_binary: AdbBinary) -> None:
+    def test_disable_location_services_raises(
+        self: Self, adb_binary: AdbBinary
+    ) -> None:
         client = AdbClient(adb_binary)
 
         with pytest.raises(NotImplementedError, match="not implemented"):
             client.disable_location_services()
 
-    def test_set_mock_location_raises(self, adb_binary: AdbBinary) -> None:
+    def test_set_mock_location_raises(self: Self, adb_binary: AdbBinary) -> None:
         client = AdbClient(adb_binary)
 
         with pytest.raises(NotImplementedError, match="not implemented"):
@@ -414,7 +417,7 @@ class TestAdbBinaryDefaults:
     """Bundled ADB binary metadata defaults."""
 
     def test_adb_binary_path_default_is_resolved_lazily(
-        self,
+        self: Self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         expected_path = Path("/resolved/adb")
@@ -422,7 +425,7 @@ class TestAdbBinaryDefaults:
 
         class FakeApplicationPaths:
             @property
-            def adb_binary(self) -> Path:
+            def adb_binary(self: Self) -> Path:
                 resolutions.append(expected_path)
                 return expected_path
 
@@ -440,19 +443,19 @@ class TestAdbBinaryDefaults:
         assert defaulted.path == expected_path
         assert resolutions == [expected_path]
 
-    def test_adb_binary_defaults_use_frozen_project_metadata(self) -> None:
+    def test_adb_binary_defaults_use_frozen_project_metadata(self: Self) -> None:
         binary = AdbBinary()
         assert binary.version == "Android Debug Bridge version 1.0.41"
         assert binary.build_version == "36.0.0-13206524"
         assert binary.build_number == 13206524
         assert binary.build_date is None
 
-    def test_adb_binary_equality_uses_frozen_metadata_identity(self) -> None:
+    def test_adb_binary_equality_uses_frozen_metadata_identity(self: Self) -> None:
         first = AdbBinary(path=Path("/mock/adb"))
         second = AdbBinary(path=Path("/different/adb"))
         assert first == second
 
-    def test_adb_binary_equality_detects_metadata_mismatch(self) -> None:
+    def test_adb_binary_equality_detects_metadata_mismatch(self: Self) -> None:
         expected = AdbBinary(path=Path("/mock/adb"))
         actual = AdbBinary(
             path=Path("/mock/adb"),
@@ -465,12 +468,12 @@ class TestAdbServerBinaryVersion:
     """ADB binary version preflight behavior."""
 
     def test_get_binary_version_executes_without_constructing_server(
-        self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls: list[list[str]] = []
 
         def fake_run(
-            argv: list[str], capture_output: bool, text: bool, timeout: float
+            argv: list[str], *, capture_output: bool, text: bool, timeout: float
         ) -> subprocess.CompletedProcess[str]:
             calls.append(argv)
             return _completed_process(
@@ -495,10 +498,10 @@ class TestAdbServerBinaryVersion:
         assert parsed.path == adb_binary.path
 
     def test_get_binary_version_raises_on_non_success(
-        self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def fake_run(
-            argv: list[str], capture_output: bool, text: bool, timeout: float
+            argv: list[str], *, capture_output: bool, text: bool, timeout: float
         ) -> subprocess.CompletedProcess[str]:
             return _completed_process(
                 argv,
@@ -522,7 +525,7 @@ class TestAdbServerKillSuccess:
     """ADB kill-server success cases."""
 
     def test_server_kill_success(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Killing the ADB server with a valid binary succeeds."""
 
@@ -545,12 +548,12 @@ class TestAdbServerKillSuccess:
         assert last_result.status == AdbCommandResultStatus.SUCCESS
 
     def test_server_execute_kill_returns_success_status(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Execute kill-server returns a result with SUCCESS status."""
 
         def fake_run(
-            argv: list[str], capture_output: bool, text: bool, timeout: float
+            argv: list[str], *, capture_output: bool, text: bool, timeout: float
         ) -> subprocess.CompletedProcess[str]:
             return _completed_process(argv, returncode=0)
 
@@ -567,7 +570,7 @@ class TestAdbServerStartError:
     """ADB start-server error cases."""
 
     def test_server_start_fails_when_binary_missing(
-        self, invalid_adb_binary: AdbBinary
+        self: Self, invalid_adb_binary: AdbBinary
     ) -> None:
         """Starting the server with a non-existent binary raises AdbServerException."""
         server = AdbServer(invalid_adb_binary)
@@ -579,7 +582,7 @@ class TestAdbServerStartError:
             server.start()
 
     def test_execute_start_server_fails_when_binary_missing(
-        self, invalid_adb_binary: AdbBinary
+        self: Self, invalid_adb_binary: AdbBinary
     ) -> None:
         """Execute start-server with invalid binary raises AdbServerException."""
         server = AdbServer(invalid_adb_binary)
@@ -596,7 +599,7 @@ class TestAdbServerKillError:
     """ADB kill-server error cases."""
 
     def test_execute_kill_server_fails_when_binary_missing(
-        self, invalid_adb_binary: AdbBinary
+        self: Self, invalid_adb_binary: AdbBinary
     ) -> None:
         """Execute kill-server with invalid binary raises AdbServerException."""
         server = AdbServer(invalid_adb_binary)
@@ -613,12 +616,12 @@ class TestAdbServerExecuteResult:
     """ADB server _execute() return value and history."""
 
     def test_execute_start_server_returns_result_with_output(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Execute start-server returns AdbCommandResult with expected fields."""
 
         def fake_run(
-            argv: list[str], capture_output: bool, text: bool, timeout: float
+            argv: list[str], *, capture_output: bool, text: bool, timeout: float
         ) -> subprocess.CompletedProcess[str]:
             return _completed_process(
                 argv,
@@ -636,12 +639,12 @@ class TestAdbServerExecuteResult:
         assert "daemon started successfully" in result.output
 
     def test_execute_kill_server_adds_to_history(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Execute kill-server adds an entry to history."""
 
         def fake_run(
-            argv: list[str], capture_output: bool, text: bool, timeout: float
+            argv: list[str], *, capture_output: bool, text: bool, timeout: float
         ) -> subprocess.CompletedProcess[str]:
             return _completed_process(argv, returncode=0)
 
@@ -652,7 +655,7 @@ class TestAdbServerExecuteResult:
         assert len(server.history) >= 2
 
     def test_list_connections_skips_malformed_output(
-        self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """list_connections ignores blank and malformed lines."""
         output = "\n".join(
@@ -679,7 +682,7 @@ class TestAdbServerExecuteResult:
         assert [device.connection.id for device in devices] == ["abc123"]
 
     def test_remove_from_history_removes_matching_commands(
-        self, server: AdbServer
+        self: Self, server: AdbServer
     ) -> None:
         """remove_from_history removes all entries matching the given command."""
         start_result = AdbCommandResult(status=AdbCommandResultStatus.SUCCESS)
@@ -705,7 +708,9 @@ class TestAdbServerExecuteResult:
 
         assert list(server.history.values()) == [(AdbCommands.KILL_SERVER, kill_result)]
 
-    def test_remove_from_history_noops_when_absent(self, server: AdbServer) -> None:
+    def test_remove_from_history_noops_when_absent(
+        self: Self, server: AdbServer
+    ) -> None:
         """remove_from_history does not raise when no entry matches the command."""
         result = AdbCommandResult(status=AdbCommandResultStatus.SUCCESS)
         server.history = OrderedDict(
@@ -722,7 +727,7 @@ class TestAdbServerExecuteResult:
         assert list(server.history.values()) == [(AdbCommands.KILL_SERVER, result)]
 
     def test_server_history_is_capped_to_recent_entries(
-        self, server: AdbServer
+        self: Self, server: AdbServer
     ) -> None:
         """Server history keeps newest entries only."""
         for _ in range(ADB_HISTORY_MAX_ENTRIES + 3):
@@ -738,7 +743,7 @@ class TestAdbClientHistory:
     """ADB client history behavior mirrors server history behavior."""
 
     def test_client_history_is_capped_to_recent_entries(
-        self, adb_binary: AdbBinary
+        self: Self, adb_binary: AdbBinary
     ) -> None:
         client = AdbClient(adb_binary)
 
@@ -751,7 +756,7 @@ class TestAdbClientHistory:
         assert len(client.history) == ADB_HISTORY_MAX_ENTRIES
 
     def test_client_remove_from_history_removes_matching_commands(
-        self, adb_binary: AdbBinary
+        self: Self, adb_binary: AdbBinary
     ) -> None:
         client = AdbClient(adb_binary)
         devices_result = AdbCommandResult(status=AdbCommandResultStatus.SUCCESS)
@@ -778,7 +783,7 @@ class TestAdbClientHistory:
         assert list(client.history.values()) == [(AdbCommands.PAIR, pair_result)]
 
     def test_client_remove_from_history_noops_when_absent(
-        self, adb_binary: AdbBinary
+        self: Self, adb_binary: AdbBinary
     ) -> None:
         client = AdbClient(adb_binary)
         result = AdbCommandResult(status=AdbCommandResultStatus.SUCCESS)
@@ -799,7 +804,7 @@ class TestAdbClientHistory:
 class TestAdbCommandResultDefaults:
     """Default result values."""
 
-    def test_time_uses_default_factory(self) -> None:
+    def test_time_uses_default_factory(self: Self) -> None:
         """Separate default result instances get independent timestamps."""
         first = AdbCommandResult()
         time.sleep(0.001)
@@ -811,7 +816,7 @@ class TestAdbClientSendNotification:
     """ADB notification command construction."""
 
     def test_send_notification_targets_phone_and_keeps_raw_argv(
-        self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_binary: AdbBinary, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Notification title/message are passed as argv values, not shell-quoted."""
         client = AdbClient(adb_binary)
@@ -837,7 +842,7 @@ class TestAdbClientSendNotification:
         assert calls == [
             (
                 AdbCommands.SEND_NOTIFICATION.invoke(
-                    "-t", "Hello there", "-m", "it's ready"
+                    ("-t", "Hello there", "-m", "it's ready")
                 ),
                 connection,
             )
@@ -847,34 +852,36 @@ class TestAdbClientSendNotification:
 class TestAdbLogRedaction:
     """Log-only ADB command redaction helpers."""
 
-    def test_pairing_code_is_redacted_from_log_safe_argv(self) -> None:
-        invocation = AdbCommands.PAIR.invoke("10.0.0.2:41000", "123456")
-        safe = _log_safe_argv(invocation, Path("/adb"))
+    def test_pairing_code_is_redacted_from_log_safe_argv(self: Self) -> None:
+        invocation = AdbCommands.PAIR.invoke(("10.0.0.2:41000", "123456"))
+        safe = _log_safe_argv(invocation, binary_path=Path("/adb"))
         assert "123456" not in safe
         assert safe == ["/adb", "pair", "10.0.0.2:41000", "<redacted>"]
 
-    def test_device_id_is_redacted_from_log_safe_command_line(self) -> None:
+    def test_device_id_is_redacted_from_log_safe_command_line(self: Self) -> None:
         safe_line = _log_safe_command_line(
             AdbCommands.GET_SERIAL_NO.invoke(),
-            Path("/adb"),
+            binary_path=Path("/adb"),
             device_id="adb-secret-device._adb-tls-connect._tcp",
         )
         assert "adb-secret-device" not in safe_line
         assert "<redacted>" in safe_line
 
-    def test_notification_payload_is_redacted_from_log_safe_argv(self) -> None:
+    def test_notification_payload_is_redacted_from_log_safe_argv(self: Self) -> None:
         invocation = AdbCommands.SEND_NOTIFICATION.invoke(
-            "-t", "Private title", "-m", "Private message"
+            ("-t", "Private title", "-m", "Private message")
         )
-        safe = _log_safe_argv(invocation, Path("/adb"), device_id="device-1")
+        safe = _log_safe_argv(
+            invocation, binary_path=Path("/adb"), device_id="device-1"
+        )
         assert "device-1" not in safe
         assert "Private title" not in safe
         assert "Private message" not in safe
         assert safe[safe.index("-t") + 1] == "<redacted>"
         assert safe[safe.index("-m") + 1] == "<redacted>"
 
-    def test_sensitive_output_preview_is_redacted(self) -> None:
+    def test_sensitive_output_preview_is_redacted(self: Self) -> None:
         output = "adb-secret-device device product:x model:y device:z transport_id:1"
-        assert _log_safe_output_preview(output, AdbCommands.LIST_CONNECTIONS) == (
-            "<redacted>"
-        )
+        assert _log_safe_output_preview(
+            output, command=AdbCommands.LIST_CONNECTIONS
+        ) == ("<redacted>")

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import math
 import os
 import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Self
 
 import pytest
 
@@ -19,6 +20,9 @@ import controller.runner as runner_mod
 from controller.runner import AsyncRunner, JobError, JobHandler, JobSpecification
 
 pytestmark = [pytest.mark.async_jobs]
+
+_EVENT_POLL_SECONDS = 0.01
+_MAX_EVENT_PUMP_MS = 50
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -44,13 +48,16 @@ def _process_events_until(
     Raises AssertionError on timeout.
     """
 
-    assert QApplication.instance() is not None
+    app = QApplication.instance()
+    assert app is not None
     deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
+    for _ in range(math.ceil(timeout_s / _EVENT_POLL_SECONDS)):
         if condition():
             return
-        QApplication.instance().processEvents(QEventLoop.AllEvents, 50)
-        time.sleep(0.01)
+        if time.monotonic() >= deadline:
+            raise AssertionError("Timed out while waiting for async runner signals")
+        app.processEvents(QEventLoop.AllEvents, _MAX_EVENT_PUMP_MS)
+        time.sleep(_EVENT_POLL_SECONDS)
     assert condition(), "Timed out while waiting for async runner signals"
 
 
@@ -144,7 +151,7 @@ def _submit_to_pool(
 
 class TestPoolDeadlines:
     def test_fractional_deadline_fails_and_discards_late_result(
-        self,
+        self: Self,
         deadline_pool: runner_mod.ThreadPool | runner_mod.ProcessPool,
     ) -> None:
         release = threading.Event()
@@ -174,7 +181,7 @@ class TestPoolDeadlines:
         assert len(failed) == 1
 
     def test_completion_before_deadline_cancels_timeout(
-        self,
+        self: Self,
         deadline_pool: runner_mod.ThreadPool | runner_mod.ProcessPool,
     ) -> None:
         future, terminal, completed, cancelled, failed = _submit_to_pool(
@@ -196,7 +203,7 @@ class TestPoolDeadlines:
         assert failed == []
 
     def test_cancelled_job_emits_cancelled_instead_of_timeout(
-        self,
+        self: Self,
         deadline_pool: runner_mod.ThreadPool | runner_mod.ProcessPool,
     ) -> None:
         release = threading.Event()
@@ -226,7 +233,7 @@ class TestPoolDeadlines:
         "timeout",
         [0.0, -1.0, float("inf"), float("nan")],
     )
-    def test_timeout_must_be_positive_and_finite(self, timeout: float) -> None:
+    def test_timeout_must_be_positive_and_finite(self: Self, timeout: float) -> None:
         with pytest.raises(ValueError, match="positive finite"):
             JobSpecification(
                 name="invalid-timeout",
@@ -235,7 +242,7 @@ class TestPoolDeadlines:
                 type="thread",
             )
 
-    def test_job_type_is_required(self) -> None:
+    def test_job_type_is_required(self: Self) -> None:
         with pytest.raises(TypeError, match="type"):
             JobSpecification(name="missing-type", fn=_return_value)  # type: ignore[call-arg]
 
@@ -250,7 +257,7 @@ class _FakePool:
     """
 
     def __init__(
-        self,
+        self: Self,
         *,
         shutdown_cb: Callable[[], None] | None = None,
         pending: dict[str, Callable[[], None]] | None = None,
@@ -263,7 +270,7 @@ class _FakePool:
         self._pool_by_job_id = pool_by_job_id
 
     def submit(
-        self,
+        self: Self,
         job_id: str,
         job: JobSpecification,
         cancel_token: Any,
@@ -301,7 +308,7 @@ class _FakePool:
         _complete()
         return future
 
-    def shutdown(self) -> None:
+    def shutdown(self: Self) -> None:
         if self._shutdown_cb is not None:
             self._shutdown_cb()
 
@@ -350,7 +357,7 @@ def runner_factory(monkeypatch: pytest.MonkeyPatch) -> Callable[..., AsyncRunner
 
 class TestAsyncRunnerDrain:
     def test_empty_drain_completes_asynchronously_on_main_thread(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         runner = runner_factory()
         main_thread_id = threading.get_ident()
@@ -364,7 +371,7 @@ class TestAsyncRunnerDrain:
         runner.shutdown()
 
     def test_drain_waits_for_every_active_job(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
         runner = runner_factory(thread_pending=pending)
@@ -390,7 +397,7 @@ class TestAsyncRunnerDrain:
         runner.shutdown()
 
     def test_drain_includes_job_chained_from_terminal_listener(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
         runner = runner_factory(thread_pending=pending)
@@ -427,7 +434,7 @@ class TestAsyncRunnerDrain:
         runner.shutdown()
 
     def test_cancel_active_preserves_named_lifecycle_jobs(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
         runner = runner_factory(thread_pending=pending)
@@ -452,7 +459,7 @@ class TestAsyncRunnerDrain:
         runner.shutdown()
 
     def test_cancelled_hung_job_drains_before_worker_finishes(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
         runner = runner_factory(thread_pending=pending)
@@ -478,7 +485,7 @@ class TestAsyncRunnerDrain:
         runner.shutdown()
 
     def test_drain_timeout_is_terminal_for_the_observer_only(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
         runner = runner_factory(thread_pending=pending)
@@ -501,7 +508,7 @@ class TestAsyncRunnerDrain:
 
     @pytest.mark.parametrize("timeout", [0.0, -1.0, float("inf"), float("nan")])
     def test_drain_timeout_must_be_positive_and_finite(
-        self,
+        self: Self,
         timeout: float,
         runner_factory: Callable[..., AsyncRunner],
     ) -> None:
@@ -515,7 +522,7 @@ class TestAsyncRunnerDrain:
 
 class TestAsyncRunnerThreadSignals:
     def test_thread_timeout_is_marshaled_and_cleans_runner_state(
-        self,
+        self: Self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setattr(runner_mod, "ProcessPool", _FakePool)
@@ -567,7 +574,7 @@ class TestAsyncRunnerThreadSignals:
         runner.shutdown()
 
     def test_thread_completed_emits_completed_and_cleans_history(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         runner = runner_factory()
 
@@ -606,7 +613,7 @@ class TestAsyncRunnerThreadSignals:
         runner.shutdown()
 
     def test_thread_failed_emits_failed_and_cleans_history(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         runner = runner_factory()
 
@@ -648,7 +655,7 @@ class TestAsyncRunnerThreadSignals:
         runner.shutdown()
 
     def test_thread_cancelled_emits_cancelled_and_cleans_history(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
         runner = runner_factory(thread_pending=pending)
@@ -686,7 +693,7 @@ class TestAsyncRunnerThreadSignals:
 
 class TestAsyncRunnerTerminalCommit:
     def test_queued_completion_becomes_cancelled_when_cancelled_before_dispatch(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         runner = runner_factory()
         runner_completed: list[tuple[str, object]] = []
@@ -721,7 +728,7 @@ class TestAsyncRunnerTerminalCommit:
         runner.shutdown()
 
     def test_superseded_queued_completion_cannot_clear_latest_job(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         runner = runner_factory()
         completed: list[tuple[str, object]] = []
@@ -789,7 +796,7 @@ class TestAsyncRunnerTerminalCommit:
         ids=["failure", "timeout"],
     )
     def test_cancellation_suppresses_queued_failure_proposals(
-        self,
+        self: Self,
         runner_factory: Callable[..., AsyncRunner],
         proposal: runner_mod._FailedProposal,
     ) -> None:
@@ -815,7 +822,7 @@ class TestAsyncRunnerTerminalCommit:
         runner.shutdown()
 
     def test_late_duplicate_terminal_proposal_is_ignored(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         runner = runner_factory()
         completed: list[tuple[str, object]] = []
@@ -847,7 +854,7 @@ class TestAsyncRunnerTerminalCommit:
 
 class TestAsyncRunnerProcessAndCoalesce:
     def test_process_failed_emits_failed_and_cleans_history(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         runner = runner_factory()
 
@@ -885,7 +892,7 @@ class TestAsyncRunnerProcessAndCoalesce:
         runner.shutdown()
 
     def test_coalesce_key_cancels_previous_latest_and_only_latest_completes(
-        self,
+        self: Self,
         runner_factory: Callable[..., AsyncRunner],
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
@@ -949,7 +956,7 @@ class TestAsyncRunnerProcessAndCoalesce:
         runner.shutdown()
 
     def test_completed_coalesced_job_clears_latest_tracking(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         """Completing the latest coalesced job removes its coalesce bookkeeping."""
         runner = runner_factory()
@@ -974,7 +981,7 @@ class TestAsyncRunnerProcessAndCoalesce:
         runner.shutdown()
 
     def test_at_most_once_rejects_duplicate_while_first_job_is_active(
-        self,
+        self: Self,
         runner_factory: Callable[..., AsyncRunner],
         log_records,
     ) -> None:
@@ -1045,7 +1052,7 @@ class TestAsyncRunnerProcessAndCoalesce:
         assert duplicate_records[0]["extra"]["reason"] == "at_most_once"
 
     def test_cancelled_at_most_once_job_does_not_block_replacement(
-        self, runner_factory: Callable[..., AsyncRunner]
+        self: Self, runner_factory: Callable[..., AsyncRunner]
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
         runner = runner_factory(thread_pending=pending)
@@ -1072,7 +1079,7 @@ class TestAsyncRunnerProcessAndCoalesce:
 
 class TestAsyncRunnerPreflight:
     def test_preflight_false_skips_submission_without_side_effects(
-        self,
+        self: Self,
         runner_factory: Callable[..., AsyncRunner],
     ) -> None:
         runner = runner_factory()
@@ -1105,7 +1112,7 @@ class TestAsyncRunnerPreflight:
         runner.shutdown()
 
     def test_preflight_true_submits_normally(
-        self,
+        self: Self,
         runner_factory: Callable[..., AsyncRunner],
     ) -> None:
         pending: dict[str, Callable[[], None]] = {}
@@ -1143,7 +1150,7 @@ class TestAsyncRunnerPreflight:
 
 class TestProcessPoolLogging:
     def test_process_pool_uses_isolated_worker_logger_initializer(
-        self,
+        self: Self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         run_identifier = "01fdb29d-2e6b-49d1-8956-9d1caa576d2c"
@@ -1152,7 +1159,7 @@ class TestProcessPoolLogging:
 
         class FakeExecutor:
             def __init__(
-                self,
+                self: Self,
                 *,
                 max_workers: int | None = None,
                 initializer: object | None = None,
@@ -1160,12 +1167,6 @@ class TestProcessPoolLogging:
                 events.append(("executor", None))
                 captured["max_workers"] = max_workers
                 captured["initializer"] = initializer
-
-            def submit(self, *_args: object, **_kwargs: object) -> None:
-                return None
-
-            def shutdown(self, **_kwargs: object) -> None:
-                return None
 
         monkeypatch.setattr(runner_mod, "ProcessPoolExecutor", FakeExecutor)
         monkeypatch.setattr(

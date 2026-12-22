@@ -112,6 +112,7 @@ def test_milestone_qr_encodes_canonical_primary_key() -> None:
 )
 def test_milestone_card_uses_responsive_qr_layout(
     terminal_width: int,
+    *,
     side_by_side: bool,
 ) -> None:
     """The QR stacks below metadata until the wide-card breakpoint."""
@@ -165,7 +166,8 @@ def test_wide_qr_does_not_style_table_spacing() -> None:
     ("code", "pk"),
     [("893000", "499+752"), ("893000", "509+000"), ("008000", "000+000")],
 )
-def test_exact_pk_outputs_recorded_label(code, pk):
+def test_exact_pk_outputs_recorded_label(code: str, *, pk: str) -> None:
+    """Protect metre precision and the canonical ID in human-readable CLI results."""
     result = runner.invoke(app, ["query", "milestone", code, "1", pk])
     assert result.exit_code == 0
     assert pk in result.output
@@ -175,7 +177,8 @@ def test_exact_pk_outputs_recorded_label(code, pk):
     assert "Longitude" in result.output
 
 
-def test_absent_pk_and_unavailable_bundle_are_distinct():
+def test_absent_pk_and_unavailable_bundle_are_distinct() -> None:
+    """Give operators a way to distinguish a missing PK from a broken installation."""
     args = ["query", "milestone", "893000", "1", "500+752"]
     result = runner.invoke(app, args)
     assert result.exit_code == 1
@@ -191,13 +194,15 @@ def test_absent_pk_and_unavailable_bundle_are_distinct():
 
 
 @pytest.mark.parametrize("pk", ["509", "509+00", "9007199254740+992"])
-def test_malformed_pk_exits_as_usage_error(pk):
+def test_malformed_pk_exits_as_usage_error(pk: str) -> None:
+    """Reject invalid labels before attempting any lookup in the reference bundle."""
     result = runner.invoke(app, ["query", "milestone", "893000", "1", pk])
     assert result.exit_code == 2
     assert "KM+MMM" in result.output
 
 
-def test_cli_qr_uses_exact_position():
+def test_cli_qr_uses_exact_position() -> None:
+    """Keep scanned milestones tied to the exact metre advertised by the CLI."""
     with patch("commands.query.presentation.segno.make") as qr:
         result = runner.invoke(app, ["query", "milestone", "893000", "1", "499+752"])
     assert result.exit_code == 0

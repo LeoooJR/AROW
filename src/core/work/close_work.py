@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
+from typing import Self, cast
 
 from core.adb.server import AdbServer
 from core.entrypoint_protocol import AdbRuntimeEntrypoint, CoreSignalEmitter
@@ -15,7 +15,7 @@ from logger import logger
 class CloseCoreRuntimeError(CoreException):
     """Close core runtime work failed."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self: Self, reason: str) -> None:
         """Initialize a runtime-close failure with its reason."""
         self.reason = reason
         super().__init__(reason)
@@ -33,7 +33,7 @@ class CloseCoreRuntimeWork(CoreRuntimeWork[CloseOutcome]):
     Worker job: close the core runtime.
     """
 
-    def __init__(self, adb_server: AdbServer) -> None:
+    def __init__(self: Self, adb_server: AdbServer) -> None:
         """Initialize close work for the active ADB server."""
         self._adb_server = adb_server
 
@@ -43,7 +43,7 @@ class CloseCoreRuntimeWork(CoreRuntimeWork[CloseOutcome]):
             "ADB server must be running before close work can stop it"
         ),
     )
-    def run(self) -> CloseOutcome:
+    def run(self: Self) -> CloseOutcome:
         """
         Stop the bound ADB server on a worker thread (AsyncRunner).
 

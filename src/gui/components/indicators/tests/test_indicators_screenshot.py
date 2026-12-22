@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.components.indicators import (
     ConditionIndicator,
@@ -16,12 +19,12 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.mark.screenshot
-def test_condition_indicator_warning_screenshot(qtbot, tmp_path) -> None:
+def test_condition_indicator_warning_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     indicator = ConditionIndicator()
     indicator.set_state("warning")
     capture_styled_widget_screenshot(
         qtbot,
-        indicator,
+        widget=indicator,
         tmp_path=tmp_path,
         filename="condition_indicator_warning.png",
         width=120,
@@ -30,7 +33,7 @@ def test_condition_indicator_warning_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_progress_bar_screenshot(qtbot, tmp_path) -> None:
+def test_progress_bar_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     progress = ProgressBar(
         None,
         minimum=0,
@@ -40,7 +43,7 @@ def test_progress_bar_screenshot(qtbot, tmp_path) -> None:
     )
     capture_styled_widget_screenshot(
         qtbot,
-        progress,
+        widget=progress,
         tmp_path=tmp_path,
         filename="progress_bar.png",
         width=420,
@@ -49,11 +52,11 @@ def test_progress_bar_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_status_badge_ready_screenshot(qtbot, tmp_path) -> None:
+def test_status_badge_ready_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     badge = StatusBadge(text="Ready", kind="ready")
     capture_styled_widget_screenshot(
         qtbot,
-        badge,
+        widget=badge,
         tmp_path=tmp_path,
         filename="status_badge_ready.png",
         width=220,
@@ -62,11 +65,11 @@ def test_status_badge_ready_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_dot_status_badge_ready_screenshot(qtbot, tmp_path) -> None:
+def test_dot_status_badge_ready_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     badge = DotStatusBadge(text="ADB ready", kind="ready")
     capture_styled_widget_screenshot(
         qtbot,
-        badge,
+        widget=badge,
         tmp_path=tmp_path,
         filename="dot_status_badge_ready.png",
         width=260,

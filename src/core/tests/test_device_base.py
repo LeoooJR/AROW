@@ -5,6 +5,7 @@ Tests for core device model modules.
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError, replace
+from typing import Self
 
 import pytest
 
@@ -19,13 +20,13 @@ pytestmark = [pytest.mark.devices]
 class TestDeviceDescriptor:
     """Tests for the DeviceDescriptor dataclass."""
 
-    def test_device_state_defaults(self) -> None:
+    def test_device_state_defaults(self: Self) -> None:
         """DeviceDescriptor has expected default values."""
         state = DeviceDescriptor()
         assert state.name == ""
         assert state.os == ""
 
-    def test_device_state_custom_values(self) -> None:
+    def test_device_state_custom_values(self: Self) -> None:
         """DeviceDescriptor accepts and stores custom values."""
         state = DeviceDescriptor(
             name="Pixel",
@@ -34,7 +35,7 @@ class TestDeviceDescriptor:
         assert state.name == "Pixel"
         assert state.os == "Android"
 
-    def test_device_descriptor_is_immutable_and_unhashable(self) -> None:
+    def test_device_descriptor_is_immutable_and_unhashable(self: Self) -> None:
         """Descriptor snapshots are immutable without becoming identity keys."""
         descriptor = DeviceDescriptor(name="Device")
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import ipaddress
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import Literal, Self, cast
 
 ConnectivityType = Literal["usb", "wifi"]
 
@@ -91,7 +91,7 @@ class AdbConnection:
     port: int | None = None
     last_connection: datetime.datetime | None = None
 
-    def __post_init__(self) -> None:
+    def __post_init__(self: Self) -> None:
         """Normalize and validate the immutable connection snapshot.
 
         Raises:
@@ -119,7 +119,7 @@ class AdbConnection:
 
     @classmethod
     def observed(
-        cls,
+        cls: type[Self],
         id: str,
         *,
         state: str = "",
@@ -168,11 +168,11 @@ class AdbConnection:
         )
 
     @property
-    def is_active(self) -> bool:
+    def is_active(self: Self) -> bool:
         """Return whether ADB reported the endpoint in the ``device`` state."""
         return self.state.casefold() == "device"
 
-    def serialize(self, *, json_compatible: bool = False) -> dict[str, object]:
+    def serialize(self: Self, *, json_compatible: bool = False) -> dict[str, object]:
         """Serialize the connection snapshot.
 
         Args:
@@ -196,7 +196,7 @@ class AdbConnection:
         }
 
     @classmethod
-    def deserialize(cls, payload: dict[str, object]) -> AdbConnection:
+    def deserialize(cls: type[Self], payload: dict[str, object]) -> AdbConnection:
         """Restore a connection snapshot from a serialized payload.
 
         Args:
@@ -211,21 +211,17 @@ class AdbConnection:
             TypeError: If a parsed timestamp violates the connection contract.
         """
         raw_timestamp = payload.get("last_connection")
-        timestamp = (
-            datetime.datetime.fromisoformat(raw_timestamp)
-            if isinstance(raw_timestamp, str) and raw_timestamp.strip()
-            else raw_timestamp if isinstance(raw_timestamp, datetime.datetime) else None
-        )
+        timestamp = None
+        if isinstance(raw_timestamp, datetime.datetime):
+            timestamp = raw_timestamp
+        elif isinstance(raw_timestamp, str) and raw_timestamp.strip():
+            timestamp = datetime.datetime.fromisoformat(raw_timestamp)
         raw_port = payload.get("port")
-        port = (
-            raw_port
-            if isinstance(raw_port, int) and not isinstance(raw_port, bool)
-            else (
-                int(raw_port)
-                if isinstance(raw_port, str) and raw_port.strip()
-                else None
-            )
-        )
+        port = None
+        if isinstance(raw_port, int) and not isinstance(raw_port, bool):
+            port = raw_port
+        elif isinstance(raw_port, str) and raw_port.strip():
+            port = int(raw_port)
         return cls(
             id=str(payload["id"]),
             state=str(payload.get("state") or ""),

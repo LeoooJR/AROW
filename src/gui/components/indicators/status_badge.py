@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
 from gui.components.base.component import Component
-from gui.constants.colors import Theme
 
 StatusBadgeKind = str  # "not-set" | "ready" | "muted" | "error"
 
@@ -28,7 +28,7 @@ class StatusBadge(QLabel, Component):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None = None,
         text: str = "",
         kind: StatusBadgeKind = "muted",
@@ -59,20 +59,11 @@ class StatusBadge(QLabel, Component):
         self._kind: StatusBadgeKind = kind
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Preserve the size policy requested by the containing layout."""
         self.setSizePolicy(*self._size_policy)
 
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the badge gains any."""
-        pass
-
-    def set_status(self, text: str, kind: StatusBadgeKind = "muted") -> None:
+    def set_status(self: Self, text: str, kind: StatusBadgeKind = "muted") -> None:
         """Update badge text and style kind."""
         self.setText(text)
         self.texts = StatusBadge.Text(label=text)
@@ -82,6 +73,6 @@ class StatusBadge(QLabel, Component):
         self.style().polish(self)
         self.update()
 
-    def kind(self) -> StatusBadgeKind:
+    def kind(self: Self) -> StatusBadgeKind:
         """Return the current status style kind."""
         return self._kind

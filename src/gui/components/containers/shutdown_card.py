@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QKeyEvent
@@ -60,7 +60,7 @@ class ShutdownCard(QFrame, Component):
         wait_button: Button
         force_button: Button
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the managed-shutdown status and decision card.
 
         Args:
@@ -134,31 +134,34 @@ class ShutdownCard(QFrame, Component):
         self.show_closing()
 
     @property
-    def mode(self) -> ShutdownCardMode:
+    def mode(self: Self) -> ShutdownCardMode:
         """Return the shutdown state currently presented by the card."""
         return self._mode
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Size the modal to fit its message and shutdown actions."""
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         self.setMinimumWidth(container_settings.SHUTDOWN_CARD.MIN_WIDTH)
         self.setMaximumWidth(container_settings.SHUTDOWN_CARD.MAX_WIDTH)
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
+        """Keep the title and supporting status centered between shutdown actions."""
         self.ui.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.description.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.caution.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Report the chosen shutdown action to the dialog owner."""
         self.ui.wait_button.clicked.connect(self.WaitRequested)
         self.ui.force_button.clicked.connect(self.ForceCloseRequested)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the shutdown status icon for the active theme."""
         self.ui.status_icon.set_path(
-            icon_qt_path_for_theme(theme, GenericIcons.EXCLAMATION)
+            icon_qt_path_for_theme(theme, member=GenericIcons.EXCLAMATION)
         )
 
-    def show_closing(self) -> None:
+    def show_closing(self: Self) -> None:
         """Present the initial non-interactive shutdown progress state."""
         self._set_mode(
             ShutdownCardMode.CLOSING,
@@ -166,7 +169,7 @@ class ShutdownCard(QFrame, Component):
             description=self.texts.closing_description,
         )
 
-    def show_decision(self, description: str) -> None:
+    def show_decision(self: Self, description: str) -> None:
         """Present timeout context and the wait/force choice."""
         self._set_mode(
             ShutdownCardMode.DECISION,
@@ -175,7 +178,7 @@ class ShutdownCard(QFrame, Component):
         )
         self.ui.wait_button.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    def show_waiting(self) -> None:
+    def show_waiting(self: Self) -> None:
         """Present continued progress while retaining the force-close escape."""
         self._set_mode(
             ShutdownCardMode.WAITING,
@@ -185,8 +188,9 @@ class ShutdownCard(QFrame, Component):
         self.ui.force_button.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _set_mode(
-        self, mode: ShutdownCardMode, *, title: str, description: str
+        self: Self, mode: ShutdownCardMode, *, title: str, description: str
     ) -> None:
+        """Switch available actions and status copy as shutdown progresses."""
         self._mode = mode
         self.setProperty("shutdown-mode", mode.value)
         self.style().unpolish(self)
@@ -198,7 +202,7 @@ class ShutdownCard(QFrame, Component):
         self.ui.wait_button.setVisible(decision)
         self.ui.force_button.setVisible(mode is not ShutdownCardMode.CLOSING)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:
+    def keyPressEvent(self: Self, event: QKeyEvent) -> None:
         """Treat Escape as the safe wait choice only when a decision is open."""
         if event.key() == Qt.Key.Key_Escape and self._mode is ShutdownCardMode.DECISION:
             self.WaitRequested.emit()

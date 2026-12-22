@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
@@ -25,7 +25,7 @@ class AuthenticationOverlay(QWidget):
     class UI:
         authentification_card: AuthentificationCard
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the modal authentication overlay.
 
         Args:
@@ -54,6 +54,6 @@ class AuthenticationOverlay(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.layout().setAlignment(card, Qt.AlignmentFlag.AlignCenter)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh authentication card icons for the active theme."""
         self.ui.authentification_card.apply_theme_icons(theme)

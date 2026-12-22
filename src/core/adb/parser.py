@@ -19,6 +19,8 @@ from core.adb.binary import AdbBinary
 from core.adb.listing import AdbListedConnection
 from core.devices.phone import Phone
 
+_MAX_TCP_PORT: Final[int] = 65535
+
 _PAIR_SUCCESS_LINE = re.compile(
     r"Successfully\s+paired\s+to\s+(\S+)\s+\[guid=([^\]]+)\]",
     re.IGNORECASE,
@@ -48,32 +50,26 @@ def parse_pair(output: str) -> Phone | None:
     ``host:port`` parsing via a final ``:`` split.
     """
     for raw in output.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        match = _PAIR_SUCCESS_LINE.search(line)
-        if not match:
-            continue
-        hostport, device_id = match.group(1), match.group(2).strip()
-        if not device_id or ":" not in hostport:
-            continue
-        host, port_str = hostport.rsplit(":", 1)
-        try:
-            port_num = int(port_str)
-        except ValueError:
-            continue
-        if not (1 <= port_num <= 65535):
-            continue
-        return Phone(
-            AdbConnection.observed(
-                device_id,
-                ip=host,
-                port=port_num,
-                state="device",
-            ),
-            name=None,
-        )
+        if match := _PAIR_SUCCESS_LINE.search(raw.strip()):
+            phone = _phone_from_pair_match(match)
+            if phone is not None:
+                return phone
     return None
+
+
+def _phone_from_pair_match(match: re.Match[str]) -> Phone | None:
+    """Build a phone only when ADB supplies a device ID and a valid port."""
+    hostport, device_id = match.group(1), match.group(2).strip()
+    if not device_id or ":" not in hostport:
+        return None
+    host, port_text = hostport.rsplit(":", 1)
+    port = parse_optional_int_line(port_text)
+    if port is None or not 1 <= port <= _MAX_TCP_PORT:
+        return None
+    return Phone(
+        AdbConnection.observed(device_id, ip=host, port=port, state="device"),
+        name=None,
+    )
 
 
 def parse_mdns_check(output: str) -> bool:
@@ -89,22 +85,16 @@ def parse_binary_version(output: str) -> AdbBinary:
     installed_path: Path | None = None
     for raw in output.splitlines():
         line = raw.strip()
-        if not line:
-            continue
-        if not version:
-            version = line
-            continue
-        if line.startswith("Version "):
-            build_version = line.removeprefix("Version ").strip() or None
-            if build_version is not None:
-                suffix = build_version.rsplit("-", 1)[-1]
-                try:
-                    build_number = int(suffix)
-                except ValueError:
-                    build_number = None
-            continue
-        if line.startswith("Installed as "):
-            installed_path = Path(line.removeprefix("Installed as ").strip())
+        if line:
+            if not version:
+                version = line
+            elif line.startswith("Version "):
+                build_version = line.removeprefix("Version ").strip() or None
+                if build_version is not None:
+                    suffix = build_version.rsplit("-", 1)[-1]
+                    build_number = parse_optional_int_line(suffix)
+            elif line.startswith("Installed as "):
+                installed_path = Path(line.removeprefix("Installed as ").strip())
     return AdbBinary(
         path=installed_path or AdbBinary().path,
         version=version,
@@ -116,45 +106,43 @@ def parse_binary_version(output: str) -> AdbBinary:
 def parse_devices(output: str) -> list[AdbListedConnection]:
     """Parse ``adb devices -l`` into endpoint rows; skip malformed lines."""
     observations: list[AdbListedConnection] = []
-    for raw in output.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("List of devices attached"):
-            continue
-        tokens = line.split()
-        if len(tokens) < 6:
-            continue
-        try:
-            connection_id, state = tokens[:2]
-            metadata = dict(token.split(":", 1) for token in tokens[2:] if ":" in token)
-            product = metadata["product"]
-            model = metadata["model"]
-            device = metadata["device"]
-            transport_id = metadata["transport_id"]
-            ip = ""
-            port: int | None = None
-            if ":" in connection_id:
-                host, port_value = connection_id.rsplit(":", 1)
-                ipaddress.IPv4Address(host)
-                parsed_port = int(port_value)
-                if 1 <= parsed_port <= 65535:
-                    ip, port = host, parsed_port
-            observations.append(
-                AdbListedConnection(
-                    connection=AdbConnection.observed(
-                        connection_id,
-                        ip=ip,
-                        port=port,
-                        state=state,
-                        transport_id=transport_id,
-                    ),
-                    product=product,
-                    model=model,
-                    device=device,
-                )
-            )
-        except (KeyError, ValueError, TypeError):
-            continue
+    for line in output.splitlines():
+        observation = _parse_device_row(line)
+        if observation is not None:
+            observations.append(observation)
     return observations
+
+
+def _parse_device_row(line: str) -> AdbListedConnection | None:
+    """Exclude headers and incomplete endpoints from the discovery result."""
+    if line.strip().startswith("List of devices attached"):
+        return None
+    tokens = line.split()
+    if len(tokens) < 6:
+        return None
+    connection_id, state = tokens[:2]
+    metadata = dict(token.split(":", 1) for token in tokens[2:] if ":" in token)
+    try:
+        product = metadata["product"]
+        model = metadata["model"]
+        device = metadata["device"]
+        transport_id = metadata["transport_id"]
+        ip = ""
+        port: int | None = None
+        if ":" in connection_id:
+            host, port_text = connection_id.rsplit(":", 1)
+            ipaddress.IPv4Address(host)
+            parsed_port = int(port_text)
+            if 1 <= parsed_port <= _MAX_TCP_PORT:
+                ip, port = host, parsed_port
+        connection = AdbConnection.observed(
+            connection_id, ip=ip, port=port, state=state, transport_id=transport_id
+        )
+        return AdbListedConnection(
+            connection=connection, product=product, model=model, device=device
+        )
+    except (KeyError, ValueError, TypeError):
+        return None
 
 
 def parse_device_state_from_listing(output: str, device_id: str) -> str | None:
@@ -187,34 +175,16 @@ def parse_shell_enrichment_properties(output: str) -> ShellEnrichmentProperties:
         _SHELL_ENRICHMENT_KEY_SDK: None,
         _SHELL_ENRICHMENT_KEY_RO_SERIALNO: "",
     }
-    valid_keys = set(parsed)
-    for raw in output.splitlines():
-        line = raw.strip()
-        if not line or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if key not in valid_keys:
-            continue
-        if key == _SHELL_ENRICHMENT_KEY_SDK:
-            parsed[key] = parse_optional_int_line(value)
-            continue
-        parsed[key] = value.strip()
+    valid_keys = frozenset(parsed)
+    for line in output.splitlines():
+        raw_key, separator, value = line.partition("=")
+        key = raw_key.strip()
+        if separator and key in valid_keys:
+            if key == _SHELL_ENRICHMENT_KEY_SDK:
+                parsed[key] = parse_optional_int_line(value)
+            else:
+                parsed[key] = value.strip()
     return parsed
-
-
-def _normalize_kv_key(key: str) -> str:
-    return key.strip().lower().replace(" ", "_").replace("/", "_")
-
-
-def _coerce_dumpsys_scalar(text: str) -> int | bool | str:
-    lowered = text.strip()
-    if lowered.lower() in ("true", "false"):
-        return lowered.lower() == "true"
-    try:
-        return int(lowered)
-    except ValueError:
-        return text.strip()
 
 
 def parse_battery(output: str) -> dict[str, int | bool | str]:
@@ -224,19 +194,32 @@ def parse_battery(output: str) -> dict[str, int | bool | str]:
     for raw_line in output.splitlines():
         if "Current Battery Service state:" in raw_line:
             in_section = True
-            continue
-        if not in_section:
-            continue
-        stripped = raw_line.strip()
-        if not stripped:
-            if parsed:
-                break
-            continue
-        match = re.match(r"^\s+(.+?):\s*(.+)$", raw_line)
-        if match:
-            key = _normalize_kv_key(match.group(1))
-            parsed[key] = _coerce_dumpsys_scalar(match.group(2))
+        elif in_section:
+            if parsed and not raw_line.strip():
+                return parsed
+            if raw_line.strip() and (
+                match := re.match(r"^\s+(.+?):\s*(.+)$", raw_line)
+            ):
+                key = _normalize_kv_key(match.group(1))
+                parsed[key] = _coerce_dumpsys_scalar(match.group(2))
     return parsed
+
+
+def _normalize_kv_key(key: str) -> str:
+    """Make dumpsys field names usable as stable dictionary keys."""
+    return key.strip().lower().replace(" ", "_").replace("/", "_")
+
+
+def _coerce_dumpsys_scalar(text: str) -> int | bool | str:
+    """Preserve native scalar types where the dumpsys value is unambiguous."""
+    stripped = text.strip()
+    lowered = stripped.lower()
+    if lowered in ("true", "false"):
+        return lowered == "true"
+    try:
+        return int(stripped)
+    except ValueError:
+        return stripped
 
 
 def parse_window_summary(output: str) -> dict[str, str | bool | None]:

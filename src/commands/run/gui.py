@@ -8,18 +8,12 @@ from PySide6 import QtWidgets
 from __init__ import __application__, __version__
 from application_paths import APPLICATION_PATHS
 from commands.run.options import RunOptions
-from logger import setup_logger
+from logger import logger, setup_logger
 
 
 def gui(context: typer.Context) -> None:
     """Run the application with GUI."""
     run_options = context.ensure_object(RunOptions)
-
-    try:
-        locale.setlocale(locale.LC_ALL, "en_US.UTF-8")
-    except locale.Error:
-        # Locale setting failed (not available on this machine); fallback to default locale.
-        pass
 
     paths = APPLICATION_PATHS
     default_log_path = paths.application_log_file()
@@ -41,6 +35,11 @@ def gui(context: typer.Context) -> None:
             f"cannot write application logs to {run_options.log_dir}: {exc}",
             param_hint="--log-dir",
         ) from exc
+
+    try:
+        locale.setlocale(locale.LC_ALL, "en_US.UTF-8")
+    except locale.Error:
+        logger.debug("US English UTF-8 locale unavailable; using the current locale")
 
     qt_application = QtWidgets.QApplication.instance()
     if qt_application is None:

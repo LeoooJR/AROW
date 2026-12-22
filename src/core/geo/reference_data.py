@@ -40,6 +40,7 @@ class SectionMetadata:
 
 @lru_cache(maxsize=4)
 def _check_bundle(directory: Path) -> None:
+    """Reject incomplete or mismatched railway artifacts before opening the repository."""
     try:
         manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
         if (
@@ -62,32 +63,38 @@ def _check_bundle(directory: Path) -> None:
 
 
 def reference_directory() -> Path:
+    """Find the reference bundle relative to the installed application."""
     return APPLICATION_PATHS.geo_datasets_dir / RAILWAY_BUNDLE_DIRECTORY
 
 
 def open_reference(directory: Path | None = None) -> RailwayReferenceRepository:
+    """Open only a validated reference bundle for desktop lookups."""
     root = (directory if directory is not None else reference_directory()).resolve()
     _check_bundle(root)
     return RailwayReferenceRepository(root / DATABASE_NAME)
 
 
 def find_milestone(identity: MilestoneId) -> Milestone | None:
+    """Look up an exact recorded position in the desktop reference."""
     with open_reference() as repository:
         return repository.find_milestone(identity)
 
 
 @lru_cache(maxsize=4)
 def _geometry(directory: Path) -> dict:
+    """Reuse validated railway line geometry across map renders."""
     _check_bundle(directory)
     return json.loads((directory / GEOMETRY_NAME).read_text(encoding="utf-8"))
 
 
 def railway_geometry() -> dict:
+    """Supply the bundled line geometry to the map renderer."""
     return _geometry(reference_directory().resolve())
 
 
 @lru_cache(maxsize=4)
 def _section_metadata(directory: Path) -> dict[RailwaySectionId, SectionMetadata]:
+    """Index searchable sections, including those with no line geometry."""
     sections: dict[RailwaySectionId, SectionMetadata] = {}
     with open_reference(directory) as repository:
         for railway in repository.load_searchable_railways():
@@ -107,4 +114,5 @@ def _section_metadata(directory: Path) -> dict[RailwaySectionId, SectionMetadata
 
 
 def find_section(identity: RailwaySectionId) -> SectionMetadata | None:
+    """Resolve canonical section details for the desktop query and map adapters."""
     return _section_metadata(reference_directory().resolve()).get(identity)

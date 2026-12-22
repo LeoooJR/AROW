@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QSignalSpy
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.location import MilestoneMetadataItem, MilestoneTargetBlock
 from gui.signals import signals
@@ -14,7 +15,7 @@ from gui.signals import signals
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_milestone_target_block_seeds_not_set_placeholders(qtbot) -> None:
+def test_milestone_target_block_seeds_not_set_placeholders(qtbot: QtBot) -> None:
     block = MilestoneTargetBlock()
     qtbot.addWidget(block)
 
@@ -31,7 +32,7 @@ def test_milestone_target_block_seeds_not_set_placeholders(qtbot) -> None:
 
 
 def test_milestone_target_block_updates_values_and_keeps_missing_placeholders(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     block = MilestoneTargetBlock()
     qtbot.addWidget(block)
@@ -52,7 +53,9 @@ def test_milestone_target_block_updates_values_and_keeps_missing_placeholders(
     assert block.ui.source_item.ui.value.text() == "--"
 
 
-def test_milestone_target_block_updates_status_and_repolishes_badge(qtbot) -> None:
+def test_milestone_target_block_updates_status_and_repolishes_badge(
+    qtbot: QtBot,
+) -> None:
     block = MilestoneTargetBlock()
     qtbot.addWidget(block)
 
@@ -64,7 +67,7 @@ def test_milestone_target_block_updates_status_and_repolishes_badge(qtbot) -> No
 
 
 def test_milestone_target_block_set_placeholder_values_uses_text_fields(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     block = MilestoneTargetBlock()
     qtbot.addWidget(block)
@@ -76,7 +79,7 @@ def test_milestone_target_block_set_placeholder_values_uses_text_fields(
     assert block.ui.status_badge.property("status-badge") == "ready"
 
 
-def test_milestone_target_block_bounds_coordinate_precision(qtbot) -> None:
+def test_milestone_target_block_bounds_coordinate_precision(qtbot: QtBot) -> None:
     block = MilestoneTargetBlock()
     qtbot.addWidget(block)
 
@@ -89,7 +92,9 @@ def test_milestone_target_block_bounds_coordinate_precision(qtbot) -> None:
     assert block.ui.latitude_item.raw_value == "48.987654"
 
 
-def test_milestone_metadata_item_elides_long_values_in_narrow_width(qtbot) -> None:
+def test_milestone_metadata_item_elides_long_values_in_narrow_width(
+    qtbot: QtBot,
+) -> None:
     item = MilestoneMetadataItem(None, key="Source")
     qtbot.addWidget(item)
     long_value = "SNCF-OPEN-DATA:pk-gps-v2026-with-extra-edge-case-label"
@@ -106,7 +111,7 @@ def test_milestone_metadata_item_elides_long_values_in_narrow_width(qtbot) -> No
     assert item.ui.value.text().endswith("…")
 
 
-def test_milestone_target_button_emits_target_selection_request(qtbot) -> None:
+def test_milestone_target_button_emits_target_selection_request(qtbot: QtBot) -> None:
     block = MilestoneTargetBlock()
     qtbot.addWidget(block)
     spy = QSignalSpy(signals.UI.TargetSelectionRequested)
@@ -116,7 +121,7 @@ def test_milestone_target_button_emits_target_selection_request(qtbot) -> None:
     assert spy.count() == 1
 
 
-def test_milestone_target_button_uses_theme_aware_crosshair_icon(qtbot) -> None:
+def test_milestone_target_button_uses_theme_aware_crosshair_icon(qtbot: QtBot) -> None:
     block = MilestoneTargetBlock()
     qtbot.addWidget(block)
 

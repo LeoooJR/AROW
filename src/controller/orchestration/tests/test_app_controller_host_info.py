@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 from unittest.mock import MagicMock
 
 from controller.orchestration.app_controller import AppController
@@ -10,7 +10,7 @@ from core.entrypoint import ModelEntrypoint
 
 
 class _AppControllerHostInfoProbe:
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.model_entrypoint = MagicMock(spec=ModelEntrypoint)
         self.model_entrypoint.host.name = "MacBook Pro"
         self.model_entrypoint.host.os = "macOS"

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
@@ -37,7 +37,7 @@ class ConnectionActionsBlock(VerticalLayoutWrapper, Block):
         buttons_wrapper: VerticalLayoutWrapper
         body_wrapper: VerticalLayoutWrapper
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build wireless and USB Android connection actions.
 
         Args:
@@ -107,7 +107,8 @@ class ConnectionActionsBlock(VerticalLayoutWrapper, Block):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Give both connection actions room to stay legible in the welcome layout."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.body_wrapper.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
@@ -122,7 +123,8 @@ class ConnectionActionsBlock(VerticalLayoutWrapper, Block):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
+        """Anchor connection controls below the welcome section heading."""
         self.ui.title.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
@@ -131,20 +133,21 @@ class ConnectionActionsBlock(VerticalLayoutWrapper, Block):
         )
         self.ui.buttons_wrapper.get_layout().setAlignment(Qt.AlignmentFlag.AlignTop)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Leave connection actions available to the containing view for wiring."""
         pass
 
     @property
-    def wifi_button(self) -> WalkthroughButton:
+    def wifi_button(self: Self) -> WalkthroughButton:
         """Return the Wi-Fi connection button."""
         return self.ui.wifi_button
 
     @property
-    def usb_button(self) -> WalkthroughButton:
+    def usb_button(self: Self) -> WalkthroughButton:
         """Return the USB connection button."""
         return self.ui.usb_button
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh connection action icons for the active theme."""
         self.ui.wifi_button.apply_theme_icons(theme)
         self.ui.usb_button.apply_theme_icons(theme)

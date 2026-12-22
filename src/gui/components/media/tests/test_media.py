@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.components.media import SVG, Image, get_svg_size
 from gui.components.media.svg_settings import svg_settings
@@ -19,7 +20,7 @@ def test_svg_size_scales_from_font_size() -> None:
     assert small.width() == small.height()
 
 
-def test_svg_accepts_invalid_path_without_crashing(qtbot) -> None:
+def test_svg_accepts_invalid_path_without_crashing(qtbot: QtBot) -> None:
     svg = SVG("/missing/icon.svg")
     qtbot.addWidget(svg)
 
@@ -29,7 +30,7 @@ def test_svg_accepts_invalid_path_without_crashing(qtbot) -> None:
     assert svg.property("svg") is True
 
 
-def test_image_handles_missing_and_replaced_pixmap_paths(qtbot) -> None:
+def test_image_handles_missing_and_replaced_pixmap_paths(qtbot: QtBot) -> None:
     image = Image(None, "/missing/image.png")
     qtbot.addWidget(image)
 

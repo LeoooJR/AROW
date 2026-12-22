@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 from time import monotonic
-from typing import Deque, Final
+from typing import Deque, Final, Self
 
 from PySide6.QtCore import QTimer, Slot
 from PySide6.QtGui import QColor, QPalette
@@ -44,7 +44,7 @@ class AppShell(QWidget):
         workspace: WorkspaceLayout
         toast: Toast | None = None
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the application shell around the top bar and workspace.
 
         Args:
@@ -72,12 +72,13 @@ class AppShell(QWidget):
         self.ui = AppShell.UI(header=header, workspace=workspace)
         self._connect_signals()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh shell child icons for the active theme."""
         self.ui.header.apply_theme_icons(theme)
         self.ui.workspace.apply_theme_icons(theme)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Wire shell-level navigation and dialogs once the workspace is ready."""
         signals.UI.DisplayLeftPanelsRequested.connect(self._display_left_panels)
         signals.UI.HideLeftPanelsRequested.connect(self._hide_left_panels)
         signals.UI.DisplayRightPanelsRequested.connect(self._display_right_panels)
@@ -88,23 +89,28 @@ class AppShell(QWidget):
         )
 
     @Slot()
-    def _display_left_panels(self) -> None:
-        self.ui.workspace.set_left_panels_visibility(True)
+    def _display_left_panels(self: Self) -> None:
+        """Honor an explicit request to reveal device and activity controls."""
+        self.ui.workspace.set_left_panels_visibility(visible=True)
 
     @Slot()
-    def _hide_left_panels(self) -> None:
-        self.ui.workspace.set_left_panels_visibility(False)
+    def _hide_left_panels(self: Self) -> None:
+        """Collapse the left rail without toggling when it is already hidden."""
+        self.ui.workspace.set_left_panels_visibility(visible=False)
 
     @Slot()
-    def _display_right_panels(self) -> None:
-        self.ui.workspace.set_right_panels_visibility(True)
+    def _display_right_panels(self: Self) -> None:
+        """Reveal the milestone controls using the workspace's animation."""
+        self.ui.workspace.set_right_panels_visibility(visible=True)
 
     @Slot()
-    def _hide_right_panels(self) -> None:
-        self.ui.workspace.set_right_panels_visibility(False)
+    def _hide_right_panels(self: Self) -> None:
+        """Collapse the milestone controls without disturbing the current route."""
+        self.ui.workspace.set_right_panels_visibility(visible=False)
 
     @Slot()
-    def _on_add_device_requested(self) -> None:
+    def _on_add_device_requested(self: Self) -> None:
+        """Confirm that the operator wants to begin the pairing flow."""
         dialog = QuestionDialog(
             self,
             icon=GenericIcons.DEVICE,
@@ -120,10 +126,11 @@ class AppShell(QWidget):
             signals.DEVICE.AuthentificationCancelled.emit()
 
     @Slot()
-    def _on_authentification_confirmed(self) -> None:
+    def _on_authentification_confirmed(self: Self) -> None:
+        """Acknowledge the pairing request immediately while the worker runs."""
         self.post_toast(self.texts.connecting_to_device_toast, level="info")
 
-    def post_toast(self, text: str, level: str) -> None:
+    def post_toast(self: Self, text: str, level: str) -> None:
         """Enqueue a toast and display messages sequentially."""
         if not text:
             return
@@ -143,7 +150,8 @@ class AppShell(QWidget):
         self._show_next_toast()
 
     @Slot()
-    def _show_next_toast(self) -> None:
+    def _show_next_toast(self: Self) -> None:
+        """Show queued messages in order once the current toast releases its slot."""
         current_toast = self.ui.toast
         if (
             current_toast is not None
@@ -166,6 +174,7 @@ class AppShell(QWidget):
             QTimer.singleShot(0, self._show_next_toast)
 
     @Slot()
-    def _on_active_toast_destroyed(self) -> None:
+    def _on_active_toast_destroyed(self: Self) -> None:
+        """Release the active toast reference before advancing queued messages."""
         self.ui.toast = None
         QTimer.singleShot(0, self._show_next_toast)

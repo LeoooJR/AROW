@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Self
 
 from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
@@ -26,11 +27,13 @@ from core.devices.phone import Phone
 from core.geo.location import Location
 from logger import logger
 
+_PAIR_OUTPUT_LIMIT = 500
+
 
 class AdbClient:
     """Client to execute adb commands."""
 
-    def __init__(self, binary: AdbBinary) -> None:
+    def __init__(self: Self, binary: AdbBinary) -> None:
         """Initialize the client for an ADB binary.
 
         Args:
@@ -40,50 +43,50 @@ class AdbClient:
         self._history_manager = AdbCommandHistoryManager()
 
     @property
-    def binary(self) -> AdbBinary:
+    def binary(self: Self) -> AdbBinary:
         """Return the ADB binary used by this client."""
         return self._executor.binary
 
-    def _create_executor(self, binary: AdbBinary) -> AdbCommandExecutor:
+    def _create_executor(self: Self, binary: AdbBinary) -> AdbCommandExecutor:
         """Create the command executor owned by this client."""
         return AdbCommandExecutor(binary)
 
     @property
-    def history(self) -> AdbCommandHistory:
+    def history(self: Self) -> AdbCommandHistory:
         """Get the history of the adb client."""
         return self._history_manager.history
 
     @history.setter
     def history(
-        self,
+        self: Self,
         history: AdbCommandHistoryEntries,
     ) -> None:
         """Set the history of the adb client."""
         self._history_manager.replace(history)
 
     @history.deleter
-    def history(self) -> None:
+    def history(self: Self) -> None:
         """Delete the history of the adb client."""
         self._history_manager.clear()
 
     def add_to_history(
-        self, command: AdbCommandSpec[object], result: AdbCommandResult
+        self: Self, command: AdbCommandSpec[object], result: AdbCommandResult
     ) -> None:
         """Add to the history of the adb client."""
         self._history_manager.add(command, result)
 
-    def remove_from_history(self, command: AdbCommandSpec[object]) -> None:
+    def remove_from_history(self: Self, command: AdbCommandSpec[object]) -> None:
         """Remove from the history of the adb client."""
         self._history_manager.remove(command)
 
-    def status(self, connection: AdbConnection) -> str:
+    def status(self: Self, connection: AdbConnection) -> str:
         """
         Read the ADB connection state of a specific device via ``adb -s <id> get-state``.
         """
         command = AdbCommands.STATUS
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             raise AdbClientException(
                 f"Failed to get device state for {connection.id}: {exc}"
@@ -95,27 +98,31 @@ class AdbClient:
             )
         return state
 
-    def pair(self, ip: str, port: int, association_code: str) -> Phone:
+    def pair(self: Self, ip: str, port: int, association_code: str) -> Phone:
         """
         Pair with a device and return a ``Phone`` parsed from adb output (``guid=`` id).
         """
         command = AdbCommands.PAIR
         try:
-            result = self._execute(command.invoke(f"{ip}:{port}", association_code))
+            result = self._execute(command.invoke((f"{ip}:{port}", association_code)))
         except AdbClientException:
             raise
-        raise_client_for_result(command, result)
+        raise_client_for_result(command, result=result)
         combined = f"{result.output or ''}\n{result.error or ''}".strip()
         phone = command.parse(combined)
         if phone is None:
-            snippet = combined if len(combined) <= 500 else combined[:500] + "…"
+            snippet = (
+                combined
+                if len(combined) <= _PAIR_OUTPUT_LIMIT
+                else f"{combined[:_PAIR_OUTPUT_LIMIT]}…"
+            )
             raise AdbClientException(
                 "Unparseable adb pair output (expected 'Successfully paired to … [guid=…]'): "
                 f"{snippet}"
             )
         return phone
 
-    def list_connections(self) -> list[AdbListedConnection]:
+    def list_connections(self: Self) -> list[AdbListedConnection]:
         """List current ADB endpoints without constructing physical phones.
 
         Returns:
@@ -129,11 +136,11 @@ class AdbClient:
             result = self._execute(command.invoke())
         except AdbClientException:
             raise
-        raise_client_for_result(command, result)
+        raise_client_for_result(command, result=result)
         return command.parse(result.output or "")
 
     def send_notification(
-        self, connection: AdbConnection, title: str, message: str
+        self: Self, connection: AdbConnection, title: str, message: str
     ) -> bool:
         """
         Send a notification to the device.
@@ -149,15 +156,15 @@ class AdbClient:
         command = AdbCommands.SEND_NOTIFICATION
         try:
             result = self._execute(
-                command.invoke("-t", title, "-m", message),
+                command.invoke(("-t", title, "-m", message)),
                 connection,
             )
         except AdbClientException:
             raise
-        raise_client_for_result(command, result)
+        raise_client_for_result(command, result=result)
         return command.parse(result.output or "")
 
-    def enable_location_services(self) -> None:
+    def enable_location_services(self: Self) -> None:
         """Enable Android location services.
 
         Raises:
@@ -165,7 +172,7 @@ class AdbClient:
         """
         raise NotImplementedError("Enabling location services is not implemented")
 
-    def disable_location_services(self) -> None:
+    def disable_location_services(self: Self) -> None:
         """Disable Android location services.
 
         Raises:
@@ -173,11 +180,11 @@ class AdbClient:
         """
         raise NotImplementedError("Disabling location services is not implemented")
 
-    def set_mock_location(self, location: Location) -> None:
+    def set_mock_location(self: Self, location: Location) -> None:
         """Define a fake GPS location."""
         raise NotImplementedError("Setting a mock location is not implemented")
 
-    def get_ro_serialno(self, connection: AdbConnection) -> str:
+    def get_ro_serialno(self: Self, connection: AdbConnection) -> str:
         """
         Read ``ro.serialno`` on the device: ``adb -s <id> shell getprop ro.serialno``.
 
@@ -186,7 +193,7 @@ class AdbClient:
         command = AdbCommands.GET_SERIAL_NO
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             logger.debug(
                 "Device serial property could not be read",
@@ -207,14 +214,14 @@ class AdbClient:
         )
         return out
 
-    def get_device_name_prop(self, connection: AdbConnection) -> str:
+    def get_device_name_prop(self: Self, connection: AdbConnection) -> str:
         """
         ``adb -s <id> shell getprop device_name``. Returns stripped value or ``""`` on failure.
         """
         command = AdbCommands.GET_DEVICE_NAME
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             logger.debug(
                 "Device name property could not be read",
@@ -225,14 +232,14 @@ class AdbClient:
         parsed = command.parse(result.output or "")
         return (parsed or "").strip()
 
-    def get_android_release(self, connection: AdbConnection) -> str:
+    def get_android_release(self: Self, connection: AdbConnection) -> str:
         """
         ``ro.build.version.release`` — Android version string (e.g. ``"15"``).
         """
         command = AdbCommands.GET_ANDROID_VERSION
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             logger.debug(
                 "Android release property could not be read",
@@ -243,12 +250,12 @@ class AdbClient:
         parsed = command.parse(result.output or "")
         return (parsed or "").strip()
 
-    def get_product_manufacturer(self, connection: AdbConnection) -> str:
+    def get_product_manufacturer(self: Self, connection: AdbConnection) -> str:
         """``ro.product.manufacturer``."""
         command = AdbCommands.GET_MANUFACTURER
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             logger.debug(
                 "Device manufacturer property could not be read",
@@ -259,12 +266,12 @@ class AdbClient:
         parsed = command.parse(result.output or "")
         return (parsed or "").strip()
 
-    def get_product_model(self, connection: AdbConnection) -> str:
+    def get_product_model(self: Self, connection: AdbConnection) -> str:
         """``ro.product.model`` (commercial model string)."""
         command = AdbCommands.GET_PRODUCT_MODEL
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             logger.debug(
                 "Device model property could not be read",
@@ -275,12 +282,12 @@ class AdbClient:
         parsed = command.parse(result.output or "")
         return (parsed or "").strip()
 
-    def get_android_sdk_api_level(self, connection: AdbConnection) -> int | None:
+    def get_android_sdk_api_level(self: Self, connection: AdbConnection) -> int | None:
         """``ro.build.version.sdk`` as integer API level, or ``None`` if unreadable."""
         command = AdbCommands.GET_SDK_VERSION
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             logger.debug(
                 "Android SDK property could not be read",
@@ -291,7 +298,7 @@ class AdbClient:
         return command.parse(result.output or "")
 
     def get_shell_enrichment_properties(
-        self, connection: AdbConnection
+        self: Self, connection: AdbConnection
     ) -> ShellEnrichmentProperties:
         """
         Fetch shell-backed device enrichment properties in one ADB round trip.
@@ -302,7 +309,7 @@ class AdbClient:
         command = AdbCommands.GET_SHELL_ENRICHMENT_PROPERTIES
         try:
             result = self._execute(command.invoke(), connection)
-            raise_client_for_result(command, result)
+            raise_client_for_result(command, result=result)
         except AdbClientException as exc:
             logger.warning(
                 "Device shell properties could not be enriched",
@@ -313,7 +320,7 @@ class AdbClient:
         return command.parse(result.output or "")
 
     def _execute(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         connection: AdbConnection | None = None,
     ) -> AdbCommandResult:
@@ -346,7 +353,7 @@ class AdbClient:
         return result_with_diagnostic
 
     def _diagnose_connection_reference(
-        self, connection: AdbConnection, failed_command: AdbCommandSpec[object]
+        self: Self, connection: AdbConnection, failed_command: AdbCommandSpec[object]
     ) -> str:
         """Check once whether a failed command's target remains listed by ADB."""
         connections_command = AdbCommands.LIST_CONNECTIONS
@@ -384,7 +391,7 @@ class AdbClient:
 
         state = parse_device_state_from_listing(
             result.output or "",
-            connection.id,
+            device_id=connection.id,
         )
         if state is None:
             logger.warning(

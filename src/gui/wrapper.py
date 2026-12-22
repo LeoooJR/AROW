@@ -1,4 +1,6 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
@@ -20,19 +22,20 @@ class VerticalLayoutWrapper(QFrame):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget,
-        widgets: QWidget | list[QWidget] = [],
+        widgets: QWidget | Sequence[QWidget] = (),
         spacing: int = 0,
         margins: tuple = (0, 0, 0, 0),
+        *,
         stretch_at_beginning: bool = False,
         stretch_at_end: bool = False,
-    ):
+    ) -> None:
         """Lay out one or more widgets in a vertical column.
 
         Args:
             parent: Qt parent for this frame.
-            widgets: Single widget or list of widgets to stack vertically.
+            widgets: Single widget or sequence of widgets to stack vertically.
             spacing: Pixels between consecutive widgets.
             margins: Layout contents margins (left, top, right, bottom).
             stretch_at_beginning: When True, insert a stretch before the widgets.
@@ -52,7 +55,7 @@ class VerticalLayoutWrapper(QFrame):
         if stretch_at_beginning:
             layout.addStretch()
 
-        if isinstance(widgets, list):
+        if isinstance(widgets, Sequence):
             for widget in widgets:
                 layout.addWidget(widget)
         else:
@@ -63,7 +66,7 @@ class VerticalLayoutWrapper(QFrame):
 
         self.setLayout(layout)
 
-    def add_widget(self, widget: QWidget):
+    def add_widget(self: Self, widget: QWidget) -> None:
         """Append a widget to the bottom of the vertical layout.
 
         Args:
@@ -71,11 +74,11 @@ class VerticalLayoutWrapper(QFrame):
         """
         self.layout().addWidget(widget)
 
-    def get_layout(self) -> QVBoxLayout:
+    def get_layout(self: Self) -> QVBoxLayout:
         """Return the owned vertical layout."""
         return self.layout()
 
-    def get_widgets(self) -> list[QWidget]:
+    def get_widgets(self: Self) -> list[QWidget]:
         """Return the widgets currently held by the vertical layout."""
         return [self.layout().itemAt(i).widget() for i in range(self.layout().count())]
 
@@ -96,19 +99,20 @@ class HorizontalLayoutWrapper(QFrame):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget,
-        widgets: QWidget | list[QWidget] = [],
+        widgets: QWidget | Sequence[QWidget] = (),
         spacing: int = 0,
         margins: tuple = (0, 0, 0, 0),
+        *,
         stretch_at_beginning: bool = False,
         stretch_at_end: bool = False,
-    ):
+    ) -> None:
         """Lay out one or more widgets in a horizontal row.
 
         Args:
             parent: Qt parent for this frame.
-            widgets: Single widget or list of widgets to place left-to-right.
+            widgets: Single widget or sequence of widgets to place left-to-right.
             spacing: Pixels between consecutive widgets.
             margins: Layout contents margins (left, top, right, bottom).
             stretch_at_beginning: When True, insert a stretch before the widgets.
@@ -128,7 +132,7 @@ class HorizontalLayoutWrapper(QFrame):
         if stretch_at_beginning:
             layout.addStretch()
 
-        if isinstance(widgets, list):
+        if isinstance(widgets, Sequence):
             for widget in widgets:
                 layout.addWidget(widget)
         else:
@@ -139,7 +143,7 @@ class HorizontalLayoutWrapper(QFrame):
 
         self.setLayout(layout)
 
-    def add_widget(self, widget: QWidget):
+    def add_widget(self: Self, widget: QWidget) -> None:
         """Append a widget to the right end of the horizontal layout.
 
         Args:
@@ -147,11 +151,11 @@ class HorizontalLayoutWrapper(QFrame):
         """
         self.layout().addWidget(widget)
 
-    def get_layout(self) -> QHBoxLayout:
+    def get_layout(self: Self) -> QHBoxLayout:
         """Return the owned horizontal layout."""
         return self.layout()
 
-    def get_widgets(self) -> list[QWidget]:
+    def get_widgets(self: Self) -> list[QWidget]:
         """Return the widgets currently held by the horizontal layout."""
         return [self.layout().itemAt(i).widget() for i in range(self.layout().count())]
 
@@ -172,13 +176,13 @@ class GridLayoutWrapper(QFrame):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget,
-        widgets: QWidget | list[tuple[QWidget, int, int]] = [],
+        widgets: QWidget | Sequence[tuple[QWidget, int, int]] = (),
         spacing: int = 0,
         margins: tuple = (0, 0, 0, 0),
         alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignCenter,
-    ):
+    ) -> None:
         """Lay out widgets on a grid with optional per-cell alignment.
 
         Args:
@@ -199,7 +203,7 @@ class GridLayoutWrapper(QFrame):
         layout.setContentsMargins(*margins)
         layout.setSpacing(spacing)
 
-        if isinstance(widgets, list):
+        if isinstance(widgets, Sequence):
             for widget, row, column in widgets:
                 layout.addWidget(widget, row, column, alignment=alignment)
         else:
@@ -208,12 +212,12 @@ class GridLayoutWrapper(QFrame):
         self.setLayout(layout)
 
     def add_widget(
-        self,
+        self: Self,
         widget: QWidget,
         row: int,
         column: int,
         alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignCenter,
-    ):
+    ) -> None:
         """Place a widget at the given grid cell.
 
         Args:
@@ -224,11 +228,11 @@ class GridLayoutWrapper(QFrame):
         """
         self.layout().addWidget(widget, row, column, alignment=alignment)
 
-    def get_layout(self) -> QGridLayout:
+    def get_layout(self: Self) -> QGridLayout:
         """Return the owned grid layout."""
         return self.layout()
 
-    def get_widgets(self) -> list[tuple[QWidget, int, int]]:
+    def get_widgets(self: Self) -> list[tuple[QWidget, int, int]]:
         """Return widgets and their current grid coordinates."""
         return [
             (

@@ -6,6 +6,7 @@ from typing import cast
 
 import pytest
 from PySide6.QtWidgets import QWidget
+from pytestqt.qtbot import QtBot
 
 from gui.constants.icons import GenericIcons
 from gui.routing import PageRoute, PageRouter
@@ -35,7 +36,7 @@ def _register_pages(router: PageRouter) -> dict[PageRoute, QWidget]:
     return pages
 
 
-def test_router_registers_named_pages_and_preserves_visibility(qtbot) -> None:
+def test_router_registers_named_pages_and_preserves_visibility(qtbot: QtBot) -> None:
     router = PageRouter()
     qtbot.addWidget(router)
 
@@ -47,7 +48,7 @@ def test_router_registers_named_pages_and_preserves_visibility(qtbot) -> None:
     assert router.is_route_visible(PageRoute.DEVICE) is False
 
 
-def test_router_navigates_by_route_and_emits_route_change(qtbot) -> None:
+def test_router_navigates_by_route_and_emits_route_change(qtbot: QtBot) -> None:
     router = PageRouter()
     qtbot.addWidget(router)
     _register_pages(router)
@@ -59,7 +60,7 @@ def test_router_navigates_by_route_and_emits_route_change(qtbot) -> None:
     assert router.current_route is PageRoute.MAP
 
 
-def test_router_rejects_duplicate_and_unknown_routes(qtbot) -> None:
+def test_router_rejects_duplicate_and_unknown_routes(qtbot: QtBot) -> None:
     router = PageRouter()
     qtbot.addWidget(router)
     _register_pages(router)
@@ -76,11 +77,11 @@ def test_router_rejects_duplicate_and_unknown_routes(qtbot) -> None:
         router.navigate(cast(PageRoute, "missing"))
 
 
-def test_router_can_show_a_hidden_route(qtbot) -> None:
+def test_router_can_show_a_hidden_route(qtbot: QtBot) -> None:
     router = PageRouter()
     qtbot.addWidget(router)
     _register_pages(router)
 
-    router.set_route_visible(PageRoute.DEVICE, True)
+    router.set_route_visible(PageRoute.DEVICE, visible=True)
 
     assert router.is_route_visible(PageRoute.DEVICE) is True

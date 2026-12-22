@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Slot
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from gui.blocks.activity import (
@@ -39,10 +40,10 @@ class LogPanel(CollapsiblePanel):
     class UI:
         title: LeadingIconLabel
         header: QWidget
-        body: VerticalLayoutWrapper
+        body: QWidget
         activity_log_block: ActivityLogBlock
 
-    def __init__(self, parent=None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the collapsible activity-log panel.
 
         Args:
@@ -66,7 +67,7 @@ class LogPanel(CollapsiblePanel):
             activity_log_block=self._activity_log_block,
         )
 
-    def _build_body(self) -> VerticalLayoutWrapper:
+    def _build_body(self: Self) -> VerticalLayoutWrapper:
         """Build the activity-log body block."""
         self._activity_log_block = ActivityLogBlock(self)
         return VerticalLayoutWrapper(
@@ -76,11 +77,11 @@ class LogPanel(CollapsiblePanel):
             margins=Settings.SPACING.MARGIN_NONE,
         )
 
-    def _set_body_alignment(self) -> None:
+    def _set_body_alignment(self: Self) -> None:
         """Activity log body has no extra panel-owned alignment."""
         pass
 
-    def _set_body_size_policy(self) -> None:
+    def _set_body_size_policy(self: Self) -> None:
         """Set size policies for the activity log body."""
         self.body.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
@@ -89,21 +90,21 @@ class LogPanel(CollapsiblePanel):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
 
-    def _connect_body_signals(self) -> None:
+    def _connect_body_signals(self: Self) -> None:
         """Activity log panel body has no extra signals."""
         pass
 
-    def _apply_body_theme_icons(self, theme: Theme) -> None:
+    def _apply_body_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh activity log block icons for ``theme``."""
         self._activity_log_block.apply_theme_icons(theme)
 
-    def resizeEvent(self, event) -> None:
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Refresh the activity-log layout after the panel is resized."""
         super().resizeEvent(event)
         self.refresh_layout()
 
     @Slot()
-    def refresh_layout(self, *, deferred: bool = True) -> None:
+    def refresh_layout(self: Self, *, deferred: bool = True) -> None:
         """Refresh responsive activity-log layout state.
 
         Args:
@@ -111,11 +112,11 @@ class LogPanel(CollapsiblePanel):
         """
         self.ui.activity_log_block.refresh_layout(deferred=deferred)
 
-    def logs_list(self) -> List:
+    def logs_list(self: Self) -> List:
         """Return the activity log list widget."""
         return self.ui.activity_log_block.logs_list
 
-    def file_display_widget(self) -> File:
+    def file_display_widget(self: Self) -> File:
         """Return the activity log file summary widget."""
         return self.ui.activity_log_block.file_display_widget
 

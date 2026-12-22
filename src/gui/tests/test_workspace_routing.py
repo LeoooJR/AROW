@@ -1,11 +1,13 @@
 """Integration tests for signal-driven workspace routing."""
 
+from pytestqt.qtbot import QtBot
+
 from gui.layouts import WorkspaceLayout
 from gui.routing import PageRoute
 from gui.signals import signals
 
 
-def test_target_selection_routes_to_map_and_emits_activation(qtbot) -> None:
+def test_target_selection_routes_to_map_and_emits_activation(qtbot: QtBot) -> None:
     workspace = WorkspaceLayout()
     qtbot.addWidget(workspace)
 
@@ -15,7 +17,7 @@ def test_target_selection_routes_to_map_and_emits_activation(qtbot) -> None:
     assert workspace.ui.router.current_route is PageRoute.MAP
 
 
-def test_device_selection_and_removal_route_by_name(qtbot) -> None:
+def test_device_selection_and_removal_route_by_name(qtbot: QtBot) -> None:
     workspace = WorkspaceLayout()
     qtbot.addWidget(workspace)
 
@@ -30,7 +32,9 @@ def test_device_selection_and_removal_route_by_name(qtbot) -> None:
     assert workspace.ui.progress_bar.value() == 0
 
 
-def test_location_validation_advances_progress_without_changing_route(qtbot) -> None:
+def test_location_validation_advances_progress_without_changing_route(
+    qtbot: QtBot,
+) -> None:
     workspace = WorkspaceLayout()
     qtbot.addWidget(workspace)
 

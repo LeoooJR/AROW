@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.components.buttons import Button, ToolButton, WalkthroughButton
 from gui.components.buttons.button_settings import button_settings
@@ -11,7 +12,7 @@ from gui.constants.icons import GenericIcons, OperatingSystemIcons
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_button_and_tool_button_apply_basic_properties(qtbot) -> None:
+def test_button_and_tool_button_apply_basic_properties(qtbot: QtBot) -> None:
     button = Button(None, "Run", icon=GenericIcons.PLAY)
     tool_button = ToolButton(None, icon=GenericIcons.PLUS, tooltip="Add")
     qtbot.addWidget(button)
@@ -24,7 +25,7 @@ def test_button_and_tool_button_apply_basic_properties(qtbot) -> None:
     assert tool_button.property("tool-button") is True
 
 
-def test_tool_button_ignores_empty_icon_update(qtbot) -> None:
+def test_tool_button_ignores_empty_icon_update(qtbot: QtBot) -> None:
     button = ToolButton(None, icon=GenericIcons.PLUS)
     qtbot.addWidget(button)
     before = button._icon
@@ -35,7 +36,7 @@ def test_tool_button_ignores_empty_icon_update(qtbot) -> None:
 
 
 def test_walkthrough_button_builds_internal_labels_and_rejects_missing_icon(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     button = WalkthroughButton(
         None,

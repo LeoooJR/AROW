@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Self
 from unittest.mock import MagicMock
 
 from controller.orchestration.app_controller import (
@@ -14,15 +15,15 @@ from controller.runner import DrainHandle
 
 
 class _RunnerStub:
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.cancel_exclusions: list[frozenset[str]] = []
         self.drain_requests: list[tuple[float | None, DrainHandle]] = []
         self.shutdown = MagicMock()
 
-    def cancel_active(self, *, excluding_names: frozenset[str]) -> None:
+    def cancel_active(self: Self, *, excluding_names: frozenset[str]) -> None:
         self.cancel_exclusions.append(excluding_names)
 
-    def request_drain(self, timeout: float | None) -> DrainHandle:
+    def request_drain(self: Self, timeout: float | None) -> DrainHandle:
         handle = DrainHandle()
         self.drain_requests.append((timeout, handle))
         return handle
@@ -47,7 +48,7 @@ class _AppControllerProbe:
     _finalize_shutdown = AppController._finalize_shutdown
     _persist_simulations_best_effort = AppController._persist_simulations_best_effort
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self._shutdown_state = _ShutdownState.RUNNING
         self._shutdown_drain: DrainHandle | None = None
         self.runner = _RunnerStub()

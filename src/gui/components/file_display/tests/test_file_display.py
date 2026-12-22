@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.components.file_display import File
 from gui.signals import signals
@@ -12,7 +13,7 @@ from gui.signals import signals
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_file_display_updates_name_and_type(qtbot) -> None:
+def test_file_display_updates_name_and_type(qtbot: QtBot) -> None:
     file_widget = File(None, "activity.log", "log", file_save=True)
     qtbot.addWidget(file_widget)
 
@@ -27,7 +28,7 @@ def test_file_display_updates_name_and_type(qtbot) -> None:
     assert file_widget._file_date_label is None
 
 
-def test_file_display_renders_optional_date_text(qtbot) -> None:
+def test_file_display_renders_optional_date_text(qtbot: QtBot) -> None:
     file_widget = File(
         None,
         "kilometer-marker_128450.log",
@@ -41,7 +42,7 @@ def test_file_display_renders_optional_date_text(qtbot) -> None:
     assert file_widget._file_date_label.text() == "Last opened 2026-05-26"
 
 
-def test_file_display_updates_optional_date_text(qtbot) -> None:
+def test_file_display_updates_optional_date_text(qtbot: QtBot) -> None:
     file_widget = File(None, "activity.log", "log")
     qtbot.addWidget(file_widget)
 
@@ -61,7 +62,7 @@ def test_file_display_updates_optional_date_text(qtbot) -> None:
 
 
 def test_file_display_without_save_button_and_empty_name_refreshes_safely(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     file_widget = File(None, "", "", file_save=False)
     qtbot.addWidget(file_widget)
@@ -74,7 +75,7 @@ def test_file_display_without_save_button_and_empty_name_refreshes_safely(
 
 
 def test_file_display_save_as_emits_activity_log_file_update_requested(
-    monkeypatch, qtbot, log_records
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, log_records
 ) -> None:
     file_widget = File(None, "activity.log", "log", file_save=True)
     qtbot.addWidget(file_widget)
@@ -99,7 +100,7 @@ def test_file_display_save_as_emits_activity_log_file_update_requested(
     assert record["extra"]["path"] == "/tmp/custom_activity.log"
 
 
-def test_file_display_name_survives_narrow_then_wide_resize(qtbot) -> None:
+def test_file_display_name_survives_narrow_then_wide_resize(qtbot: QtBot) -> None:
     widget = File(
         None,
         file_name="especially_serious_8017.log",
@@ -123,7 +124,7 @@ def test_file_display_name_survives_narrow_then_wide_resize(qtbot) -> None:
     assert widget._file_name_label.text().strip()
 
 
-def test_file_display_refresh_while_hidden_restores_full_name(qtbot) -> None:
+def test_file_display_refresh_while_hidden_restores_full_name(qtbot: QtBot) -> None:
     widget = File(None, file_name="hidden-layout-route.geojson", file_type="geojson")
     qtbot.addWidget(widget)
     widget.show()
@@ -137,7 +138,7 @@ def test_file_display_refresh_while_hidden_restores_full_name(qtbot) -> None:
     assert widget._file_name_label.text() == "hidden-layout-route.geojson"
 
 
-def test_set_file_display_updates_labels_and_keeps_name_visible(qtbot) -> None:
+def test_set_file_display_updates_labels_and_keeps_name_visible(qtbot: QtBot) -> None:
     widget = File(None, file_name="old.log", file_type="log")
     qtbot.addWidget(widget)
     widget.resize(260, 72)

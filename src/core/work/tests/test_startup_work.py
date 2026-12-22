@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 
@@ -12,6 +12,7 @@ from core import ADB_BINARY_BUILD_NUMBER, ADB_BINARY_BUILD_VERSION, ADB_BINARY_V
 from core.adb.adb_connection import AdbConnection
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
 from core.adb.binary import AdbBinary
+from core.adb.client import AdbClient
 from core.adb.listing import AdbListedConnection
 from core.devices.phone import Phone, serialize_phone_collection
 from core.devices.phone_repository import PhoneRepository
@@ -31,14 +32,18 @@ from core.work.refresh_known_devices_work import phones_from_adb_listing
 from core.work.startup_work import StartupCoreRuntimeWork, StartupOutcome
 
 
+def _skip_shell_enrichment(_client: AdbClient, *, phones: list[Phone]) -> None:
+    """Hold phone identities steady while tests exercise startup reconciliation."""
+
+
 class ConnectionListingCountingMockAdbServer(MockAdbServer):
     """Mock server variant that counts ADB device list calls."""
 
-    def __init__(self, *, state: MockAdbState) -> None:
+    def __init__(self: Self, *, state: MockAdbState) -> None:
         self.list_connections_calls = 0
         super().__init__(state=state)
 
-    def list_connections(self) -> list[AdbListedConnection]:
+    def list_connections(self: Self) -> list[AdbListedConnection]:
         self.list_connections_calls += 1
         return super().list_connections()
 
@@ -109,28 +114,28 @@ def test_start_adb_server_checks_binary_before_constructing_server(
     calls: list[str] = []
 
     class FakeAdbServer:
-        def __init__(self, binary: AdbBinary) -> None:
+        def __init__(self: Self, binary: AdbBinary) -> None:
             calls.append("construct")
             self.binary = binary
             self.paired_devices = PhoneRepository()
 
-        def start(self) -> None:
+        def start(self: Self) -> None:
             calls.append("start")
 
-        def list_connections(self) -> list[AdbListedConnection]:
+        def list_connections(self: Self) -> list[AdbListedConnection]:
             calls.append("list_connections")
             return []
 
-        def refresh_mdns_availability(self) -> bool:
+        def refresh_mdns_availability(self: Self) -> bool:
             calls.append("refresh_mdns_availability")
             return True
 
-        def refresh_network_availability(self) -> bool:
+        def refresh_network_availability(self: Self) -> bool:
             calls.append("refresh_network_availability")
             return True
 
         @classmethod
-        def get_binary_version(cls, binary: AdbBinary) -> AdbBinary:
+        def get_binary_version(cls: type[Self], binary: AdbBinary) -> AdbBinary:
             calls.append("version")
             return AdbBinary(
                 path=binary.path,
@@ -170,11 +175,11 @@ def test_start_adb_server_rejects_binary_version_mismatch(
     constructed: list[AdbBinary] = []
 
     class FakeAdbServer:
-        def __init__(self, binary: AdbBinary) -> None:
+        def __init__(self: Self, binary: AdbBinary) -> None:
             constructed.append(binary)
 
         @classmethod
-        def get_binary_version(cls, binary: AdbBinary) -> AdbBinary:
+        def get_binary_version(cls: type[Self], binary: AdbBinary) -> AdbBinary:
             return AdbBinary(
                 path=binary.path,
                 version="Android Debug Bridge version 9.9.9",
@@ -317,6 +322,7 @@ def test_startup_conflict_does_not_publish_devices(
 def test_model_startup_keeps_real_saves_and_reopens_mock_saves(
     application_paths: ApplicationPaths,
     monkeypatch: pytest.MonkeyPatch,
+    *,
     use_mock_adb: bool,
 ) -> None:
     if use_mock_adb:
@@ -558,7 +564,7 @@ def test_startup_does_not_restore_by_reused_endpoint(
     monkeypatch.setattr(
         startup_work,
         "enrich_phones_with_adb_shell_properties",
-        lambda _client, _phones: None,
+        _skip_shell_enrichment,
     )
 
     model = ModelEntrypoint(paths=application_paths)
@@ -616,7 +622,7 @@ def test_startup_apply_restores_last_active_device_after_adb_id_rebind(
     monkeypatch.setattr(
         startup_work,
         "enrich_phones_with_adb_shell_properties",
-        lambda _client, _phones: None,
+        _skip_shell_enrichment,
     )
 
     second_outcome = _startup_work(application_paths, use_mock_adb=False).run()

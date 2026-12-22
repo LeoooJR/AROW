@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import QSize
-from PySide6.QtGui import QPainter
+from PySide6.QtGui import QPainter, QPaintEvent
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QLabel, QWidget
 
 from gui.components.base.component import Component
 from gui.components.media.svg_settings import svg_settings
-from gui.constants.colors import Theme
 from gui.constants.settings import Settings
 
 
@@ -42,7 +42,7 @@ class SVG(QLabel, Component):
 
         pass
 
-    def __init__(self, svg_path: str, parent: QWidget | None = None):
+    def __init__(self: Self, svg_path: str, parent: QWidget | None = None) -> None:
         """Load an SVG from disk and paint it in ``paintEvent``.
 
         Args:
@@ -59,20 +59,7 @@ class SVG(QLabel, Component):
         self.ui = SVG.UI()
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent media when the SVG gains any."""
-        pass
-
-    def paintEvent(self, event):
+    def paintEvent(self: Self, event: QPaintEvent) -> None:
         """Render the current SVG into the widget bounds."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -83,7 +70,7 @@ class SVG(QLabel, Component):
                 print(f"Error rendering SVG using QSvgRenderer: {e}")
         painter.end()
 
-    def set_path(self, path: str):
+    def set_path(self: Self, path: str) -> None:
         """Replace the SVG source and refresh rendering.
 
         Args:

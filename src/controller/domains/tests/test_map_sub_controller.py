@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -39,7 +39,7 @@ def _qt_core_app() -> None:
 class _AppStub:
     """Minimal AppController stand-in for MapSubController unit tests."""
 
-    def __init__(self, tmp_path: Path | None = None) -> None:
+    def __init__(self: Self, tmp_path: Path | None = None) -> None:
         self._tmp_path = tmp_path if tmp_path is not None else Path(tempfile.mkdtemp())
         self.model_entrypoint = ModelEntrypoint(
             paths=ApplicationPaths(
@@ -57,10 +57,12 @@ class _AppStub:
         self.runner.cancel = lambda job_id: self.cancelled_job_ids.append(job_id)
         self.runner.bind_handle_signals = self._bind_handle_signals
 
-    def _bind_handle_signals(self, handle: JobHandler) -> JobHandlerSignals:
+    def _bind_handle_signals(self: Self, handle: JobHandler) -> JobHandlerSignals:
         return self.handle_signals[handle.job_id]
 
-    def _submit_model_entrypoint_async_call(self, **kwargs: Any) -> JobHandler | None:
+    def _submit_model_entrypoint_async_call(
+        self: Self, **kwargs: Any
+    ) -> JobHandler | None:
         preflight = kwargs.get("preflight")
         if preflight is not None and not preflight():
             return None
@@ -95,7 +97,7 @@ def _add_simulation(
 def test_on_render_map_requested_submits_process_job(tmp_path: Path) -> None:
     app = _AppStub(tmp_path)
     map_controller = _make_map_sub_controller(app)
-    _add_simulation(app.model_entrypoint, "sim-1")
+    _add_simulation(app.model_entrypoint, simulation_id="sim-1")
 
     map_controller._on_render_map_requested("sim-1")
 
@@ -119,7 +121,7 @@ def test_on_render_map_requested_submits_process_job(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("old_payload", [False, True])
 def test_on_render_map_requested_checks_cache_version(
-    tmp_path: Path, old_payload: bool
+    tmp_path: Path, *, old_payload: bool
 ) -> None:
     app = _AppStub(tmp_path)
     map_controller = _make_map_sub_controller(app)
@@ -129,7 +131,7 @@ def test_on_render_map_requested_checks_cache_version(
         html_path = html_path.with_name(f"{simulation_id}.html")
     html_path.parent.mkdir(parents=True)
     html_path.write_text("<html>Cached map</html>", encoding="utf-8")
-    simulation = _add_simulation(app.model_entrypoint, simulation_id)
+    simulation = _add_simulation(app.model_entrypoint, simulation_id=simulation_id)
     simulation.map_file = html_path
 
     map_controller._on_render_map_requested(simulation_id)
@@ -193,7 +195,7 @@ def test_render_job_completion_applies_result_then_clears_handle(
     apply_calls: list[object] = []
     app.model_entrypoint.apply_result = lambda result: apply_calls.append(result)  # type: ignore[method-assign]
     map_controller = _make_map_sub_controller(app)
-    _add_simulation(app.model_entrypoint, "sim-1")
+    _add_simulation(app.model_entrypoint, simulation_id="sim-1")
     outcome = RenderMapOutcome(simulation_id="sim-1", html_path=Path("/tmp/sim-1.html"))
 
     map_controller._on_render_map_requested("sim-1")
@@ -208,7 +210,7 @@ def test_render_job_failure_applies_failure_then_clears_handle(tmp_path: Path) -
     apply_calls: list[object] = []
     app.model_entrypoint.apply_failure = lambda error: apply_calls.append(error)  # type: ignore[method-assign]
     map_controller = _make_map_sub_controller(app)
-    _add_simulation(app.model_entrypoint, "sim-1")
+    _add_simulation(app.model_entrypoint, simulation_id="sim-1")
     error = JobError(message="boom", traceback="", origin="render_map")
 
     map_controller._on_render_map_requested("sim-1")
@@ -221,7 +223,7 @@ def test_render_job_failure_applies_failure_then_clears_handle(tmp_path: Path) -
 def test_render_job_cancellation_clears_tracked_handle(tmp_path: Path) -> None:
     app = _AppStub(tmp_path)
     map_controller = _make_map_sub_controller(app)
-    _add_simulation(app.model_entrypoint, "sim-1")
+    _add_simulation(app.model_entrypoint, simulation_id="sim-1")
 
     map_controller._on_render_map_requested("sim-1")
     app.handle_signals["job-1"].Cancelled.emit()
@@ -261,7 +263,7 @@ def test_on_simulation_deleted_cancels_render_job_and_forwards(
 ) -> None:
     app = _AppStub(tmp_path)
     map_controller = _make_map_sub_controller(app)
-    simulation = _add_simulation(app.model_entrypoint, "sim-1")
+    simulation = _add_simulation(app.model_entrypoint, simulation_id="sim-1")
     map_controller._render_jobs_by_simulation_id["sim-1"] = JobHandler(
         job_id="job-1", name="render_map"
     )
@@ -280,7 +282,7 @@ def test_on_simulation_location_requested_submits_thread_job(
 ) -> None:
     app = _AppStub(tmp_path)
     map_controller = _make_map_sub_controller(app)
-    _add_simulation(app.model_entrypoint, "sim-1")
+    _add_simulation(app.model_entrypoint, simulation_id="sim-1")
 
     map_controller._on_simulation_location_requested(
         "sim-1",
@@ -392,7 +394,7 @@ def test_on_simulation_location_validation_requested_submits_async_job(
 ) -> None:
     app = _AppStub(tmp_path)
     map_controller = _make_map_sub_controller(app)
-    _add_simulation(app.model_entrypoint, "sim-1")
+    _add_simulation(app.model_entrypoint, simulation_id="sim-1")
     payload = SimulationLocationValidationRequestedPayload(
         simulation_id="sim-1",
         position_m=1,

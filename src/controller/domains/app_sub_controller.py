@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from controller.cron import CronJob
 from core.entrypoint import ModelEntrypoint
@@ -16,30 +16,30 @@ if TYPE_CHECKING:
 class AppSubController(ABC):
     """Subcontroller slice: shared access to app model entrypoint/view and signal wiring hooks."""
 
-    def __init__(self, app: AppController) -> None:
+    def __init__(self: Self, app: AppController) -> None:
         """Initialize a domain subcontroller owned by the application controller."""
         self._app = app
 
     @property
-    def model_entrypoint(self) -> ModelEntrypoint:
+    def model_entrypoint(self: Self) -> ModelEntrypoint:
         """Return the shared model entrypoint."""
         return self._app.model_entrypoint
 
     @property
-    def view(self) -> MainWindow:
+    def view(self: Self) -> MainWindow:
         """Return the shared main window."""
         return self._app.view
 
-    def declare_cron_jobs(self) -> tuple[CronJob, ...]:
+    def declare_cron_jobs(self: Self) -> tuple[CronJob, ...]:
         """Return recurring async jobs owned by this domain."""
         return ()
 
     @abstractmethod
-    def connect_view_signals(self) -> None:
+    def connect_view_signals(self: Self) -> None:
         """Wire :data:`gui.signals.signals` for this domain."""
         ...
 
     @abstractmethod
-    def connect_model_signals(self) -> None:
+    def connect_model_signals(self: Self) -> None:
         """Subscribe to :class:`core.signals.CoreSignal` (or related) for this domain."""
         ...

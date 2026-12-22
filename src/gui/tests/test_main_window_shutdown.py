@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
+from pytestqt.qtbot import QtBot
 
 from gui.signals import signals
 from gui.windows import MainWindow
 
 
-def test_unmanaged_main_window_closes_normally(qtbot) -> None:  # type: ignore[no-untyped-def]
+def test_unmanaged_main_window_closes_normally(qtbot: QtBot) -> None:  # type: ignore[no-untyped-def]
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
@@ -19,7 +20,7 @@ def test_unmanaged_main_window_closes_normally(qtbot) -> None:  # type: ignore[n
     assert not window.isVisible()
 
 
-def test_managed_shutdown_shows_overlay_and_completes(qtbot) -> None:  # type: ignore[no-untyped-def]
+def test_managed_shutdown_shows_overlay_and_completes(qtbot: QtBot) -> None:  # type: ignore[no-untyped-def]
     window = MainWindow()
     qtbot.addWidget(window)
     requests: list[str] = []
@@ -51,7 +52,7 @@ def test_managed_shutdown_shows_overlay_and_completes(qtbot) -> None:  # type: i
         signals.UI.ApplicationShutdownRequested.disconnect(on_shutdown_requested)
 
 
-def test_shutdown_overlay_forwards_wait_and_force_intents(qtbot) -> None:  # type: ignore[no-untyped-def]
+def test_shutdown_overlay_forwards_wait_and_force_intents(qtbot: QtBot) -> None:  # type: ignore[no-untyped-def]
     window = MainWindow()
     qtbot.addWidget(window)
     waits: list[bool] = []

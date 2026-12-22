@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Final
+from typing import Final, Self, cast
 
 import folium
 from arow_contract.reference import milestone_visibility_class_for_position
@@ -32,7 +32,7 @@ class MapRenderer:
 
     ZOOM_START: Final[int] = 6
 
-    def __init__(self):
+    def __init__(self: Self) -> None:
         """Initialize the map, load packaged datasets, and create map layers."""
         # Canvas renderer reduces DOM load for many CircleMarkers (milestones).
         self.map = folium.Map(
@@ -46,7 +46,8 @@ class MapRenderer:
 
         self._create_layers()
 
-    def _load_datasets(self) -> None:
+    def _load_datasets(self: Self) -> None:
+        """Prepare the railway layers and milestone densities that the browser will display."""
         self.stations_geodataset = DatasetManager.read("gares-de-voyageurs")
         self.railways_geodataset = railway_geometry()
 
@@ -80,8 +81,8 @@ class MapRenderer:
             medium_zoom_rows=len(medium),
         )
 
-    def _create_layers(self):
-
+    def _create_layers(self: Self) -> None:
+        """Build the browser map with independent search and visibility controls for each dataset."""
         DEFAULT_LIGNE_COLOR = "#94a3b8"  # unknown – light slate
         SEARCH_LIGNE_COLOR = "#f97316"
 
@@ -102,10 +103,10 @@ class MapRenderer:
         }
         """)
 
-        self.map.get_root().header.add_child(
+        cast(folium.Figure, self.map.get_root()).header.add_child(
             WEB_CHANNEL_SCRIPT_SRC, name="web_channel_script"
         )
-        self.map.get_root().script.add_child(
+        cast(folium.Figure, self.map.get_root()).script.add_child(
             WEB_CHANNEL_INIT_JS, name="web_channel_init"
         )
 
@@ -155,12 +156,16 @@ class MapRenderer:
 
         self.map.add_child(railways_features_group)
 
-        def ligne_style(feature):
+        def ligne_style(feature: dict[str, dict[str, str]]) -> dict[str, str | float]:
+            """Preserve the visual distinction between railway types at rest."""
             t = feature.get("properties", {}).get("type_ligne") or ""
             color = TYPE_LIGNE_COLOR.get(t, DEFAULT_LIGNE_COLOR)
             return {"color": color, "weight": 2.5, "opacity": 0.85}
 
-        def ligne_highlight(feature):
+        def ligne_highlight(
+            feature: dict[str, dict[str, str]],
+        ) -> dict[str, str | float]:
+            """Emphasize the hovered railway without obscuring its type."""
             t = feature.get("properties", {}).get("type_ligne") or ""
             color = TYPE_LIGNE_COLOR.get(t, DEFAULT_LIGNE_COLOR)
             return {"color": color, "weight": 4, "opacity": 1}
@@ -276,7 +281,7 @@ class MapRenderer:
 
         kilometric_points_on_medium_zoom_layer.add_to(railways_features_group)
 
-        self.map.get_root().script.add_child(folium.Element(f"""
+        cast(folium.Figure, self.map.get_root()).script.add_child(folium.Element(f"""
         (function() {{
         var mapName = "{self.map.get_name()}";
         var milestonesLowZoomLayerName = "{kilometric_points_on_low_zoom_layer.get_name()}";
@@ -380,14 +385,14 @@ class MapRenderer:
 
         folium.LayerControl().add_to(self.map)
 
-        self.map.get_root().script.add_child(
+        cast(folium.Figure, self.map.get_root()).script.add_child(
             on_marker_clicked_js_code(kilometric_points_on_low_zoom_layer.get_name())
         )
-        self.map.get_root().script.add_child(
+        cast(folium.Figure, self.map.get_root()).script.add_child(
             on_marker_clicked_js_code(kilometric_points_on_medium_zoom_layer.get_name())
         )
 
-    def to_html(self, path: Path, prefix: str = "") -> Path:
+    def to_html(self: Self, path: Path, prefix: str = "") -> Path:
         """Write the Folium map to disk and return the HTML file path."""
         output_dir = Path(path)
         output_dir.mkdir(parents=True, exist_ok=True)

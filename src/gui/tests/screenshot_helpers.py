@@ -8,6 +8,7 @@ from typing import Callable
 
 from PySide6.QtGui import QFont, QPixmap
 from PySide6.QtWidgets import QVBoxLayout, QWidget
+from pytestqt.qtbot import QtBot
 
 import gui.ressources_rc  # noqa: F401 — register Qt resources for icon pixmaps
 from gui.constants.colors import Theme, set_current_theme
@@ -68,7 +69,7 @@ def create_styled_root(
     """Create a styled root widget for isolated component screenshots."""
     root = QWidget()
     root.setObjectName("screenshot-root")
-    apply_stylesheet(root, theme)
+    apply_stylesheet(root, theme=theme)
     if width is not None and height is not None:
         root.resize(width, height)
     return root
@@ -84,7 +85,7 @@ def save_pixmap(pixmap: QPixmap, path: Path) -> None:
 
 
 def capture_styled_widget_screenshot(
-    qtbot,
+    qtbot: QtBot,
     widget: QWidget,
     *,
     tmp_path: Path,
@@ -119,8 +120,8 @@ def capture_styled_widget_screenshot(
     assert pixmap.width() > 0
     assert pixmap.height() > 0
 
-    output_path = screenshot_output_path(tmp_path, filename)
-    save_pixmap(pixmap, output_path)
+    output_path = screenshot_output_path(tmp_path, filename=filename)
+    save_pixmap(pixmap, path=output_path)
     root.hide()
     root.close()
     qtbot.wait(0)
@@ -128,7 +129,7 @@ def capture_styled_widget_screenshot(
 
 
 def capture_styled_top_level_screenshot(
-    qtbot,
+    qtbot: QtBot,
     widget: QWidget,
     *,
     tmp_path: Path,
@@ -137,7 +138,7 @@ def capture_styled_top_level_screenshot(
     prepare: Callable[[QWidget], None] | None = None,
 ) -> Path:
     """Show a top-level widget with production stylesheet and save a screenshot."""
-    apply_stylesheet(widget, theme)
+    apply_stylesheet(widget, theme=theme)
     if prepare is not None:
         prepare(widget)
     qtbot.addWidget(widget)
@@ -149,8 +150,8 @@ def capture_styled_top_level_screenshot(
     assert pixmap.width() > 0
     assert pixmap.height() > 0
 
-    output_path = screenshot_output_path(tmp_path, filename)
-    save_pixmap(pixmap, output_path)
+    output_path = screenshot_output_path(tmp_path, filename=filename)
+    save_pixmap(pixmap, path=output_path)
     widget.hide()
     widget.close()
     qtbot.wait(0)

@@ -3,10 +3,10 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import QSize, Slot
-from PySide6.QtGui import QCloseEvent, QColor, QFont, QPalette, QPixmap
+from PySide6.QtGui import QCloseEvent, QColor, QFont, QPalette, QPixmap, QResizeEvent
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 
 import gui.ressources_rc  # noqa: F401
@@ -128,7 +128,7 @@ class MainWindow(QMainWindow):
         authentication_overlay: AuthenticationOverlay
         shutdown_overlay: ShutdownOverlay
 
-    def __init__(self):
+    def __init__(self: Self) -> None:
         """Create the main window, layout, and signal wiring."""
         # Initialize parent QMainWindow
         super().__init__()
@@ -204,7 +204,7 @@ class MainWindow(QMainWindow):
 
         self._connect_signals()
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the main window."""
 
         #### Signals for handling the palette update ####
@@ -235,31 +235,31 @@ class MainWindow(QMainWindow):
             signals.UI.ApplicationForceCloseRequested.emit
         )
 
-    def enable_managed_shutdown(self) -> None:
+    def enable_managed_shutdown(self: Self) -> None:
         """Route future window-close requests through the controller lifecycle."""
         self._managed_shutdown_enabled = True
 
-    def complete_managed_shutdown(self) -> None:
+    def complete_managed_shutdown(self: Self) -> None:
         """Permit and perform the final close after controller teardown."""
         self._shutdown_permitted = True
         self.close()
 
-    def show_background_shutdown_decision(self) -> None:
+    def show_background_shutdown_decision(self: Self) -> None:
         """Offer wait or force close while pre-close work remains active."""
         self.ui.shutdown_overlay.show_background_work_decision()
 
-    def show_adb_shutdown_decision(self) -> None:
+    def show_adb_shutdown_decision(self: Self) -> None:
         """Offer wait or force close while Android teardown remains active."""
         self.ui.shutdown_overlay.show_adb_close_decision()
 
-    def show_managed_shutdown_waiting(self) -> None:
+    def show_managed_shutdown_waiting(self: Self) -> None:
         """Show continued shutdown progress while retaining force close."""
         self.ui.shutdown_overlay.show_waiting()
 
     ### Slots ###
 
     @Slot(str)
-    def _on_palette_update(self, theme: Theme) -> None:
+    def _on_palette_update(self: Self, theme: Theme) -> None:
         """Handle the palette update."""
         set_current_theme(theme)
         self.setStyleSheet(stylesheet_light if theme == "light" else stylesheet_dark)
@@ -270,33 +270,35 @@ class MainWindow(QMainWindow):
         self.ui.app_shell.setPalette(palette)
         self._refresh_theme_icons(theme)
 
-    def _refresh_theme_icons(self, theme: Theme) -> None:
+    def _refresh_theme_icons(self: Self, theme: Theme) -> None:
         """Repaint pixmap/icon widgets when assets differ per theme."""
         if not icons_need_theme_updates():
             return
         self.setWindowIcon(
-            QPixmap(icon_qt_path_for_theme(theme, ApplicationIcons.LOGO))
+            QPixmap(icon_qt_path_for_theme(theme, member=ApplicationIcons.LOGO))
         )
         self.ui.app_shell.apply_theme_icons(theme)
         self.ui.authentication_overlay.apply_theme_icons(theme)
         self.ui.shutdown_overlay.apply_theme_icons(theme)
 
     @Slot()
-    def _on_idle(self) -> None:
+    def _on_idle(self: Self) -> None:
         """Handle the idle state: run helper and highlight device lists to draw attention."""
         # self.ui.app_shell.wake_up()
         signals.UI.RunHelperAnimationRequested.emit()
 
-    def forward_adb_server_started(self) -> None:
+    def forward_adb_server_started(self: Self) -> None:
         """Forward the ADB server started signal."""
         signals.ADB_SERVER.ADBServerStarted.emit()
 
-    def forward_adb_server_stopped(self) -> None:
+    def forward_adb_server_stopped(self: Self) -> None:
         """Forward the ADB server stopped signal."""
         signals.ADB_SERVER.ADBServerStopped.emit()
 
     @Slot(str, str)
-    def _on_device_selection_requested(self, device_id: str, device_name: str) -> None:
+    def _on_device_selection_requested(
+        self: Self, device_id: str, device_name: str
+    ) -> None:
         """Handle the device selection request."""
         if device_id is None:
             return
@@ -336,23 +338,23 @@ class MainWindow(QMainWindow):
             self._device_selection_dialog_open = False
 
     @Slot()
-    def _on_authentification_requested(self) -> None:
+    def _on_authentification_requested(self: Self) -> None:
         """Handle the authentification request."""
         self.ui.authentication_overlay.setGeometry(self.ui.app_shell.rect())
         self.ui.authentication_overlay.raise_()
         self.ui.authentication_overlay.setVisible(True)
 
     @Slot()
-    def _on_authentification_cancelled(self) -> None:
+    def _on_authentification_cancelled(self: Self) -> None:
         """Handle the authentification cancelled."""
         self.ui.authentication_overlay.hide()
 
     @Slot()
-    def _on_authentification_confirmed(self) -> None:
+    def _on_authentification_confirmed(self: Self) -> None:
         """Handle the authentification confirmation."""
         self.ui.authentication_overlay.hide()
 
-    def forward_device_authentification_succeeded(self, device: dict) -> None:
+    def forward_device_authentification_succeeded(self: Self, device: dict) -> None:
         """Handle the device authentification succeeded."""
         signals.DEVICE.AuthentificationSucceeded.emit(device)
         self.ui.app_shell.post_toast(
@@ -361,7 +363,7 @@ class MainWindow(QMainWindow):
         )
 
     def forward_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Handle the device selection succeeded without adding a new list entry."""
         self._active_simulation_id = simulation_id
@@ -373,12 +375,12 @@ class MainWindow(QMainWindow):
             level="success",
         )
 
-    def forward_map_rendered(self, simulation_id: str, html_path: Path) -> None:
+    def forward_map_rendered(self: Self, simulation_id: str, html_path: Path) -> None:
         """Forward map render completion to the map block."""
         signals.UI.MapRendered.emit(simulation_id, html_path)
 
     def forward_simulation_location_validated(
-        self,
+        self: Self,
         simulation_id: str,
         position_m: int,
         line_code: str,
@@ -401,7 +403,7 @@ class MainWindow(QMainWindow):
         )
 
     def forward_simulation_location_rejected(
-        self,
+        self: Self,
         simulation_id: str,
         position_m: int,
         line_code: str,
@@ -432,7 +434,7 @@ class MainWindow(QMainWindow):
             level="error",
         )
 
-    def forward_map_render_failed(self, simulation_id: str, reason: str) -> None:
+    def forward_map_render_failed(self: Self, simulation_id: str, reason: str) -> None:
         """Forward map render failure to the map block and notify the user."""
         signals.UI.MapRenderFailed.emit(simulation_id, reason)
         self.ui.app_shell.post_toast(
@@ -443,7 +445,9 @@ class MainWindow(QMainWindow):
             level="error",
         )
 
-    def forward_device_selection_failed(self, device_id: str, device_name: str) -> None:
+    def forward_device_selection_failed(
+        self: Self, device_id: str, device_name: str
+    ) -> None:
         """Handle the device selection failed."""
         signals.DEVICE.DeviceSelectionFailed.emit(device_id, device_name)
         self.ui.app_shell.post_toast(
@@ -452,7 +456,7 @@ class MainWindow(QMainWindow):
         )
 
     def forward_device_authentification_failed(
-        self, ip: str, port: int, association_code: str, reason: str
+        self: Self, ip: str, port: int, association_code: str, reason: str
     ) -> None:
         """Handle the device authentification failed."""
         signals.DEVICE.AuthentificationFailed.emit(ip, port, association_code)
@@ -464,24 +468,26 @@ class MainWindow(QMainWindow):
         )
 
     def forward_devices_updated(
-        self, devices: list[dict], phone_id_rebindings: dict[str, str] | None = None
+        self: Self,
+        devices: list[dict],
+        phone_id_rebindings: dict[str, str] | None = None,
     ) -> None:
         """Handle the devices updated."""
         rebindings = phone_id_rebindings or {}
         signals.DEVICE.DevicesUpdated.emit(devices, rebindings)
 
-    def forward_simulation_deleted(self, simulation_id: str) -> None:
+    def forward_simulation_deleted(self: Self, simulation_id: str) -> None:
         """Forward simulation deletion to map and simulation UI consumers."""
         if self._active_simulation_id == simulation_id:
             self._active_simulation_id = None
         signals.SIMULATION.SimulationDeleted.emit(simulation_id)
 
-    def forward_active_device_cleared(self, device_id: str) -> None:
+    def forward_active_device_cleared(self: Self, device_id: str) -> None:
         """Reset the workspace when its phone is no longer selected."""
         self._active_simulation_id = None
         signals.DEVICE.ActiveDeviceCleared.emit(device_id)
 
-    def forward_remove_active_device_succeeded(self, device_id: str) -> None:
+    def forward_remove_active_device_succeeded(self: Self, device_id: str) -> None:
         """Reset the workspace and confirm explicit removal."""
         self.forward_active_device_cleared(device_id)
         signals.DEVICE.RemoveActiveDeviceSucceeded.emit(device_id)
@@ -491,23 +497,23 @@ class MainWindow(QMainWindow):
         )
 
     def forward_host_device_information_updated(
-        self, name: str, os: str, ip: str
+        self: Self, name: str, os: str, ip: str
     ) -> None:
         """Handle the host device information updated."""
         signals.HOST.HostDeviceInformationUpdated.emit(name, os, ip)
 
-    def forward_activity_log_file_updated(self, log_file_path: str) -> None:
+    def forward_activity_log_file_updated(self: Self, log_file_path: str) -> None:
         """Forward the app-wide activity log path to the log panel (via app signals)."""
         signals.ACTIVITY_LOG.ActivityLogFileUpdated.emit(log_file_path)
 
-    def resizeEvent(self, event) -> None:
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Keep shell-blocking overlays covering the full main container."""
         super().resizeEvent(event)
         if hasattr(self, "ui"):
             self.ui.authentication_overlay.setGeometry(self.ui.app_shell.rect())
             self.ui.shutdown_overlay.setGeometry(self.ui.app_shell.rect())
 
-    def closeEvent(self, event: QCloseEvent) -> None:
+    def closeEvent(self: Self, event: QCloseEvent) -> None:
         """Delay managed closes until the controller completes async teardown."""
         if not self._managed_shutdown_enabled or self._shutdown_permitted:
             super().closeEvent(event)

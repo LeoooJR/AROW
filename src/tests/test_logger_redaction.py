@@ -11,23 +11,24 @@ pytestmark = [pytest.mark.logger_redaction]
 
 def test_stable_key_extra_fully_redacted() -> None:
     assert (
-        maybe_redact_extra_value("stable_key", "pc:v1:install:anything") == "<redacted>"
+        maybe_redact_extra_value("stable_key", value="pc:v1:install:anything")
+        == "<redacted>"
     )
 
 
 def test_association_code_extra_fully_redacted() -> None:
-    out = maybe_redact_extra_value("association_code", "secret-code-123")
+    out = maybe_redact_extra_value("association_code", value="secret-code-123")
     assert out == "<redacted>"
     assert "secret-code" not in out
 
 
 def test_safe_key_keeps_readable_repr() -> None:
-    assert "hello" in maybe_redact_extra_value("message", "hello")
+    assert "hello" in maybe_redact_extra_value("message", value="hello")
 
 
 def test_maybe_redact_uuid_in_value_by_heuristic() -> None:
     u = "11111111-2222-3333-4444-555555555555"
-    out = maybe_redact_extra_value("misc", u)
+    out = maybe_redact_extra_value("misc", value=u)
     assert u not in out
     assert "redacted" in out.lower()
 

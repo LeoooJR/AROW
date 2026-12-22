@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from functools import wraps
-from typing import Any, Callable, TypeGuard, TypeVar
+import functools
+from typing import Callable, Never, TypeGuard, TypeVar
 
 from logger import logger
 
 TOutcome = TypeVar("TOutcome")
+TWork = TypeVar("TWork")
 
 PreflightErrorFactory = Callable[[object], BaseException]
 
@@ -18,6 +19,7 @@ _DEVICE_PORT_ATTRS = ("_port", "port")
 
 
 def _resolve_attr(work: object, names: tuple[str, ...]) -> object | None:
+    """Support the attribute aliases carried by different runtime work objects."""
     for name in names:
         if hasattr(work, name):
             value = getattr(work, name)
@@ -27,22 +29,26 @@ def _resolve_attr(work: object, names: tuple[str, ...]) -> object | None:
 
 
 def _resolve_server(work: object) -> object | None:
-    return _resolve_attr(work, _SERVER_ATTRS)
+    """Find the server attached to the work item before probing its health."""
+    return _resolve_attr(work, names=_SERVER_ATTRS)
 
 
 def _resolve_client(work: object) -> object | None:
-    return _resolve_attr(work, _CLIENT_ATTRS)
+    """Find the client attached to the work item before checking shell readiness."""
+    return _resolve_attr(work, names=_CLIENT_ATTRS)
 
 
 def _valid_device_port(value: object) -> TypeGuard[int]:
+    """Reject boolean and out-of-range values before comparing actual endpoints."""
     return (
         not isinstance(value, bool) and isinstance(value, int) and 1 <= value <= 65535
     )
 
 
 def _resolve_device_endpoint(work: object) -> tuple[str, int] | None:
-    ip = _resolve_attr(work, _DEVICE_IP_ATTRS)
-    port = _resolve_attr(work, _DEVICE_PORT_ATTRS)
+    """Require a usable host and port before checking whether a device is paired."""
+    ip = _resolve_attr(work, names=_DEVICE_IP_ATTRS)
+    port = _resolve_attr(work, names=_DEVICE_PORT_ATTRS)
     if not isinstance(ip, str) or not ip.strip():
         return None
     if not _valid_device_port(port):
@@ -77,7 +83,7 @@ def _device_endpoint_status(work: object, server: object) -> bool | None:
 def device_endpoint_is_paired(work: object) -> bool:
     """Return whether work targets an endpoint already present on its ADB server."""
     server = _resolve_server(work)
-    return server is not None and _device_endpoint_status(work, server) is True
+    return server is not None and _device_endpoint_status(work, server=server) is True
 
 
 def _validate_client_usable(client: object) -> bool:
@@ -90,6 +96,7 @@ def _validate_client_usable(client: object) -> bool:
 
 
 def _server_is_running(server: object) -> bool:
+    """Check live server readiness when work requests an ADB health probe."""
     probe = getattr(server, "is_server_running", None)
     if not callable(probe):
         return False
@@ -97,6 +104,7 @@ def _server_is_running(server: object) -> bool:
 
 
 def _server_mdns_available(server: object) -> bool:
+    """Refresh mDNS readiness just before work that needs wireless discovery."""
     refresh = getattr(server, "refresh_mdns_availability", None)
     if not callable(refresh):
         return False
@@ -104,6 +112,7 @@ def _server_mdns_available(server: object) -> bool:
 
 
 def _server_network_available(server: object) -> bool:
+    """Refresh host-network availability at the point where work depends on it."""
     refresh = getattr(server, "refresh_network_availability", None)
     if not callable(refresh):
         return False
@@ -113,7 +122,8 @@ def _server_network_available(server: object) -> bool:
 def _raise_preflight_error(
     work: object,
     error_to_raise: BaseException | PreflightErrorFactory | None,
-) -> None:
+) -> Never:
+    """Map a failed prerequisite to the exception contract for this work item."""
     if error_to_raise is None:
         raise RuntimeError("Core runtime work preflight failed")
     if callable(error_to_raise):
@@ -129,7 +139,7 @@ def preflight(
     check_network_available: bool = False,
     check_mdns_available: bool = False,
     error_to_raise: BaseException | PreflightErrorFactory | None = None,
-) -> Callable[[Callable[..., TOutcome]], Callable[..., TOutcome]]:
+) -> Callable[[Callable[[TWork], TOutcome]], Callable[[TWork], TOutcome]]:
     """
     Run active ADB preflight checks before a work ``run()`` body.
 
@@ -138,10 +148,13 @@ def preflight(
     """
 
     def decorator(
-        run_method: Callable[..., TOutcome],
-    ) -> Callable[..., TOutcome]:
-        @wraps(run_method)
-        def wrapper(self: object, *args: Any, **kwargs: Any) -> TOutcome:
+        run_method: Callable[[TWork], TOutcome],
+    ) -> Callable[[TWork], TOutcome]:
+        """Attach the configured prerequisites to a parameterless work method."""
+
+        @functools.wraps(run_method)
+        def wrapper(self: TWork) -> TOutcome:
+            """Stop work before its first side effect when a required ADB service is unavailable."""
             server: object | None = None
 
             if (
@@ -156,22 +169,22 @@ def preflight(
                         "Work preflight failed because the ADB server is missing",
                         work_type=type(self).__name__,
                     )
-                    _raise_preflight_error(self, error_to_raise)
+                    _raise_preflight_error(self, error_to_raise=error_to_raise)
 
             if check_device_not_paired and server is not None:
-                endpoint_status = _device_endpoint_status(self, server)
+                endpoint_status = _device_endpoint_status(self, server=server)
                 if endpoint_status is None:
                     logger.warning(
                         "Work preflight failed because device endpoint metadata is unavailable",
                         work_type=type(self).__name__,
                     )
-                    _raise_preflight_error(self, error_to_raise)
+                    _raise_preflight_error(self, error_to_raise=error_to_raise)
                 if endpoint_status:
                     logger.warning(
                         "Work preflight failed because the device endpoint is already paired",
                         work_type=type(self).__name__,
                     )
-                    _raise_preflight_error(self, error_to_raise)
+                    _raise_preflight_error(self, error_to_raise=error_to_raise)
 
             if check_server_started and server is not None:
                 if not _server_is_running(server):
@@ -179,7 +192,7 @@ def preflight(
                         "Work preflight failed because the ADB server is unhealthy",
                         work_type=type(self).__name__,
                     )
-                    _raise_preflight_error(self, error_to_raise)
+                    _raise_preflight_error(self, error_to_raise=error_to_raise)
 
             if check_client_created:
                 client = _resolve_client(self)
@@ -188,7 +201,7 @@ def preflight(
                         "Work preflight failed because the ADB client is unavailable",
                         work_type=type(self).__name__,
                     )
-                    _raise_preflight_error(self, error_to_raise)
+                    _raise_preflight_error(self, error_to_raise=error_to_raise)
 
             if check_network_available and server is not None:
                 if not _server_network_available(server):
@@ -196,7 +209,7 @@ def preflight(
                         "Work preflight failed because the host network is unavailable",
                         work_type=type(self).__name__,
                     )
-                    _raise_preflight_error(self, error_to_raise)
+                    _raise_preflight_error(self, error_to_raise=error_to_raise)
 
             if check_mdns_available and server is not None:
                 if not _server_mdns_available(server):
@@ -204,9 +217,9 @@ def preflight(
                         "Work preflight failed because ADB mDNS is unavailable",
                         work_type=type(self).__name__,
                     )
-                    _raise_preflight_error(self, error_to_raise)
+                    _raise_preflight_error(self, error_to_raise=error_to_raise)
 
-            return run_method(self, *args, **kwargs)
+            return run_method(self)
 
         return wrapper
 

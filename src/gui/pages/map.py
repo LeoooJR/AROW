@@ -3,8 +3,9 @@ This file contains all graphical elements related to the map panel.
 """
 
 from dataclasses import dataclass
+from typing import Self
 
-from PySide6.QtWidgets import QFrame, QSizePolicy, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QSizePolicy, QVBoxLayout, QWidget
 
 from gui.blocks.map import MapBlock
 from gui.constants.colors import Theme
@@ -28,7 +29,7 @@ class MapPage(QFrame):
 
         map_block: MapBlock
 
-    def __init__(self, parent=None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the framed map panel with title and legend hook.
 
         Args:
@@ -59,29 +60,29 @@ class MapPage(QFrame):
 
         self.setLayout(layout)
 
-        self.ui: MapPage.UI = MapPage.UI(map_block=map_block)
+        self.ui = MapPage.UI(map_block=map_block)
 
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the map panel."""
         self._set_alignment()
         self._set_size_policy()
         self._connect_signals()
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout alignment for the panel and its UI widgets."""
         pass
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the map panel and its UI widgets."""
         pass
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh map block icons for the active theme."""
         self.ui.map_block.apply_theme_icons(theme)
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Centralize size policies for the panel and its UI widgets (window resizing)."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.map_block.setSizePolicy(

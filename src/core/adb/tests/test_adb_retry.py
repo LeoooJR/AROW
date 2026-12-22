@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import Self
 
 import pytest
 from tenacity import stop_after_attempt, wait_none
@@ -88,7 +89,7 @@ class TestIsRetryableAdbException:
             "timed out after 8.0s",
         ],
     )
-    def test_retryable_messages(self, message: str) -> None:
+    def test_retryable_messages(self: Self, message: str) -> None:
         assert _is_retryable_adb_exception(AdbClientException(message)) is True
         assert _is_retryable_adb_exception(AdbServerException(message)) is True
 
@@ -101,15 +102,15 @@ class TestIsRetryableAdbException:
             "failed to authenticate",
         ],
     )
-    def test_permanent_messages(self, message: str) -> None:
+    def test_permanent_messages(self: Self, message: str) -> None:
         assert _is_retryable_adb_exception(AdbClientException(message)) is False
 
-    def test_oserror_is_not_retryable(self) -> None:
+    def test_oserror_is_not_retryable(self: Self) -> None:
         assert (
             _is_retryable_adb_exception(OSError("No such file or directory")) is False
         )
 
-    def test_missing_binary_message_is_not_retryable(self) -> None:
+    def test_missing_binary_message_is_not_retryable(self: Self) -> None:
         exc = AdbClientException("Failed to run ADB binary /mock/adb")
         assert _is_retryable_adb_exception(exc) is False
 
@@ -118,12 +119,13 @@ class TestAdbClientExecuteRetry:
     """Retry integration for AdbClient._execute via monkeypatched subprocess.run."""
 
     def test_targeted_success_does_not_probe_devices(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls: list[list[str]] = []
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -143,12 +145,13 @@ class TestAdbClientExecuteRetry:
         assert calls[0][1:3] == ["-s", "abc123"]
 
     def test_transient_failure_retries_then_succeeds(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -170,12 +173,13 @@ class TestAdbClientExecuteRetry:
         assert result.output == "ok\n"
 
     def test_targeted_transient_exhaustion_probes_once_and_reports_state(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls: list[list[str]] = []
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -215,12 +219,13 @@ class TestAdbClientExecuteRetry:
         assert history_entries[-1][1] == result
 
     def test_targeted_terminal_failure_probes_once_and_reports_state(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls: list[list[str]] = []
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -241,7 +246,7 @@ class TestAdbClientExecuteRetry:
         monkeypatch.setattr(subprocess, "run", fake_run)
 
         result = adb_client._execute(
-            AdbCommands.SEND_NOTIFICATION.invoke("-t", "Title", "-m", "Message"),
+            AdbCommands.SEND_NOTIFICATION.invoke(("-t", "Title", "-m", "Message")),
             AdbConnection.observed("abc123", state="device"),
         )
 
@@ -254,10 +259,11 @@ class TestAdbClientExecuteRetry:
         )
 
     def test_public_client_exception_includes_device_diagnostic(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -283,10 +289,11 @@ class TestAdbClientExecuteRetry:
             adb_client.status(AdbConnection.observed("abc123", state="device"))
 
     def test_targeted_failure_reports_device_is_no_longer_listed(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -318,12 +325,13 @@ class TestAdbClientExecuteRetry:
         assert "another-device" not in result.error
 
     def test_failed_device_probe_does_not_mask_original_failure(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls: list[list[str]] = []
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -357,12 +365,13 @@ class TestAdbClientExecuteRetry:
         )
 
     def test_permanent_failure_is_not_retried(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -372,7 +381,7 @@ class TestAdbClientExecuteRetry:
 
         monkeypatch.setattr(subprocess, "run", fake_run)
         result = adb_client._execute(
-            AdbCommands.PAIR.invoke("127.0.0.1:5555", "000000"),
+            AdbCommands.PAIR.invoke(("127.0.0.1:5555", "000000")),
             None,
         )
         assert calls["count"] == 1
@@ -380,12 +389,13 @@ class TestAdbClientExecuteRetry:
         assert result.error == "wrong pairing code"
 
     def test_oserror_is_not_retried(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -399,12 +409,13 @@ class TestAdbClientExecuteRetry:
         assert calls["count"] == 1
 
     def test_targeted_oserror_preserves_exception_chain_after_failed_probe(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -428,12 +439,13 @@ class TestAdbClientExecuteRetry:
         assert isinstance(original_error.__cause__, OSError)
 
     def test_timeout_is_retried_then_reraises(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -448,7 +460,7 @@ class TestAdbClientExecuteRetry:
         assert "timed out" in result.error
 
     def test_pair_raises_from_non_success_result(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def fake_execute(
             invocation: AdbCommandInvocation[object],
@@ -466,7 +478,7 @@ class TestAdbClientExecuteRetry:
             adb_client.pair("127.0.0.1", 5555, "000000")
 
     def test_shell_getter_returns_empty_from_non_success_result(
-        self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_client: AdbClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def fake_execute(
             invocation: AdbCommandInvocation[object], connection: AdbConnection
@@ -491,12 +503,13 @@ class TestAdbServerExecuteRetry:
     """Retry integration for AdbServer._execute via monkeypatched subprocess.run."""
 
     def test_transient_failure_retries_then_succeeds(
-        self, adb_server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -518,12 +531,13 @@ class TestAdbServerExecuteRetry:
         assert "daemon started successfully" in result.output
 
     def test_permanent_failure_is_not_retried(
-        self, adb_server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -538,12 +552,13 @@ class TestAdbServerExecuteRetry:
         assert result.error == "unauthorized"
 
     def test_retryable_failure_exhaustion_returns_transient_error(
-        self, adb_server: AdbServer, monkeypatch: pytest.MonkeyPatch
+        self: Self, adb_server: AdbServer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = {"count": 0}
 
         def fake_run(
             argv: list[str],
+            *,
             capture_output: bool,
             text: bool,
             timeout: float,
@@ -561,17 +576,17 @@ class TestAdbServerExecuteRetry:
 class TestRetryProfiles:
     """Sanity checks for command-specific retry boundaries."""
 
-    def test_pair_profile_has_wider_window_than_shell(self) -> None:
+    def test_pair_profile_has_wider_window_than_shell(self: Self) -> None:
         pair = retry_profile_for(AdbCommands.PAIR)
         shell = retry_profile_for(AdbCommands.GET_SERIAL_NO)
         assert pair.timeout_seconds >= shell.timeout_seconds
 
-    def test_kill_server_profile_is_minimal(self) -> None:
+    def test_kill_server_profile_is_minimal(self: Self) -> None:
         kill = retry_profile_for(AdbCommands.KILL_SERVER)
         start = retry_profile_for(AdbCommands.START_SERVER)
         assert kill.timeout_seconds <= start.timeout_seconds
 
-    def test_profile_uses_metadata_not_argv_shape(self) -> None:
+    def test_profile_uses_metadata_not_argv_shape(self: Self) -> None:
         pair_lookalike = AdbCommandSpec(
             name="Pair lookalike",
             description="Uses pair argv with the default retry policy",

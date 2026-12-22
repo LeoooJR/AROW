@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
@@ -43,14 +44,15 @@ class PlaceHolder(QFrame, Component):
         svg: SVG
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         text: QLabel | str,
         minimum_width: int = 180,
         minimum_height: int = 150,
+        *,
         stretch_widgets: bool = False,
         icon: GenericIcons | OperatingSystemIcons | ApplicationIcons | None = None,
-    ):
+    ) -> None:
         """Build a vertically centered empty-state block.
 
         Args:
@@ -115,22 +117,17 @@ class PlaceHolder(QFrame, Component):
 
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
+        """Center the explanatory text and optional icon in the available space."""
         self.layout().setAlignment(self.ui.text, Qt.AlignmentFlag.AlignCenter)
         self.layout().setAlignment(self.ui.svg, Qt.AlignmentFlag.AlignCenter)
 
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the placeholder icon for the active theme."""
         if self._icon is not None:
-            self.ui.svg.set_path(icon_qt_path_for_theme(theme, self._icon))
+            self.ui.svg.set_path(icon_qt_path_for_theme(theme, member=self._icon))
 
-    def set_text(self, text: str) -> None:
+    def set_text(self: Self, text: str) -> None:
         """Update the placeholder message.
 
         Args:
@@ -139,7 +136,8 @@ class PlaceHolder(QFrame, Component):
         self.ui.text.setText(text)
 
     def set_icon(
-        self, icon: GenericIcons | OperatingSystemIcons | ApplicationIcons | None = None
+        self: Self,
+        icon: GenericIcons | OperatingSystemIcons | ApplicationIcons | None = None,
     ) -> None:
         """Swap the illustration above the text.
 

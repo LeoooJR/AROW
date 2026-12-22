@@ -67,7 +67,7 @@ def test_listing_rows_become_untracked_phone_candidates() -> None:
 def test_enrich_phones_with_adb_shell_properties_empty_skips_adb_methods() -> None:
     """No phones implies no getters on the client (fast path)."""
     client = MagicMock()
-    enrich_phones_with_adb_shell_properties(client, [])
+    enrich_phones_with_adb_shell_properties(client, phones=[])
     client.assert_not_called()
 
 
@@ -76,7 +76,7 @@ def test_enrich_phones_with_adb_shell_properties_skips_non_targetable_phone() ->
     client = MagicMock()
     phone = _phone("offline-phone", state="offline")
 
-    enrich_phones_with_adb_shell_properties(client, [phone])
+    enrich_phones_with_adb_shell_properties(client, phones=[phone])
 
     client.get_shell_enrichment_properties.assert_not_called()
 
@@ -94,7 +94,7 @@ def test_enrich_phones_with_adb_shell_properties_uses_batch_getter() -> None:
     }
     phone = _phone("target-phone")
 
-    enrich_phones_with_adb_shell_properties(client, [phone])
+    enrich_phones_with_adb_shell_properties(client, phones=[phone])
 
     client.get_shell_enrichment_properties.assert_called_once_with(
         phone.target_connection

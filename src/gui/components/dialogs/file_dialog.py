@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import QDir
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 from gui.components.base.component import Component
-from gui.constants.colors import Theme
 
 
 class FileOpenDialog(QFileDialog, Component):
@@ -28,7 +27,7 @@ class FileOpenDialog(QFileDialog, Component):
 
         pass
 
-    def __init__(self, parent: QWidget = None):
+    def __init__(self: Self, parent: QWidget = None) -> None:
         """Configure a read-only open dialog for tabular files.
 
         Args:
@@ -50,19 +49,6 @@ class FileOpenDialog(QFileDialog, Component):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the dialog gains any."""
-        pass
-
 
 class FileSaveDialog(QFileDialog, Component):
     """File picker configured to save activity logs."""
@@ -81,7 +67,7 @@ class FileSaveDialog(QFileDialog, Component):
 
         pass
 
-    def __init__(self, parent: QWidget = None):
+    def __init__(self: Self, parent: QWidget = None) -> None:
         """Configure a save dialog targeting plain log files.
 
         Args:
@@ -101,16 +87,3 @@ class FileSaveDialog(QFileDialog, Component):
         self.setOptions(QFileDialog.Option.DontUseCustomDirectoryIcons)
         self.setDefaultSuffix(self.texts.default_suffix)
         self._finalize_ui_hooks()
-
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the dialog gains any."""
-        pass

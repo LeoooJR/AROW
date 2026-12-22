@@ -4,7 +4,7 @@ import os
 import random
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Final
+from typing import Callable, Final, Self
 
 from faker import Faker
 from faker.providers import DynamicProvider
@@ -75,7 +75,7 @@ class MockAdbState:
     """
 
     def __init__(
-        self, *, seed: int | None = None, initial_devices: int | None = None
+        self: Self, *, seed: int | None = None, initial_devices: int | None = None
     ) -> None:
         """Initialize synthetic device state.
 
@@ -111,19 +111,22 @@ class MockAdbState:
         self._next_transport_id: int = 1
         self._bootstrap_devices(count)
 
-    def _alloc_transport_id(self) -> int:
+    def _alloc_transport_id(self: Self) -> int:
+        """Give each synthetic connection a distinct transport selector."""
         tid = self._next_transport_id
         self._next_transport_id += 1
         return tid
 
-    def _bootstrap_devices(self, count: int) -> None:
+    def _bootstrap_devices(self: Self, count: int) -> None:
+        """Seed discovery with a repeatable initial set of phones."""
         for _ in range(max(0, count)):
             tls_id = self._new_tls_connection_id(unique=True)
             tid = self._alloc_transport_id()
             self._profiles[tls_id] = self._build_profile(tid)
             self._ordered_ids.append(tls_id)
 
-    def _new_tls_connection_id(self, *, unique: bool) -> str:
+    def _new_tls_connection_id(self: Self, *, unique: bool) -> str:
+        """Generate the advertised endpoint name used by mock wireless pairing."""
         fake = self._faker
         for _ in range(64):
             left = fake.bothify(
@@ -139,20 +142,22 @@ class MockAdbState:
                 return cid
         raise RuntimeError("MockAdbState: exhausted unique connection ids")
 
-    def _slug_token(self, text: str, max_len: int) -> str:
+    def _slug_token(self: Self, text: str, max_len: int) -> str:
+        """Normalize generated names into single tokens for the ADB listing parser."""
         base = "".join(ch if ch.isalnum() else "_" for ch in text).strip("_")
         if len(base) > max_len:
             base = base[:max_len]
         return base or "device"
 
-    def _build_profile(self, transport_id: int) -> MockAdbDeviceProfile:
+    def _build_profile(self: Self, transport_id: int) -> MockAdbDeviceProfile:
+        """Keep all command replies for a phone consistent with one synthetic device profile."""
         fake = self._faker
         manufacturer = fake.mock_android_manufacturer()
         model_display = fake.mock_android_model()
         model_slug = self._slug_token(model_display.replace(" ", "_"), 48)
         product = self._slug_token(fake.slug() or fake.word(), 32)
         device_codename = self._slug_token(
-            (fake.lexify("??") + "_" + fake.word())[:16], 16
+            f"{fake.lexify('??')}_{fake.word()}"[:16], 16
         )
         ro_serialno = fake.bothify(
             text=f"{manufacturer[:3].upper()}-############",
@@ -178,7 +183,7 @@ class MockAdbState:
             transport_id=transport_id,
         )
 
-    def devices_l_blob(self) -> str:
+    def devices_l_blob(self: Self) -> str:
         """Return parser-compatible ``adb devices -l`` output."""
         lines = ["List of devices attached"]
         for did in self._ordered_ids:
@@ -186,9 +191,9 @@ class MockAdbState:
             lines.append(
                 f"{did} device product:{p.product} model:{p.model} device:{p.device_codename} transport_id:{p.transport_id}"
             )
-        return "\n".join(lines) + "\n"
+        return "\n".join((*lines, ""))
 
-    def ensure_profile_for_id(self, device_id: str) -> MockAdbDeviceProfile:
+    def ensure_profile_for_id(self: Self, device_id: str) -> MockAdbDeviceProfile:
         """Return the profile for a connection id, creating it when absent."""
         if device_id not in self._profiles:
             tid = self._alloc_transport_id()
@@ -196,7 +201,7 @@ class MockAdbState:
             self._ordered_ids.append(device_id)
         return self._profiles[device_id]
 
-    def register_new_paired_device(self) -> str:
+    def register_new_paired_device(self: Self) -> str:
         """Append a freshly generated device profile; return connection id embedded in ``[guid=…]``."""
         new_id = self._new_tls_connection_id(unique=True)
         tid = self._alloc_transport_id()
@@ -217,6 +222,7 @@ def mock_adb_seed_from_env() -> int | None:
 
 
 def _mock_battery_blob(fake: Faker) -> str:
+    """Exercise the production battery parser with the same fields as a device reply."""
     level = fake.random_int(min=12, max=98)
     return (
         "Current Battery Service state:\n"
@@ -242,6 +248,7 @@ def _mock_battery_blob(fake: Faker) -> str:
 
 def _mock_window_blob(profile: MockAdbDeviceProfile) -> str:
     # Mock display state only; no security or cryptographic use.
+    """Represent awake and screen state through the normal dumpsys parser."""
     awake = random.choice(("true", "false"))  # nosec B311
     screen_on = random.choice(("true", "false"))  # nosec B311
     width = random.choice((1080, 1200))  # nosec B311
@@ -258,6 +265,7 @@ def _mock_window_blob(profile: MockAdbDeviceProfile) -> str:
 
 
 def _mock_shell_enrichment_blob(profile: MockAdbDeviceProfile) -> str:
+    """Expose profile metadata in the same batch response shape as real ADB."""
     return (
         f"manufacturer={profile.manufacturer}\n"
         f"model={profile.model.replace('_', ' ')}\n"
@@ -273,17 +281,17 @@ class MockAdbTransport:
 
     log_label = "Mock ADB"
 
-    def __init__(self, state: MockAdbState) -> None:
+    def __init__(self: Self, state: MockAdbState) -> None:
         """Initialize the transport with shared synthetic device state."""
         self._state = state
 
     @property
-    def state(self) -> MockAdbState:
+    def state(self: Self) -> MockAdbState:
         """Return the synthetic device state owned by this transport."""
         return self._state
 
     def run(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         *,
         binary_path: Path,
@@ -322,11 +330,12 @@ class MockAdbTransport:
         return AdbTransportResult(output=out)
 
     def _client_handlers(
-        self,
+        self: Self,
     ) -> dict[
         AdbCommandSpec[object],
         Callable[[AdbCommandInvocation[object], AdbConnection | None], str],
     ]:
+        """Match supported mock client commands to reply generators."""
         return {
             AdbCommands.PAIR: self._handle_pair,
             AdbCommands.LIST_CONNECTIONS: self._handle_list_connections,
@@ -344,13 +353,16 @@ class MockAdbTransport:
             AdbCommands.SEND_NOTIFICATION: self._handle_send_notification,
         }
 
-    def _server_handlers(self, binary_path: Path) -> dict[
+    def _server_handlers(self: Self, binary_path: Path) -> dict[
         AdbCommandSpec[object],
         Callable[[AdbCommandInvocation[object], AdbConnection | None], str],
     ]:
+        """Give server lifecycle and metadata commands the expected ADB response shape."""
+
         def _empty(
             invocation: AdbCommandInvocation[object], connection: AdbConnection | None
         ) -> str:
+            """Represent commands that succeed without writing output."""
             del invocation, connection
             return ""
 
@@ -358,12 +370,14 @@ class MockAdbTransport:
             invocation: AdbCommandInvocation[object],
             connection: AdbConnection | None,
         ) -> str:
+            """Advertise a mock mDNS daemon to the production readiness check."""
             del invocation, connection
             return "mdns daemon version [Openscreen discovery 0.0.0]\n"
 
         def _version(
             invocation: AdbCommandInvocation[object], connection: AdbConnection | None
         ) -> str:
+            """Exercise the real version parser with bundled binary metadata."""
             del invocation, connection
             return (
                 "Android Debug Bridge version 1.0.41\n"
@@ -381,15 +395,19 @@ class MockAdbTransport:
         }
 
     def _profile_for_connection(
-        self, connection: AdbConnection | None
+        self: Self, connection: AdbConnection | None
     ) -> MockAdbDeviceProfile:
+        """Resolve shell commands to one observed mock phone before producing a reply."""
         if connection is None:
             raise AdbTransportFailure("Mock ADB shell command requires a target device")
         return self._state.ensure_profile_for_id(connection.id)
 
     def _handle_pair(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Produce the success row consumed by the ordinary pairing parser."""
         del connection
         if not invocation.dynamic_args:
             raise AdbTransportFailure("Mock ADB pair command requires an endpoint")
@@ -400,14 +418,20 @@ class MockAdbTransport:
         return f"Successfully paired to {hostport} [guid={new_id}]\n"
 
     def _handle_list_connections(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Expose all mock endpoints through the same listing format as ADB."""
         del invocation, connection
         return self._state.devices_l_blob()
 
     def _handle_status(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Report whether the requested endpoint is present in mock discovery."""
         del invocation
         if connection is None:
             raise AdbTransportFailure(
@@ -416,71 +440,104 @@ class MockAdbTransport:
         return f"{(connection.state or 'device').strip()}\n"
 
     def _handle_get_serial_no(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Keep hardware matching consistent across commands for the same profile."""
         del invocation
         return f"{self._profile_for_connection(connection).ro_serialno}\n"
 
     def _handle_get_device_name(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Supply the profile's operator-facing name through the normal shell path."""
         del invocation
         device_name = self._profile_for_connection(connection).device_name
         return f"{device_name}\n" if device_name else ""
 
     def _handle_get_android_version(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Expose the Android release independently from the API level."""
         del invocation
         return f"{self._profile_for_connection(connection).android_release}\n"
 
     def _handle_get_manufacturer(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Match the manufacturer used by discovery and later shell enrichment."""
         del invocation
         return f"{self._profile_for_connection(connection).manufacturer}\n"
 
     def _handle_get_product_model(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Keep the shell-reported model consistent with the discovery row."""
         del invocation
         return f"{self._profile_for_connection(connection).model.replace('_', ' ')}\n"
 
     def _handle_get_sdk_version(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Emit the profile's numeric SDK as ADB text output."""
         del invocation
         return f"{self._profile_for_connection(connection).sdk}\n"
 
     def _handle_get_location_mode(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Translate the simulated location setting into the shell reply."""
         del invocation
         self._profile_for_connection(connection)
         return f"{self._state._faker.random_int(min=0, max=3)}\n"
 
     def _handle_get_battery_infos(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Return the device's battery data in the format expected by dumpsys parsing."""
         del invocation
         self._profile_for_connection(connection)
         return _mock_battery_blob(self._state._faker)
 
     def _handle_dumpsys_window(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Return screen state without bypassing the window summary parser."""
         del invocation
         return _mock_window_blob(self._profile_for_connection(connection))
 
     def _handle_enrichment(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Return one consistent profile snapshot for the batch discovery command."""
         del invocation
         return _mock_shell_enrichment_blob(self._profile_for_connection(connection))
 
     def _handle_send_notification(
-        self, invocation: AdbCommandInvocation[object], connection: AdbConnection | None
+        self: Self,
+        invocation: AdbCommandInvocation[object],
+        connection: AdbConnection | None,
     ) -> str:
+        """Verify the target exists before accepting a notification in mock mode."""
         self._profile_for_connection(connection)
         if len(invocation.dynamic_args) != 4:
             raise AdbTransportFailure(
@@ -493,7 +550,7 @@ class MockAdbClient(AdbClient):
     """ADB client backed by a deterministic in-memory transport."""
 
     def __init__(
-        self,
+        self: Self,
         *,
         state: MockAdbState,
         binary: AdbBinary | None = None,
@@ -508,7 +565,7 @@ class MockAdbClient(AdbClient):
         command_binary = binary or AdbBinary(path=APPLICATION_PATHS.mock_adb_binary)
         super().__init__(command_binary)
 
-    def _create_executor(self, binary: AdbBinary) -> AdbCommandExecutor:
+    def _create_executor(self: Self, binary: AdbBinary) -> AdbCommandExecutor:
         """Create a client executor backed by this facade's mock state."""
         return AdbCommandExecutor(
             binary,
@@ -520,7 +577,7 @@ class MockAdbServer(AdbServer):
     """ADB server façade that satisfies lifecycle calls without spawning adb."""
 
     def __init__(
-        self,
+        self: Self,
         *,
         state: MockAdbState,
         binary: AdbBinary | None = None,
@@ -535,14 +592,14 @@ class MockAdbServer(AdbServer):
         command_binary = binary or AdbBinary(path=APPLICATION_PATHS.mock_adb_binary)
         super().__init__(command_binary)
 
-    def _create_executor(self, binary: AdbBinary) -> AdbCommandExecutor:
+    def _create_executor(self: Self, binary: AdbBinary) -> AdbCommandExecutor:
         """Create a server executor backed by this facade's mock state."""
         return AdbCommandExecutor(
             binary,
             transport=MockAdbTransport(self._state),
         )
 
-    def refresh_network_availability(self) -> bool:
+    def refresh_network_availability(self: Self) -> bool:
         """Keep mock workflows independent from host-specific network state."""
         self._network_available = True
         return self._network_available

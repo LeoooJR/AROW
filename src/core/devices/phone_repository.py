@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Iterable, Self
 
 from loguru import logger
 
@@ -18,13 +18,13 @@ class PhoneRepository(Repository[Phone]):
     instance is considered owned.
     """
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         """Initialize an empty repository without a working phone."""
         super().__init__()
         self._connections: dict[str, Phone] = {}
         self._working_device: Phone | None = None
 
-    def get(self, phone_id: str) -> Phone | None:
+    def get(self: Self, phone_id: str) -> Phone | None:
         """Resolve a physical identity to its canonical phone instance.
 
         Args:
@@ -35,7 +35,7 @@ class PhoneRepository(Repository[Phone]):
         """
         return self._repository.get(phone_id)
 
-    def get_by_connection_id(self, connection_id: str) -> Phone | None:
+    def get_by_connection_id(self: Self, connection_id: str) -> Phone | None:
         """Resolve an ADB endpoint to its owning canonical phone.
 
         Args:
@@ -47,12 +47,12 @@ class PhoneRepository(Repository[Phone]):
         return self._connections.get(connection_id)
 
     @property
-    def working_device(self) -> Phone | None:
+    def working_device(self: Self) -> Phone | None:
         """Return the currently selected canonical phone."""
         return self._working_device
 
     @working_device.setter
-    def working_device(self, device: Phone | None) -> None:
+    def working_device(self: Self, device: Phone | None) -> None:
         """Select an owned phone or clear the selection.
 
         Args:
@@ -67,7 +67,7 @@ class PhoneRepository(Repository[Phone]):
             )
         self._working_device = device
 
-    def add(self, item: Phone) -> bool:
+    def add(self: Self, item: Phone) -> bool:
         """Add a phone when its identity and endpoints are unclaimed.
 
         Rejected duplicates are logged and leave repository state unchanged.
@@ -97,7 +97,7 @@ class PhoneRepository(Repository[Phone]):
             self._working_device = item
         return True
 
-    def add_all(self, items: list[Phone]) -> bool:
+    def add_all(self: Self, items: list[Phone]) -> bool:
         """Attempt to add each phone in order.
 
         Args:
@@ -113,7 +113,7 @@ class PhoneRepository(Repository[Phone]):
                 changed = True
         return changed
 
-    def remove(self, item: Phone) -> bool:
+    def remove(self: Self, item: Phone) -> bool:
         """Remove an exact owned instance and all of its endpoint indexes.
 
         Rejected instances are logged and leave repository state unchanged.
@@ -139,7 +139,7 @@ class PhoneRepository(Repository[Phone]):
         return True
 
     def reindex(
-        self,
+        self: Self,
         item: Phone,
         *,
         old_identity: str,
@@ -175,7 +175,7 @@ class PhoneRepository(Repository[Phone]):
             self._connections[connection.id] = item
 
     def validate_consolidation(
-        self, survivor: Phone, absorbed: tuple[Phone, ...], result: Phone
+        self: Self, survivor: Phone, absorbed: tuple[Phone, ...], result: Phone
     ) -> None:
         """Check that one prepared merge can replace exactly its current owners.
 
@@ -206,7 +206,7 @@ class PhoneRepository(Repository[Phone]):
             ):
                 raise ValueError(f"ADB connection {connection.id!r} already exists")
 
-    def consolidate(self, survivor: Phone, absorbed: tuple[Phone, ...]) -> None:
+    def consolidate(self: Self, survivor: Phone, absorbed: tuple[Phone, ...]) -> None:
         """Atomically replace validated owners with one updated canonical phone.
 
         Args:
@@ -234,7 +234,7 @@ class PhoneRepository(Repository[Phone]):
         if any(self._working_device is phone for phone in absorbed):
             self._working_device = survivor
 
-    def index_by_stable_identity(self) -> dict[FirstTierStableKey, Phone]:
+    def index_by_stable_identity(self: Self) -> dict[FirstTierStableKey, Phone]:
         """Index canonical phones by collision-resistant Tier-1 identity.
 
         Returns:
@@ -250,7 +250,7 @@ class PhoneRepository(Repository[Phone]):
                 indexed.setdefault(stable_identity, phone)
         return indexed
 
-    def clear(self) -> bool:
+    def clear(self: Self) -> bool:
         """Remove all phones, endpoint indexes, and working-device state.
 
         Returns:
@@ -264,7 +264,7 @@ class PhoneRepository(Repository[Phone]):
         self._working_device = None
         return changed
 
-    def __contains__(self, item: Phone) -> bool:
+    def __contains__(self: Self, item: Phone) -> bool:
         """Return whether ``item`` is the exact canonical stored instance.
 
         Args:

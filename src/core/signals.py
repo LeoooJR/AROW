@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Self, TypeVar
 
 PayloadT = TypeVar("PayloadT")
 
@@ -38,7 +38,8 @@ class CoreSignal(Generic[PayloadT]):
     value: str
     payload_type: type[PayloadT]
 
-    def __str__(self) -> str:
+    def __str__(self: Self) -> str:
+        """Preserve the registered event name in diagnostics."""
         return self.value
 
 
@@ -319,7 +320,7 @@ class CoreSignalDependencyError(RuntimeError):
     """Raised when a core signal is emitted without required prior emissions."""
 
     def __init__(
-        self,
+        self: Self,
         *,
         signal: CoreSignal[Any],
         missing: tuple[CoreSignal[Any], ...],

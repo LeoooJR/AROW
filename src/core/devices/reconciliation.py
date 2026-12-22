@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Iterable, TypeVar
+from typing import Iterable, Self, TypeVar
 
 from core.devices.phone import Phone
 from core.devices.phone_repository import PhoneRepository
@@ -88,12 +88,12 @@ class PhoneReconciliationReport:
     changes: tuple[PhoneReconciliationChange, ...] = ()
 
     @property
-    def has_changes(self) -> bool:
+    def has_changes(self: Self) -> bool:
         """Return whether reconciliation changed canonical phone state."""
         return bool(self.changes)
 
     @property
-    def identity_changes(self) -> tuple[PhoneIdentityChanged, ...]:
+    def identity_changes(self: Self) -> tuple[PhoneIdentityChanged, ...]:
         """Return physical identity changes in journal order."""
         return tuple(
             change
@@ -102,14 +102,14 @@ class PhoneReconciliationReport:
         )
 
     @property
-    def removals(self) -> tuple[PhoneRemoved, ...]:
+    def removals(self: Self) -> tuple[PhoneRemoved, ...]:
         """Return physical-phone removals in journal order."""
         return tuple(
             change for change in self.changes if isinstance(change, PhoneRemoved)
         )
 
     @property
-    def merges(self) -> tuple[PhoneMerged, ...]:
+    def merges(self: Self) -> tuple[PhoneMerged, ...]:
         """Return canonical phone absorptions in journal order."""
         return tuple(
             change for change in self.changes if isinstance(change, PhoneMerged)
@@ -130,18 +130,6 @@ class PairingRegistration:
 
 
 _ValueT = TypeVar("_ValueT")
-
-
-def _first_nonblank(*values: str) -> str:
-    """Return the first non-empty discovery value.
-
-    Args:
-        *values: Values in descending precedence order.
-
-    Returns:
-        The first truthy value, or an empty string when none exists.
-    """
-    return next((value for value in values if value), "")
 
 
 def _first_defined(primary: _ValueT | None, fallback: _ValueT | None) -> _ValueT | None:
@@ -202,7 +190,7 @@ class _DiscoverySnapshot:
 
     @classmethod
     def from_observations(
-        cls,
+        cls: type[Self],
         repository: PhoneRepository,
         phones: list[Phone],
     ) -> _DiscoverySnapshot:
@@ -243,7 +231,7 @@ class _DiscoverySnapshot:
 
     @classmethod
     def _group_observations(
-        cls,
+        cls: type[Self],
         repository: PhoneRepository,
         latest_by_connection: dict[str, Phone],
     ) -> tuple[tuple[tuple[Phone, ...], tuple[Phone, ...]], ...]:
@@ -265,11 +253,10 @@ class _DiscoverySnapshot:
             endpoint_owner = repository.get_by_connection_id(connection_id)
             stable_owner = stable_owners.get(tier_one) if tier_one is not None else None
             for owner in (endpoint_owner, stable_owner):
-                if owner is None:
-                    continue
-                owners_by_observation[observation_id][id(owner)] = owner
-                previous = first_by_owner.setdefault(id(owner), observation_id)
-                cls._join(parents, previous, observation_id)
+                if owner is not None:
+                    owners_by_observation[observation_id][id(owner)] = owner
+                    previous = first_by_owner.setdefault(id(owner), observation_id)
+                    cls._join(parents, previous, observation_id)
 
         grouped: dict[int, dict[int, Phone]] = {}
         grouped_owners: dict[int, dict[int, Phone]] = {}
@@ -290,12 +277,20 @@ class _DiscoverySnapshot:
     @staticmethod
     def _root(parents: dict[int, int], observation_id: int) -> int:
         """Resolve the representative of an evidence-connected observation."""
-        while parents[observation_id] != observation_id:
-            observation_id = parents[observation_id]
-        return observation_id
+        current = observation_id
+        for _ in range(len(parents)):
+            parent = parents[current]
+            if parent == current:
+                return current
+            current = parent
+        raise RuntimeError(
+            "Device reconciliation evidence contains an invalid parent cycle"
+        )
 
     @classmethod
-    def _join(cls, parents: dict[int, int], first: int, second: int) -> None:
+    def _join(
+        cls: type[Self], parents: dict[int, int], first: int, second: int
+    ) -> None:
         """Join observations linked by one strong identity signal."""
         parents[cls._root(parents, second)] = cls._root(parents, first)
 
@@ -330,7 +325,9 @@ class _DiscoverySnapshot:
             )
 
     @classmethod
-    def _merge_observation_group(cls, observations: tuple[Phone, ...]) -> Phone:
+    def _merge_observation_group(
+        cls: type[Self], observations: tuple[Phone, ...]
+    ) -> Phone:
         """Merge one ordered observation group into its primary aggregate."""
         if len(observations) == 1:
             return observations[0]
@@ -351,24 +348,16 @@ class _DiscoverySnapshot:
         for connection in observation.connections:
             aggregate.add_connection(connection)
         aggregate.apply_shell_enrichment(
-            manufacturer=_first_nonblank(
-                aggregate.manufacturer,
-                observation.manufacturer,
-            ),
-            model=_first_nonblank(aggregate.model, observation.model),
-            shell_device_name=_first_nonblank(
-                aggregate.shell_device_name,
-                observation.shell_device_name,
-            ),
-            os=_first_nonblank(aggregate.os, observation.os),
+            manufacturer=aggregate.manufacturer or observation.manufacturer,
+            model=aggregate.model or observation.model,
+            shell_device_name=aggregate.shell_device_name
+            or observation.shell_device_name,
+            os=aggregate.os or observation.os,
             android_api_level=_first_defined(
                 aggregate.android_api_level,
-                observation.android_api_level,
+                fallback=observation.android_api_level,
             ),
-            hardware_serial=_first_nonblank(
-                aggregate.hardware_serial,
-                observation.hardware_serial,
-            ),
+            hardware_serial=aggregate.hardware_serial or observation.hardware_serial,
         )
 
 
@@ -387,7 +376,7 @@ class _PhoneMatchEvidence:
     stable_identity: Phone | None
 
     @property
-    def preferred(self) -> Phone | None:
+    def preferred(self: Self) -> Phone | None:
         """Return the existing discovery-priority match, if any."""
         if self.identity is not None:
             return self.identity
@@ -399,7 +388,7 @@ class _PhoneMatchEvidence:
 class _CanonicalPhoneMatcher:
     """Share canonical lookup while claiming only full-snapshot matches."""
 
-    def __init__(self, repository: PhoneRepository) -> None:
+    def __init__(self: Self, repository: PhoneRepository) -> None:
         """Capture canonical lookup indexes before repository mutations.
 
         Args:
@@ -410,7 +399,7 @@ class _CanonicalPhoneMatcher:
         self._unclaimed = {id(phone): phone for phone in repository}
 
     def claim(
-        self, discovered: Phone, owners: tuple[Phone, ...] = ()
+        self: Self, discovered: Phone, owners: tuple[Phone, ...] = ()
     ) -> tuple[Phone | None, tuple[Phone, ...]]:
         """Claim the strongest available canonical match.
 
@@ -442,7 +431,7 @@ class _CanonicalPhoneMatcher:
             self._unclaimed.pop(id(candidate), None)
         return candidate, tuple(phone for phone in claimed if phone is not candidate)
 
-    def _choose_survivor(self, owners: tuple[Phone, ...]) -> Phone:
+    def _choose_survivor(self: Self, owners: tuple[Phone, ...]) -> Phone:
         """Preserve established identity, selection, USB ownership, then order."""
         established = next(
             (phone for phone in owners if not phone.identity.is_provisional), None
@@ -464,7 +453,7 @@ class _CanonicalPhoneMatcher:
             if any(phone is owner for owner in owners)
         )
 
-    def pairing_match(self, paired: Phone) -> Phone | None:
+    def pairing_match(self: Self, paired: Phone) -> Phone | None:
         """Resolve a pairing only when all ownership evidence agrees.
 
         Args:
@@ -479,7 +468,7 @@ class _CanonicalPhoneMatcher:
         """
         return self._agreed_candidate(paired, "Pairing")
 
-    def _agreed_candidate(self, observed: Phone, operation: str) -> Phone | None:
+    def _agreed_candidate(self: Self, observed: Phone, operation: str) -> Phone | None:
         """Return a candidate only when all canonical lookup signals agree."""
         evidence = self._evidence(observed)
         matches = {
@@ -499,7 +488,7 @@ class _CanonicalPhoneMatcher:
             )
         return evidence.preferred
 
-    def _evidence(self, observed: Phone) -> _PhoneMatchEvidence:
+    def _evidence(self: Self, observed: Phone) -> _PhoneMatchEvidence:
         """Gather physical, endpoint, and Tier-1 matches in one place."""
         owners = {
             id(owner): owner
@@ -519,7 +508,7 @@ class _CanonicalPhoneMatcher:
         )
 
     @property
-    def unclaimed_phones(self) -> tuple[Phone, ...]:
+    def unclaimed_phones(self: Self) -> tuple[Phone, ...]:
         """Return canonical phones absent from the discovery snapshot."""
         return tuple(self._unclaimed.values())
 
@@ -527,33 +516,35 @@ class _CanonicalPhoneMatcher:
 class _PhoneChangeJournal:
     """Record reconciliation outcomes using domain-specific events."""
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         """Initialize an empty ordered change journal."""
         self._changes: list[PhoneReconciliationChange] = []
 
-    def record_added(self, phone: Phone) -> None:
+    def record_added(self: Self, phone: Phone) -> None:
         """Record a newly canonical phone."""
         self._changes.append(PhoneAdded(phone.id))
 
-    def record_updated(self, phone: Phone) -> None:
+    def record_updated(self: Self, phone: Phone) -> None:
         """Record a canonical phone changed without identity promotion."""
         self._changes.append(PhoneUpdated(phone.id))
 
-    def record_identity_change(self, previous_phone_id: str, phone: Phone) -> None:
+    def record_identity_change(
+        self: Self, previous_phone_id: str, phone: Phone
+    ) -> None:
         """Record a canonical phone changed to a new physical identity."""
         self._changes.append(
             PhoneIdentityChanged(previous_phone_id, phone.identity.value)
         )
 
-    def record_removed(self, phone: Phone) -> None:
+    def record_removed(self: Self, phone: Phone) -> None:
         """Record a canonical phone removed after missing discovery."""
         self._changes.append(PhoneRemoved(phone.id))
 
-    def record_merged(self, absorbed_id: str, survivor: Phone) -> None:
+    def record_merged(self: Self, absorbed_id: str, survivor: Phone) -> None:
         """Record an owner absorbed into the surviving canonical phone."""
         self._changes.append(PhoneMerged(absorbed_id, survivor.id))
 
-    def finish(self) -> PhoneReconciliationReport:
+    def finish(self: Self) -> PhoneReconciliationReport:
         """Freeze the ordered events into a public reconciliation report."""
         return PhoneReconciliationReport(tuple(self._changes))
 
@@ -605,7 +596,7 @@ class ReconciliationEngine:
         return PairingRegistration(canonical, identity_change)
 
     def reconcile(
-        self,
+        self: Self,
         paired_devices: PhoneRepository,
         discovered_phones: list[Phone],
         *,
@@ -641,13 +632,12 @@ class ReconciliationEngine:
             )
         )
         for discovered, _, paired, absorbed in assignments:
-            if paired is None or not absorbed:
-                continue
-            if validate_merge is not None:
-                validate_merge(paired, absorbed)
-            prepared = deepcopy(paired)
-            prepared.apply_discovery(discovered, absorbed=absorbed)
-            paired_devices.validate_consolidation(paired, absorbed, prepared)
+            if paired is not None and absorbed:
+                if validate_merge is not None:
+                    validate_merge(paired, absorbed)
+                prepared = deepcopy(paired)
+                prepared.apply_discovery(discovered, absorbed=absorbed)
+                paired_devices.validate_consolidation(paired, absorbed, prepared)
         for discovered, primary, paired, absorbed in assignments:
             if paired is None and discovered is not primary:
                 primary.apply_discovery(discovered)

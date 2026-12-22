@@ -7,6 +7,7 @@ platform does not expose a primary screen.
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtWidgets import QApplication
 
 import gui.ressources_rc
@@ -23,7 +24,7 @@ def _force_no_primary_screen(monkeypatch) -> None:  # type: ignore[no-untyped-de
 
 
 def test_main_window_can_be_grabbed_offscreen_without_primary_screen(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("AROW_GUI_TEST_SCREEN_SIZE", raising=False)
@@ -44,7 +45,9 @@ def test_main_window_can_be_grabbed_offscreen_without_primary_screen(
     app.processEvents()
 
 
-def test_main_window_offscreen_size_can_be_configured(monkeypatch) -> None:
+def test_main_window_offscreen_size_can_be_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("AROW_GUI_TEST_SCREEN_SIZE", "1600x900")
     _force_no_primary_screen(monkeypatch)
@@ -55,7 +58,7 @@ def test_main_window_offscreen_size_can_be_configured(monkeypatch) -> None:
     assert screen_size.height() == 900
 
 
-def test_malformed_offscreen_size_uses_default(monkeypatch) -> None:
+def test_malformed_offscreen_size_uses_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("AROW_GUI_TEST_SCREEN_SIZE", "large-ish")
     _force_no_primary_screen(monkeypatch)

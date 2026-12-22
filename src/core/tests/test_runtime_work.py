@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Self
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -18,7 +19,7 @@ pytestmark = [pytest.mark.async_jobs]
 
 
 class TestModelEntrypoint:
-    def test_authentificate_device_requires_initialized_adb(self) -> None:
+    def test_authentificate_device_requires_initialized_adb(self: Self) -> None:
         """Missing runtime references are rejected by AuthenticateDeviceWork preflight."""
         model_entrypoint = ModelEntrypoint()
 
@@ -30,7 +31,9 @@ class TestModelEntrypoint:
         assert exc_info.value.port == 5555
         assert exc_info.value.association_code == "123456"
 
-    def test_authentificate_device_missing_client_uses_work_preflight(self) -> None:
+    def test_authentificate_device_missing_client_uses_work_preflight(
+        self: Self,
+    ) -> None:
         state = MockAdbState(seed=10, initial_devices=0)
         model_entrypoint = ModelEntrypoint()
         model_entrypoint._adb_server = MockAdbServer(state=state)
@@ -43,7 +46,9 @@ class TestModelEntrypoint:
         assert exc_info.value.ip == "192.168.1.10"
         assert exc_info.value.port == 37777
 
-    def test_refresh_known_devices_missing_runtime_uses_work_preflight(self) -> None:
+    def test_refresh_known_devices_missing_runtime_uses_work_preflight(
+        self: Self,
+    ) -> None:
         model_entrypoint = ModelEntrypoint()
 
         with pytest.raises(
@@ -54,7 +59,7 @@ class TestModelEntrypoint:
 
     @patch("core.entrypoint.AuthenticateDeviceWork")
     def test_authentificate_device_delegates_duplicate_endpoint_to_work(
-        self, mock_work_cls: MagicMock
+        self: Self, mock_work_cls: MagicMock
     ) -> None:
         """Duplicate endpoint rejection belongs to AuthenticateDeviceWork preflight."""
         state = MockAdbState(seed=11, initial_devices=0)
@@ -87,7 +92,7 @@ class TestModelEntrypoint:
 
     @patch("core.entrypoint.AuthenticateDeviceWork")
     def test_authentificate_device_delegates_to_work_when_ip_not_paired(
-        self, mock_work_cls: MagicMock
+        self: Self, mock_work_cls: MagicMock
     ) -> None:
         """When no paired device uses the requested IP, pairing work runs as usual."""
         state = MockAdbState(seed=12, initial_devices=0)
@@ -119,7 +124,7 @@ class TestModelEntrypoint:
 
     @patch("core.entrypoint.AuthenticateDeviceWork")
     def test_authentificate_device_leaves_network_gate_to_work_preflight(
-        self, mock_work_cls: MagicMock
+        self: Self, mock_work_cls: MagicMock
     ) -> None:
         state = MockAdbState(seed=13, initial_devices=0)
         model_entrypoint = ModelEntrypoint()

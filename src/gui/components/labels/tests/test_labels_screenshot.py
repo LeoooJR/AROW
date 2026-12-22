@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.components.labels import DemiBoldText, HelperText, LeadingIconLabel
 from gui.constants.icons import GenericIcons
@@ -13,11 +16,11 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.mark.screenshot
-def test_helper_text_screenshot(qtbot, tmp_path) -> None:
+def test_helper_text_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     label = HelperText(None, "Secondary helper copy")
     capture_styled_widget_screenshot(
         qtbot,
-        label,
+        widget=label,
         tmp_path=tmp_path,
         filename="helper_text.png",
         width=320,
@@ -26,11 +29,11 @@ def test_helper_text_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_demi_bold_text_screenshot(qtbot, tmp_path) -> None:
+def test_demi_bold_text_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     label = DemiBoldText(None, "Important title")
     capture_styled_widget_screenshot(
         qtbot,
-        label,
+        widget=label,
         tmp_path=tmp_path,
         filename="demi_bold_text.png",
         width=320,
@@ -39,7 +42,7 @@ def test_demi_bold_text_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_leading_icon_label_screenshot(qtbot, tmp_path) -> None:
+def test_leading_icon_label_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     label = LeadingIconLabel(
         None,
         GenericIcons.INFO,
@@ -51,7 +54,7 @@ def test_leading_icon_label_screenshot(qtbot, tmp_path) -> None:
     )
     capture_styled_widget_screenshot(
         qtbot,
-        label,
+        widget=label,
         tmp_path=tmp_path,
         filename="leading_icon_label.png",
         width=360,

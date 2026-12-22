@@ -128,7 +128,7 @@ def test_create_simulation_reuses_existing_device_simulation(tmp_path: Path) -> 
     phone = _phone("device-1", model="Pixel")
     server.paired_devices.add(phone)
 
-    first_simulation_id = _create_simulation_id(model_entrypoint, phone.id)
+    first_simulation_id = _create_simulation_id(model_entrypoint, device_id=phone.id)
 
     captured: list[str] = []
 
@@ -151,7 +151,7 @@ def test_create_simulation_persists_last_active_device_id(tmp_path: Path) -> Non
     phone = _phone("device-1", model="Pixel")
     server.paired_devices.add(phone)
 
-    _create_simulation_id(model_entrypoint, phone.id)
+    _create_simulation_id(model_entrypoint, device_id=phone.id)
 
     index_payload = json.loads(
         (tmp_path / "simulations" / "index.json").read_text(encoding="utf-8")
@@ -166,7 +166,7 @@ def test_reconcile_retains_simulation_until_phone_is_selected_again(
     model_entrypoint, server = _model_with_server(tmp_path)
     stale_phone = _phone("usb-phone", hardware_serial="SERIAL")
     server.paired_devices.add(stale_phone)
-    simulation_id = _create_simulation_id(model_entrypoint, stale_phone.id)
+    simulation_id = _create_simulation_id(model_entrypoint, device_id=stale_phone.id)
     map_path = model_entrypoint.paths.simulation_map_file(simulation_id)
     map_path.parent.mkdir()
     map_path.write_text("<html>saved map</html>", encoding="utf-8")
@@ -209,12 +209,12 @@ def test_reused_endpoint_creates_a_separate_simulation(
     endpoint = "10.0.0.1:5555"
     original = _phone(endpoint, hardware_serial=saved_serial)
     server.paired_devices.add(original)
-    original_id = _create_simulation_id(model, original.id)
+    original_id = _create_simulation_id(model, device_id=original.id)
     model.reconcile_paired_devices([])
 
     replacement = _phone(endpoint, hardware_serial="SERIAL-B")
     model.reconcile_paired_devices([replacement])
-    replacement_id = _create_simulation_id(model, replacement.id)
+    replacement_id = _create_simulation_id(model, device_id=replacement.id)
 
     assert replacement_id != original_id
     retained = model.get_simulation(original_id)
@@ -232,7 +232,7 @@ def test_51st_save_evicts_oldest_unused_simulation(
     victim_phone = _phone("oldest-unused")
     server.paired_devices.add(first_phone)
     server.paired_devices.add(victim_phone)
-    first_id = _create_simulation_id(model, first_phone.id)
+    first_id = _create_simulation_id(model, device_id=first_phone.id)
     first_save = model.get_simulation(first_id)
     assert first_save is not None
     first_save.last_used_at_ns = 1
@@ -264,7 +264,7 @@ def test_51st_save_evicts_oldest_unused_simulation(
     assert first_save.last_used_at_ns > 50
     fresh_phone = _phone("fresh")
     server.paired_devices.add(fresh_phone)
-    fresh_id = _create_simulation_id(model, fresh_phone.id)
+    fresh_id = _create_simulation_id(model, device_id=fresh_phone.id)
 
     assert model.get_simulation(first_id) is first_save
     assert model.get_simulation("victim") is None
@@ -287,7 +287,7 @@ def test_conflicting_refresh_preserves_repository_and_simulation(
     model_entrypoint, server = _model_with_server(tmp_path)
     canonical = _phone("usb-1", hardware_serial="SERIAL-1")
     server.paired_devices.add(canonical)
-    simulation_id = _create_simulation_id(model_entrypoint, canonical.id)
+    simulation_id = _create_simulation_id(model_entrypoint, device_id=canonical.id)
     before = canonical.serialize()
     valid = _phone("new-1", hardware_serial="NEW-1")
     conflicting = _phone("usb-1", hardware_serial="SERIAL-2")
@@ -309,7 +309,7 @@ def test_rejected_removal_preserves_linked_simulation(
     model_entrypoint, server = _model_with_server(tmp_path)
     phone = _phone("stale-device")
     server.paired_devices.add(phone)
-    simulation_id = _create_simulation_id(model_entrypoint, phone.id)
+    simulation_id = _create_simulation_id(model_entrypoint, device_id=phone.id)
     monkeypatch.setattr(server.paired_devices, "remove", lambda item: False)
 
     report = model_entrypoint.reconcile_paired_devices([])
@@ -367,7 +367,7 @@ def test_reconcile_persists_provisional_phone_identity_promotion(
     paired = _phone("device-1", model="Pixel")
     old_phone_id = paired.id
     server.paired_devices.add(paired)
-    simulation_id = _create_simulation_id(model_entrypoint, old_phone_id)
+    simulation_id = _create_simulation_id(model_entrypoint, device_id=old_phone_id)
 
     result = model_entrypoint.reconcile_paired_devices(
         [_phone("device-1", model="Pixel", hardware_serial="SERIAL-1")]
@@ -396,7 +396,7 @@ def test_reconcile_merge_preserves_absorbed_phone_simulation(tmp_path: Path) -> 
     wifi = _phone("wifi-1", connectivity_type="wifi")
     server.paired_devices.add_all([usb, wifi])
     wifi_id = wifi.id
-    simulation_id = _create_simulation_id(model, wifi_id)
+    simulation_id = _create_simulation_id(model, device_id=wifi_id)
     server.paired_devices.working_device = usb
 
     result = model.reconcile_paired_devices(
@@ -429,8 +429,8 @@ def test_two_linked_simulations_abort_merge_before_mutation(tmp_path: Path) -> N
     usb = _phone("usb-1")
     wifi = _phone("wifi-1", connectivity_type="wifi")
     server.paired_devices.add_all([usb, wifi])
-    usb_simulation = _create_simulation_id(model, usb.id)
-    wifi_simulation = _create_simulation_id(model, wifi.id)
+    usb_simulation = _create_simulation_id(model, device_id=usb.id)
+    wifi_simulation = _create_simulation_id(model, device_id=wifi.id)
     before = [(phone, phone.serialize()) for phone in server.paired_devices]
     valid = _phone("new-1", hardware_serial="NEW-1")
 
@@ -498,7 +498,7 @@ def test_reconcile_preserves_simulation_reference_on_in_place_update(
     model_entrypoint, server = _model_with_server(tmp_path)
     paired = _phone("device-1", model="Old model")
     server.paired_devices.add(paired)
-    simulation_id = _create_simulation_id(model_entrypoint, paired.id)
+    simulation_id = _create_simulation_id(model_entrypoint, device_id=paired.id)
     discovered = _phone("device-1", model="New model")
 
     model_entrypoint.reconcile_paired_devices([discovered])

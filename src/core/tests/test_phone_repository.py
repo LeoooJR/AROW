@@ -20,8 +20,8 @@ def test_phone_repository_supports_the_generic_repository_contract() -> None:
     phones = PhoneRepository()
     assert isinstance(phones, Repository)
     repository: Repository[Phone] = phones
-    first = _phone("usb-1", "SER-1")
-    second = _phone("usb-2", "SER-2")
+    first = _phone("usb-1", serial="SER-1")
+    second = _phone("usb-2", serial="SER-2")
 
     assert repository.add_all([first, first, second]) is True
     assert len(repository) == 2
@@ -29,8 +29,8 @@ def test_phone_repository_supports_the_generic_repository_contract() -> None:
     assert repository.get(first.id) is first
     assert phones.get(phone_id=first.id) is first
     assert first in repository
-    assert _phone("usb-3", "SER-1") not in repository
-    assert repository.add(_phone("usb-1", "SER-3")) is False
+    assert _phone("usb-3", serial="SER-1") not in repository
+    assert repository.add(_phone("usb-1", serial="SER-3")) is False
     assert phones.working_device is first
     assert repository.remove(first) is True
     assert phones.get_by_connection_id("usb-1") is None
@@ -44,7 +44,7 @@ def test_identity_promotion_reindexes_shared_storage_and_preserves_selection() -
     """Promotion retains the handset instance and both endpoint owners."""
     phones = PhoneRepository()
     repository: Repository[Phone] = phones
-    phone = _phone("usb-1", "")
+    phone = _phone("usb-1", serial="")
     old_identity = phone.id
     assert repository.add(phone) is True
     phone.hardware_serial = "SER-1"
@@ -68,11 +68,11 @@ def test_identity_promotion_reindexes_shared_storage_and_preserves_selection() -
 def test_add_reports_rejections_without_changing_ownership(collision: str) -> None:
     """Identity and endpoint collisions leave indexes and selection intact."""
     repository = PhoneRepository()
-    canonical = _phone("usb-1", "SER-1")
+    canonical = _phone("usb-1", serial="SER-1")
     candidates = {
         "instance": canonical,
-        "identity": _phone("usb-2", "SER-1"),
-        "endpoint": _phone("usb-1", "SER-2"),
+        "identity": _phone("usb-2", serial="SER-1"),
+        "endpoint": _phone("usb-1", serial="SER-2"),
     }
 
     assert repository.add(canonical) is True
@@ -87,11 +87,11 @@ def test_add_reports_rejections_without_changing_ownership(collision: str) -> No
 def test_remove_reports_exact_instance_removal_only() -> None:
     """Missing and same-ID impostor instances cannot remove the canonical phone."""
     repository = PhoneRepository()
-    canonical = _phone("usb-1", "SER-1")
+    canonical = _phone("usb-1", serial="SER-1")
     repository.add(canonical)
 
-    assert repository.remove(_phone("usb-2", "SER-2")) is False
-    assert repository.remove(_phone("usb-1", "SER-1")) is False
+    assert repository.remove(_phone("usb-2", serial="SER-2")) is False
+    assert repository.remove(_phone("usb-1", serial="SER-1")) is False
     assert repository.get_by_connection_id("usb-1") is canonical
     assert repository.working_device is canonical
     assert repository.remove(canonical) is True
@@ -104,9 +104,9 @@ def test_remove_reports_exact_instance_removal_only() -> None:
 def test_add_all_attempts_every_item_and_reports_any_insertion() -> None:
     """Bulk additions continue past successes and rejections without rollback."""
     repository = PhoneRepository()
-    first = _phone("usb-1", "SER-1")
-    second = _phone("usb-2", "SER-2")
-    third = _phone("usb-3", "SER-3")
+    first = _phone("usb-1", serial="SER-1")
+    second = _phone("usb-2", serial="SER-2")
+    third = _phone("usb-3", serial="SER-3")
 
     assert repository.add_all([]) is False
     assert repository.add_all([first, first, second]) is True
@@ -120,7 +120,7 @@ def test_add_all_attempts_every_item_and_reports_any_insertion() -> None:
 def test_clear_reports_changes_and_clears_all_indexes() -> None:
     """Clearing an empty repository is a no-op; populated state is fully cleared."""
     repository = PhoneRepository()
-    phone = _phone("usb-1", "SER-1")
+    phone = _phone("usb-1", serial="SER-1")
     assert repository.clear() is False
     repository.add(phone)
 
@@ -135,8 +135,8 @@ def test_clear_reports_changes_and_clears_all_indexes() -> None:
 def test_consolidation_replaces_two_owners_without_dangling_indexes() -> None:
     """A prepared merge preserves survivor ownership and selected handset."""
     repository = PhoneRepository()
-    usb = _phone("usb-1", "")
-    wifi = _phone("wifi-1", "")
+    usb = _phone("usb-1", serial="")
+    wifi = _phone("wifi-1", serial="")
     assert repository.add_all([usb, wifi]) is True
     repository.working_device = wifi
     usb.add_connection(wifi.connections[0])
@@ -154,9 +154,9 @@ def test_consolidation_replaces_two_owners_without_dangling_indexes() -> None:
 def test_consolidation_rejects_unrelated_endpoint_without_mutation() -> None:
     """Preflight may not steal an endpoint from a third canonical owner."""
     repository = PhoneRepository()
-    first = _phone("usb-1", "")
-    second = _phone("wifi-1", "")
-    unrelated = _phone("usb-3", "SER-3")
+    first = _phone("usb-1", serial="")
+    second = _phone("wifi-1", serial="")
+    unrelated = _phone("usb-3", serial="SER-3")
     repository.add_all([first, second, unrelated])
     first.add_connection(unrelated.connections[0])
 

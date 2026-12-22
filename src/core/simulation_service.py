@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Self
 
 from arow_contract.domain import (
     GeographicCoordinates,
@@ -32,13 +32,15 @@ from core.simulation import Simulation, SimulationRepository, match_saved_phone
 from logger import logger
 
 if TYPE_CHECKING:
+    from core.adb.client import AdbClient
+    from core.adb.server import AdbServer
     from core.entrypoint import ModelEntrypoint
 
 
 class SimulationService:
     """Own simulation CRUD, location setters, and related core signal emission."""
 
-    def __init__(self, entrypoint: ModelEntrypoint, *, save_dir: Path) -> None:
+    def __init__(self: Self, entrypoint: ModelEntrypoint, *, save_dir: Path) -> None:
         """Initialize simulation operations for a model entrypoint.
 
         Args:
@@ -49,14 +51,16 @@ class SimulationService:
         self._simulations = SimulationRepository(save_dir)
 
     @property
-    def _adb_server(self):
-        return self._entrypoint._adb_server
+    def _adb_server(self: Self) -> AdbServer | None:
+        """Read the current server so startup and shutdown do not leave a stale reference."""
+        return self._entrypoint.adb_server
 
     @property
-    def _adb_client(self):
-        return self._entrypoint._adb_client
+    def _adb_client(self: Self) -> AdbClient | None:
+        """Read the current client before accepting a new simulation request."""
+        return self._entrypoint.adb_client
 
-    def restore_persisted_simulation(self, simulation: Simulation) -> None:
+    def restore_persisted_simulation(self: Self, simulation: Simulation) -> None:
         """
         Restore one persisted simulation into the in-memory repository.
 
@@ -73,11 +77,11 @@ class SimulationService:
                 error=str(error),
             )
 
-    def sync_last_active_device_id(self, device_id: str | None) -> None:
+    def sync_last_active_device_id(self: Self, device_id: str | None) -> None:
         """Update the in-memory last-active device id without writing the index."""
         self._simulations.sync_last_active_device_id(device_id)
 
-    def on_device_unavailable(self, device_id: str) -> None:
+    def on_device_unavailable(self: Self, device_id: str) -> None:
         """Clear the visible selection while retaining the last selected save."""
         if self._simulations.last_active_device_id == device_id:
             self._entrypoint.emit_core_signal(
@@ -85,7 +89,7 @@ class SimulationService:
                 ActiveDeviceUnavailablePayload(device_id=device_id),
             )
 
-    def rebind_phone_identity(self, old_phone_id: str, new_phone_id: str) -> None:
+    def rebind_phone_identity(self: Self, old_phone_id: str, new_phone_id: str) -> None:
         """Persist a physical identity promotion for simulations using that phone."""
         last_active_rebound = self._simulations.last_active_device_id == old_phone_id
         if last_active_rebound:
@@ -101,7 +105,7 @@ class SimulationService:
             self._simulations.write_index()
 
     def validate_phone_merge(
-        self, survivor: Phone, absorbed: tuple[Phone, ...]
+        self: Self, survivor: Phone, absorbed: tuple[Phone, ...]
     ) -> None:
         """Reject consolidation of phones with competing simulation histories.
 
@@ -121,7 +125,7 @@ class SimulationService:
         if len(linked) > 1:
             raise ValueError("phone merge conflicts with multiple linked simulations")
 
-    def rebind_merged_phone(self, absorbed_id: str, survivor: Phone) -> None:
+    def rebind_merged_phone(self: Self, absorbed_id: str, survivor: Phone) -> None:
         """Preserve one absorbed phone's simulation under its new owner.
 
         Args:
@@ -138,7 +142,7 @@ class SimulationService:
         elif last_active_rebound:
             self._simulations.write_index()
 
-    def create_simulation(self, device_id: str) -> None:
+    def create_simulation(self: Self, device_id: str) -> None:
         """
         Create a new simulation or restore an existing one for a paired device.
 
@@ -196,31 +200,35 @@ class SimulationService:
                 reason=str(error),
             )
 
-    def _find_saved_simulation(self, device: Phone) -> Simulation | None:
+    def _find_saved_simulation(self: Self, device: Phone) -> Simulation | None:
         """Reuse the live owner or match a retained save by hardware identity."""
         server = self._adb_server
-        assert server is not None
+        if server is None:
+            raise RuntimeError(
+                "ADB server must be initialized before matching saved simulations"
+            )
         candidates: list[tuple[bool, int, str, Simulation]] = []
         for simulation in self._simulations:
             owner = simulation.device
-            if owner is None:
-                continue
-            already_bound = owner is device
-            if (
-                already_bound
-                or match_saved_phone(owner, server.paired_devices) is device
-            ):
-                candidates.append(
-                    (
-                        not already_bound,
-                        -(simulation.last_used_at_ns or 0),
-                        simulation.id,
-                        simulation,
+            if owner is not None:
+                already_bound = owner is device
+                if (
+                    already_bound
+                    or match_saved_phone(owner, devices=server.paired_devices) is device
+                ):
+                    candidates.append(
+                        (
+                            not already_bound,
+                            -(simulation.last_used_at_ns or 0),
+                            simulation.id,
+                            simulation,
+                        )
                     )
-                )
         return min(candidates)[3] if candidates else None
 
-    def _emit_simulation_restored(self, simulation: Simulation, device: Phone) -> None:
+    def _emit_simulation_restored(
+        self: Self, simulation: Simulation, device: Phone
+    ) -> None:
         """
         Emit restore signals and request async marker revalidation when needed.
 
@@ -259,7 +267,7 @@ class SimulationService:
         )
 
     def _emit_simulation_creation_failed(
-        self,
+        self: Self,
         device_id: str,
         *,
         device: Phone | None,
@@ -282,18 +290,18 @@ class SimulationService:
             ),
         )
 
-    def get_simulation(self, simulation_id: str) -> Simulation | None:
+    def get_simulation(self: Self, simulation_id: str) -> Simulation | None:
         """Get a simulation by id."""
         return self._simulations.get(simulation_id)
 
-    def is_simulation_active(self, simulation_id: str) -> bool:
+    def is_simulation_active(self: Self, simulation_id: str) -> bool:
         """Check if a simulation is active."""
         simulation = self._simulations.get(simulation_id)
         if simulation is None:
             raise ValueError(f"Simulation with id {simulation_id} not found")
         return simulation.active
 
-    def set_simulation_active(self, simulation_id: str, active: bool) -> None:
+    def set_simulation_active(self: Self, simulation_id: str, *, active: bool) -> None:
         """Set a simulation active or inactive."""
         simulation = self._simulations.get(simulation_id)
         if simulation is None:
@@ -311,7 +319,7 @@ class SimulationService:
         )
 
     def set_simulation_real_location(
-        self, simulation_id: str, lat: float, lon: float
+        self: Self, simulation_id: str, lat: float, lon: float
     ) -> None:
         """Set the simulation real device location and emit position changed."""
         simulation = self._simulations.get(simulation_id)
@@ -324,7 +332,7 @@ class SimulationService:
         )
 
     def set_simulation_spoofed_location(
-        self,
+        self: Self,
         simulation_id: str,
         lat: float,
         lon: float,
@@ -351,7 +359,7 @@ class SimulationService:
             Location(lat=lat, lon=lon, poi=poi),
         )
 
-    def set_simulation_map_file(self, simulation_id: str, map_file: Path) -> None:
+    def set_simulation_map_file(self: Self, simulation_id: str, map_file: Path) -> None:
         """Set the simulation map file path and emit map-file changed."""
         simulation = self._simulations.get(simulation_id)
         if simulation is None:
@@ -368,7 +376,7 @@ class SimulationService:
             ),
         )
 
-    def clear_simulation_map_file(self, simulation_id: str) -> None:
+    def clear_simulation_map_file(self: Self, simulation_id: str) -> None:
         """Clear and persist the map path after a render failure."""
         simulation = self._simulations.get(simulation_id)
         if simulation is None:
@@ -379,7 +387,7 @@ class SimulationService:
         self._persist_simulation_best_effort(simulation)
 
     def clear_rejected_simulation_marker(
-        self,
+        self: Self,
         simulation_id: str,
         *,
         lat: float,
@@ -419,7 +427,7 @@ class SimulationService:
         )
 
     def _set_simulation_location(
-        self,
+        self: Self,
         simulation: Simulation,
         field_name: Literal["real_location", "spoofed_location"],
         location: Location,
@@ -438,7 +446,7 @@ class SimulationService:
         )
 
     def _persist_simulation_best_effort(
-        self, simulation: Simulation, *, record_use: bool = False
+        self: Self, simulation: Simulation, *, record_use: bool = False
     ) -> None:
         """Persist a mutation without changing existing runtime failure semantics."""
         try:
@@ -451,25 +459,26 @@ class SimulationService:
                 simulation_id=simulation.id,
             )
 
-    def delete_simulation(self, simulation: Simulation) -> None:
+    def delete_simulation(self: Self, simulation: Simulation) -> None:
         """Delete a simulation from the in-memory repository."""
         self._simulations.remove(simulation)
 
-    def persist_simulations(self) -> None:
+    def persist_simulations(self: Self) -> None:
         """Persist every simulation and the repository index to disk."""
         # A forced close can run before startup has loaded the saved index.
         # Creates and deletes already persist their index changes immediately.
         if self._simulations:
             self._simulations.write_all()
 
-    def _evict_old_saves(self) -> None:
+    def _evict_old_saves(self: Self) -> None:
+        """Apply retention and publish removals so the view can drop evicted entries."""
         for simulation in self._simulations.evict_over_limit():
             self._entrypoint.emit_core_signal(
                 CoreSignals.SIMULATION_EVICTED,
                 SimulationDeletedPayload(simulation_id=simulation.id),
             )
 
-    def _get_simulation_for_device(self, device_id: str) -> Simulation | None:
+    def _get_simulation_for_device(self: Self, device_id: str) -> Simulation | None:
         """Return the existing simulation for a device when one is already tracked."""
         for simulation in self._simulations:
             device = simulation.device
@@ -477,7 +486,7 @@ class SimulationService:
                 return simulation
         return None
 
-    def delete_simulation_for_device(self, device_id: str) -> None:
+    def delete_simulation_for_device(self: Self, device_id: str) -> None:
         """Delete a simulation for a device and emit deleted/skipped signals."""
         server = self._adb_server
         device = server.paired_devices.get(device_id) if server is not None else None

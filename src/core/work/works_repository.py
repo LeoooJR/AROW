@@ -10,7 +10,7 @@ do not appear in this repository.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Self
 
 from core.collection import Repository
 from core.work.authentificate_device_work import (
@@ -49,7 +49,7 @@ class CoreRuntimeWorkCatalogEntry:
 class CoreRuntimeWorksRepository(Repository[CoreRuntimeWorkCatalogEntry]):
     """Registers all built-in core-runtime work/outcome pairs (see :data:`CORE_RUNTIME_WORKS`)."""
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         """Initialize and register every built-in core-runtime work type."""
         super().__init__()
         entries: tuple[CoreRuntimeWorkCatalogEntry, ...] = (

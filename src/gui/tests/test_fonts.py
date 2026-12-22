@@ -3,11 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from gui.constants import fonts
 
 
 def test_register_bundled_fonts_tolerates_missing_variable_font(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     variable_font = tmp_path / "Inter-VariableFont_opsz,wght.ttf"
     variable_font.write_text("font")

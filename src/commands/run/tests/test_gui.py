@@ -69,6 +69,7 @@ def gui_dependencies(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Mock
 )
 def test_gui_command_wires_application(
     arguments: list[str],
+    *,
     use_mock_adb: bool,
     serialize_logs: bool,
     log_dir: Path | None,
@@ -132,6 +133,7 @@ def test_gui_command_wires_application(
 )
 def test_gui_command_resolves_log_directory(
     log_dir_argument: str,
+    *,
     relative_to_home: bool,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

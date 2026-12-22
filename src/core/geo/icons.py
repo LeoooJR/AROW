@@ -10,8 +10,8 @@ from application_paths import APPLICATION_PATHS
 SVG_MIME = "image/svg+xml"
 
 
-def create_custom_icon(icon_path: Path | str, **kwargs) -> folium.CustomIcon:
-    """Create a folium CustomIcon with optional overrides."""
+def create_custom_icon(icon_path: Path | str) -> folium.CustomIcon:
+    """Embed bundled SVGs so the rendered map can display its markers offline."""
     path = Path(icon_path)
     if path.exists():
         svg_bytes = path.read_bytes()
@@ -19,14 +19,12 @@ def create_custom_icon(icon_path: Path | str, **kwargs) -> folium.CustomIcon:
         icon_image = f"data:{SVG_MIME};base64,{b64}"
     else:
         icon_image = str(icon_path)
-    defaults = {
-        "icon_image": icon_image,
-        "icon_size": (48, 48),
-        "icon_anchor": (24, 24),
-        "popup_anchor": (0, -24),
-    }
-    defaults.update(kwargs)
-    return folium.CustomIcon(**defaults)
+    return folium.CustomIcon(
+        icon_image=icon_image,
+        icon_size=(48, 48),
+        icon_anchor=(24, 24),
+        popup_anchor=(0, -24),
+    )
 
 
 class Icons(Enum):

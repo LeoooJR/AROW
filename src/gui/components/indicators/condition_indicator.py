@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import (
     QAbstractAnimation,
@@ -12,7 +13,7 @@ from PySide6.QtCore import (
     Qt,
     Slot,
 )
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QWidget
 
 from gui.components.base.component import Component
@@ -45,8 +46,10 @@ class ConditionIndicator(QFrame, Component):
         pass
 
     def __init__(
-        self, parent: QWidget | None = None, object_name: str = "condition-indicator"
-    ):
+        self: Self,
+        parent: QWidget | None = None,
+        object_name: str = "condition-indicator",
+    ) -> None:
         """Create a small circular state indicator.
 
         Args:
@@ -68,20 +71,7 @@ class ConditionIndicator(QFrame, Component):
         self._pulse_group: QSequentialAnimationGroup | None = None
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the indicator gains any."""
-        pass
-
-    def _indicator_color(self) -> str:
+    def _indicator_color(self: Self) -> str:
         """Return palette color for current state (for paintEvent)."""
         palette = get_current_palette()
         if self._state == "valid":
@@ -92,7 +82,7 @@ class ConditionIndicator(QFrame, Component):
             return palette.ERROR
         return palette.HELPER_TEXT  # default
 
-    def paintEvent(self, event):
+    def paintEvent(self: Self, event: QPaintEvent) -> None:
         """Draw a circle so the indicator stays round at any size (avoids stylesheet border-radius issues)."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -102,7 +92,7 @@ class ConditionIndicator(QFrame, Component):
         painter.drawEllipse(self.rect())
         painter.end()
 
-    def set_state(self, state: IndicatorState) -> None:
+    def set_state(self: Self, state: IndicatorState) -> None:
         """Set indicator state: 'default' (grey), 'valid' (green), 'warning' (orange), 'error' (red)."""
         if state == self._state:
             return
@@ -117,7 +107,8 @@ class ConditionIndicator(QFrame, Component):
             self._stop_pulse()
             self._opacity_effect.setOpacity(1.0)
 
-    def _start_pulse(self) -> None:
+    def _start_pulse(self: Self) -> None:
+        """Animate attention states until the condition changes or the widget closes."""
         half = indicator_settings.PULSE_DURATION // 2
         easing = QEasingCurve.Type.InOutSine
         out = QPropertyAnimation(self._opacity_effect, b"opacity")
@@ -141,7 +132,8 @@ class ConditionIndicator(QFrame, Component):
         self._pulse_group.finished.connect(self._on_pulse_finished)
         self._pulse_group.start()
 
-    def _stop_pulse(self) -> None:
+    def _stop_pulse(self: Self) -> None:
+        """Release the pulse when its condition no longer needs attention."""
         if self._pulse_group is not None:
             self._pulse_group.finished.disconnect(self._on_pulse_finished)
             if self._pulse_group.state() == QAbstractAnimation.State.Running:
@@ -149,10 +141,11 @@ class ConditionIndicator(QFrame, Component):
             self._pulse_group = None
 
     @Slot()
-    def _on_pulse_finished(self) -> None:
+    def _on_pulse_finished(self: Self) -> None:
+        """Keep warning and error cues active while the condition persists."""
         if self._state in ("warning", "error") and self._pulse_group is not None:
             self._pulse_group.start()
 
-    def state(self) -> IndicatorState:
+    def state(self: Self) -> IndicatorState:
         """Return the current semantic indicator state."""
         return self._state

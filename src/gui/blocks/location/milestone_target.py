@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from numbers import Real
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, QTimer, Slot
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtGui import QFontMetrics, QResizeEvent
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
 from gui import faker as ui_faker
@@ -42,7 +42,7 @@ class MilestoneMetadataItem(HorizontalLayoutWrapper):
         value: QLabel
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         *,
         key: str,
@@ -93,7 +93,7 @@ class MilestoneMetadataItem(HorizontalLayoutWrapper):
         self.get_layout().setStretchFactor(key_label, 0)
         self.get_layout().setStretchFactor(value_label, 1)
 
-    def set_value(self, value: object | None) -> None:
+    def set_value(self: Self, value: object | None) -> None:
         """Update the displayed value, falling back to ``--`` for empty data."""
         display_value = _display_value(value)
         self._raw_value = display_value
@@ -101,18 +101,18 @@ class MilestoneMetadataItem(HorizontalLayoutWrapper):
         self.ui.value.setText(display_value)
         self._schedule_value_elision_refresh()
 
-    def resizeEvent(self, event) -> None:
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Keep long values elided whenever the metadata item width changes."""
         super().resizeEvent(event)
         self._schedule_value_elision_refresh()
 
     @property
-    def raw_value(self) -> str:
+    def raw_value(self: Self) -> str:
         """Return the unelided displayed value."""
         return self._raw_value
 
     @Slot()
-    def _refresh_value_elision(self) -> None:
+    def _refresh_value_elision(self: Self) -> None:
         """Render the raw value with right-side elision inside the available width."""
         self._pending_value_elision_refresh = False
         try:
@@ -130,7 +130,7 @@ class MilestoneMetadataItem(HorizontalLayoutWrapper):
         self.ui.value.setText(elided)
         self.ui.value.setToolTip(self._raw_value if elided != self._raw_value else "")
 
-    def _schedule_value_elision_refresh(self) -> None:
+    def _schedule_value_elision_refresh(self: Self) -> None:
         """Refresh elision after Qt has settled child label geometry."""
         if self._pending_value_elision_refresh:
             return
@@ -190,7 +190,7 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
         footer: HorizontalLayoutWrapper
         target_button: Button
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the milestone target summary and selection action.
 
         Args:
@@ -297,7 +297,8 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Let milestone metadata use the available width while preserving its footer controls."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.header.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
@@ -312,7 +313,8 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
             QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
+        """Anchor the target action at the lower right of the milestone card."""
         self.get_layout().setAlignment(
             self.ui.footer, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom
         )
@@ -320,7 +322,8 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
         self.get_layout().setStretchFactor(self.ui.metadata_grid, 1)
         self.get_layout().setStretchFactor(self.ui.footer, 0)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Dispatch target-selection intent from the milestone card to the workspace."""
         self.ui.target_button.clicked.connect(signals.UI.TargetSelectionRequested.emit)
         signals.DEVICE.DeviceSelectionSucceeded.connect(
             self._on_device_selection_succeeded
@@ -330,12 +333,12 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
             self._on_simulation_location_validated
         )
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh target controls for the active theme."""
         self.ui.target_button.apply_theme_icons(theme)
 
     def set_target_values(
-        self,
+        self: Self,
         *,
         line: object | None = None,
         km: object | None = None,
@@ -364,7 +367,7 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
                 status_kind or self.ui.status_badge.kind(),
             )
 
-    def clear_target_values(self) -> None:
+    def clear_target_values(self: Self) -> None:
         """Clear the target values."""
         self.set_target_values(
             line=None,
@@ -381,7 +384,7 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
 
     @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
-        self,
+        self: Self,
         simulation_id: str,
         position_m: int,
         line_code: str,
@@ -405,17 +408,17 @@ class MilestoneTargetBlock(VerticalLayoutWrapper, Block):
 
     @Slot(str, str, str)
     def _on_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Update the milestone target block when a device selection succeeds."""
         self.clear_target_values()
 
     @Slot(str)
-    def _on_active_device_cleared(self, device_id: str) -> None:
+    def _on_active_device_cleared(self: Self, device_id: str) -> None:
         """Clear the milestone target when the phone selection clears."""
         self.clear_target_values()
 
-    def set_placeholder_values(self) -> None:
+    def set_placeholder_values(self: Self) -> None:
         """Populate the block with generated placeholder milestone values."""
         self.set_target_values(
             line=self.texts.placeholder_line,
