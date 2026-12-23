@@ -141,7 +141,7 @@ def raise_client_for_result(
 ) -> None:
     """Raise the client exception for a non-success result."""
     if result.status != AdbCommandResultStatus.SUCCESS:
-        raise AdbClientException(_adb_failure_message(command, result))
+        raise AdbClientException(_adb_failure_message(command, result=result))
 
 
 def raise_server_for_result(
@@ -149,7 +149,7 @@ def raise_server_for_result(
 ) -> None:
     """Raise the server exception for a non-success result."""
     if result.status != AdbCommandResultStatus.SUCCESS:
-        raise AdbServerException(_adb_failure_message(command, result))
+        raise AdbServerException(_adb_failure_message(command, result=result))
 
 
 def retry_profile_for(command: AdbCommandSpec[object]) -> _AdbRetryProfile:
@@ -199,6 +199,7 @@ def _make_adb_retry_before(
     """Build the Tenacity callback that logs attempt starts."""
 
     def _before(retry_state: Any) -> None:
+        """Record retry timing before the next subprocess attempt begins."""
         elapsed = retry_state.seconds_since_start
         logger.debug(
             "ADB retry attempt started",
@@ -221,6 +222,7 @@ def _make_adb_retry_after(
     """Build the Tenacity callback that logs attempt outcomes."""
 
     def _after(retry_state: Any) -> None:
+        """Inspect the attempt outcome before reporting a retryable failure."""
         outcome = retry_state.outcome
         failed = outcome is not None and outcome.failed
         error = str(outcome.exception()) if failed else None

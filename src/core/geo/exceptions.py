@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Self
 
 
 class DatasetError(Exception):
@@ -15,7 +16,7 @@ class DatasetNotFoundError(DatasetError):
     """Raised when a dataset id or packaged asset file is missing."""
 
     def __init__(
-        self,
+        self: Self,
         dataset_id: str,
         message: str,
         *,
@@ -37,7 +38,7 @@ class DatasetCorruptionError(DatasetError):
     """Raised when a dataset asset is unreadable or fails integrity checks."""
 
     def __init__(
-        self,
+        self: Self,
         dataset_id: str,
         message: str,
         *,

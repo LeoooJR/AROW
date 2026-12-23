@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, Self, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -37,7 +37,7 @@ def _qt_core_app() -> None:
 class _AppStub:
     """Minimal AppController stand-in for AdbSubController unit tests."""
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.model_entrypoint = ModelEntrypoint()
         self.view = MagicMock()
         self.submitted: list[dict[str, Any]] = []
@@ -46,10 +46,10 @@ class _AppStub:
         self.runner = MagicMock()
         self.runner.bind_handle_signals = self._bind_handle_signals
 
-    def _bind_handle_signals(self, handle: JobHandler) -> JobHandlerSignals:
+    def _bind_handle_signals(self: Self, handle: JobHandler) -> JobHandlerSignals:
         return self.handle_signals[handle.job_id]
 
-    def _submit_model_entrypoint_async_call(self, **kwargs: Any) -> JobHandler:
+    def _submit_model_entrypoint_async_call(self: Self, **kwargs: Any) -> JobHandler:
         self.submitted.append(kwargs)
         handle = JobHandler(job_id=f"job-{len(self.submitted)}", name=kwargs["name"])
         signals = JobHandlerSignals()
@@ -62,7 +62,7 @@ class _AppStub:
             signals.Cancelled.connect(on_cancelled)
         return handle
 
-    def _submit_cron_job(self, job: CronJob) -> JobHandler:
+    def _submit_cron_job(self: Self, job: CronJob) -> JobHandler:
         self.cron_submitted.append(job)
         handle = JobHandler(
             job_id=f"cron-{len(self.cron_submitted)}",

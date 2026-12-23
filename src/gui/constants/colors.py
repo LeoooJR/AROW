@@ -21,7 +21,7 @@ import subprocess  # nosec B404
 import sys
 from dataclasses import dataclass
 from enum import Enum
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
 from PySide6.QtGui import QColor
 
@@ -79,7 +79,7 @@ def _run_fixed_theme_subprocess(
 
 def _theme_from_macos() -> Theme:
     """Return the macOS appearance, defaulting to light when unset."""
-    output = _run_fixed_theme_subprocess("defaults", _MACOS_INTERFACE_STYLE_ARGS)
+    output = _run_fixed_theme_subprocess("defaults", args=_MACOS_INTERFACE_STYLE_ARGS)
     if output is None:
         return "light"
     return "dark" if output.lower() == "dark" else "light"
@@ -111,7 +111,9 @@ def _theme_from_windows() -> Theme:
 
 def _theme_from_linux() -> Theme:
     """Return the Linux desktop color scheme when exposed through GNOME settings."""
-    output = _run_fixed_theme_subprocess("gsettings", _LINUX_GNOME_COLOR_SCHEME_ARGS)
+    output = _run_fixed_theme_subprocess(
+        "gsettings", args=_LINUX_GNOME_COLOR_SCHEME_ARGS
+    )
     if output is None:
         return "light"
     normalized = output.strip("'\"").lower()
@@ -171,7 +173,7 @@ class Color:
     light_mode_value: str
     dark_mode_value: str
 
-    def for_theme(self, theme: Theme) -> str:
+    def for_theme(self: Self, theme: Theme) -> str:
         """Return the color value associated with ``theme``."""
         return self.light_mode_value if theme == "light" else self.dark_mode_value
 

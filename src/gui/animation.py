@@ -78,14 +78,14 @@ def animate_widget_visibility(
     if widget.parentWidget() and widget.parentWidget().layout() is not None:
         widget.parentWidget().layout().activate()
 
-    start_value = max(collapsed_size, _current_extent(widget, axis))
+    start_value = max(collapsed_size, _current_extent(widget, axis=axis))
     if start_value <= 0 and not visible:
         start_value = max(
             collapsed_size,
             (
                 expanded_size
                 if expanded_size is not None
-                else _measure_expanded_extent(widget, axis)
+                else _measure_expanded_extent(widget, axis=axis)
             ),
         )
 
@@ -95,7 +95,7 @@ def animate_widget_visibility(
             (
                 expanded_size
                 if expanded_size is not None
-                else _measure_expanded_extent(widget, axis)
+                else _measure_expanded_extent(widget, axis=axis)
             ),
         )
     else:
@@ -108,6 +108,7 @@ def animate_widget_visibility(
     animation.setEndValue(end_value)
 
     def _on_finished() -> None:
+        """Commit final widget visibility and release the temporary animation size."""
         if visible:
             if axis == "vertical":
                 widget.setMaximumHeight(Settings.PANEL.UNBOUNDED_HEIGHT)

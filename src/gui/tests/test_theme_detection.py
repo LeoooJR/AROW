@@ -5,16 +5,26 @@ from __future__ import annotations
 import importlib
 import subprocess
 import sys
-from types import SimpleNamespace
+from types import SimpleNamespace, TracebackType
+from typing import Self
+
+import pytest
 
 from gui.constants import colors
 
 
 class _FakeWindowsRegistryKey:
-    def __enter__(self):
+    def __enter__(self: Self) -> Self:
+        """Provide a registry key stand-in to the Windows theme reader."""
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback) -> None:
+    def __exit__(
+        self: Self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Let registry read errors reach the theme fallback."""
         return None
 
 
@@ -22,14 +32,16 @@ def _completed_process(stdout: str) -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess(args=[], returncode=0, stdout=stdout, stderr="")
 
 
-def test_macos_system_theme_falls_back_when_defaults_missing(monkeypatch) -> None:
+def test_macos_system_theme_falls_back_when_defaults_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(colors.platform, "system", lambda: "Darwin")
     monkeypatch.setattr(colors.shutil, "which", lambda _name: None)
 
     assert colors.get_system_theme() == "light"
 
 
-def test_macos_system_theme_detects_dark(monkeypatch) -> None:
+def test_macos_system_theme_detects_dark(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(colors.platform, "system", lambda: "Darwin")
     monkeypatch.setattr(colors.shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(
@@ -41,14 +53,16 @@ def test_macos_system_theme_detects_dark(monkeypatch) -> None:
     assert colors.get_system_theme() == "dark"
 
 
-def test_linux_system_theme_falls_back_when_gsettings_missing(monkeypatch) -> None:
+def test_linux_system_theme_falls_back_when_gsettings_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(colors.platform, "system", lambda: "Linux")
     monkeypatch.setattr(colors.shutil, "which", lambda _name: None)
 
     assert colors.get_system_theme() == "light"
 
 
-def test_linux_system_theme_detects_dark(monkeypatch) -> None:
+def test_linux_system_theme_detects_dark(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(colors.platform, "system", lambda: "Linux")
     monkeypatch.setattr(colors.shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(
@@ -60,14 +74,16 @@ def test_linux_system_theme_detects_dark(monkeypatch) -> None:
     assert colors.get_system_theme() == "dark"
 
 
-def test_windows_system_theme_falls_back_on_non_windows_platform(monkeypatch) -> None:
+def test_windows_system_theme_falls_back_on_non_windows_platform(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(colors.platform, "system", lambda: "Windows")
     monkeypatch.setattr(colors.sys, "platform", "darwin")
 
     assert colors.get_system_theme() == "light"
 
 
-def test_windows_system_theme_detects_dark(monkeypatch) -> None:
+def test_windows_system_theme_detects_dark(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_winreg = SimpleNamespace(
         HKEY_CURRENT_USER=object(),
         OpenKey=lambda *args, **kwargs: _FakeWindowsRegistryKey(),
@@ -80,13 +96,17 @@ def test_windows_system_theme_detects_dark(monkeypatch) -> None:
     assert colors.get_system_theme() == "dark"
 
 
-def test_system_theme_falls_back_to_light_for_unknown_os(monkeypatch) -> None:
+def test_system_theme_falls_back_to_light_for_unknown_os(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(colors.platform, "system", lambda: "FreeBSD")
 
     assert colors.get_system_theme() == "light"
 
 
-def test_initialize_app_theme_updates_current_theme(monkeypatch) -> None:
+def test_initialize_app_theme_updates_current_theme(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(colors, "get_system_theme", lambda: "dark")
 
     try:

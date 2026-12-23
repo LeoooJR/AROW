@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
@@ -36,7 +36,7 @@ class WalkthroughBlock(VerticalLayoutWrapper, Block):
         walkthrough_usb_button: WalkthroughButton
         walkthrough_buttons_wrapper: VerticalLayoutWrapper
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the welcome walkthrough card and its action rows."""
         block_texts = WalkthroughBlock.Text()
 
@@ -85,7 +85,7 @@ class WalkthroughBlock(VerticalLayoutWrapper, Block):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for the walkthrough card and buttons."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.walkthrough_label.setSizePolicy(
@@ -101,27 +101,27 @@ class WalkthroughBlock(VerticalLayoutWrapper, Block):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align the walkthrough section title to the top-left."""
         self.ui.walkthrough_label.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect block signals; walkthrough actions are currently static."""
         pass
 
     @property
-    def walkthrough_wifi_button(self) -> WalkthroughButton:
+    def walkthrough_wifi_button(self: Self) -> WalkthroughButton:
         """Return the Wi-Fi walkthrough button."""
         return self.ui.walkthrough_wifi_button
 
     @property
-    def walkthrough_usb_button(self) -> WalkthroughButton:
+    def walkthrough_usb_button(self: Self) -> WalkthroughButton:
         """Return the USB walkthrough button."""
         return self.ui.walkthrough_usb_button
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh leading and trailing icons on walkthrough buttons."""
         self.ui.walkthrough_wifi_button.apply_theme_icons(theme)
         self.ui.walkthrough_usb_button.apply_theme_icons(theme)

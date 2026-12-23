@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from io import StringIO
-from typing import ClassVar, TypeAlias
+from typing import ClassVar, Self, TypeAlias
 
 import segno
 from rich import box
@@ -29,7 +29,7 @@ class QueryMetadataCard:
     _STANDARD_QR_TERMINAL_WIDTH: ClassVar[int] = 29
 
     @property
-    def qr_code(self) -> Text:
+    def qr_code(self: Self) -> Text:
         """Render the primary key as a compact standard terminal QR code."""
         qr_code = segno.make(self.primary_key, micro=False)
         output = StringIO()
@@ -47,7 +47,7 @@ class QueryMetadataCard:
         )
 
     @property
-    def panel(self) -> Panel:
+    def panel(self: Self) -> Panel:
         """Return the fully composed Rich panel."""
         metadata = self._metadata_table()
         if self.terminal_width >= self._QR_SIDE_BY_SIDE_MIN_WIDTH:
@@ -74,11 +74,11 @@ class QueryMetadataCard:
             expand=False,
         )
 
-    def __rich__(self) -> Panel:
+    def __rich__(self: Self) -> Panel:
         """Allow Rich consoles to render the card directly."""
         return self.panel
 
-    def _metadata_table(self) -> Table:
+    def _metadata_table(self: Self) -> Table:
         """Build the shared section and field hierarchy."""
         metadata = Table.grid(padding=(0, 2), expand=True)
         metadata.add_column(style="arow.muted", no_wrap=True)

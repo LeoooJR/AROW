@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.top_bar import TopBar
 from gui.constants.colors import get_current_theme, set_current_theme
@@ -21,7 +22,7 @@ def _button_center(button) -> tuple[int, int]:
     return rect.x() + rect.width() // 2, rect.y() + rect.height() // 2
 
 
-def test_top_bar_palette_thumb_aligns_with_dark_theme_at_startup(qtbot) -> None:
+def test_top_bar_palette_thumb_aligns_with_dark_theme_at_startup(qtbot: QtBot) -> None:
     previous_theme = get_current_theme()
     try:
         set_current_theme("dark")
@@ -39,7 +40,7 @@ def test_top_bar_palette_thumb_aligns_with_dark_theme_at_startup(qtbot) -> None:
         set_current_theme(previous_theme)
 
 
-def test_top_bar_palette_buttons_emit_theme_requests(qtbot) -> None:
+def test_top_bar_palette_buttons_emit_theme_requests(qtbot: QtBot) -> None:
     top_bar = TopBar()
     qtbot.addWidget(top_bar)
 
@@ -52,7 +53,7 @@ def test_top_bar_palette_buttons_emit_theme_requests(qtbot) -> None:
     assert light_signal.args == ["light"]
 
 
-def test_top_bar_repeated_palette_clicks_keep_animation_valid(qtbot) -> None:
+def test_top_bar_repeated_palette_clicks_keep_animation_valid(qtbot: QtBot) -> None:
     top_bar = TopBar()
     qtbot.addWidget(top_bar)
     top_bar.show()
@@ -65,7 +66,7 @@ def test_top_bar_repeated_palette_clicks_keep_animation_valid(qtbot) -> None:
     assert top_bar._palette_thumb_anim is not None
 
 
-def test_top_bar_sidebar_buttons_emit_visibility_requests(qtbot) -> None:
+def test_top_bar_sidebar_buttons_emit_visibility_requests(qtbot: QtBot) -> None:
     top_bar = TopBar()
     qtbot.addWidget(top_bar)
 

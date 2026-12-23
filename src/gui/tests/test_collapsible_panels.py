@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.activity import ActivityLogBlock
 from gui.blocks.device import DeviceSelectionBlock
@@ -11,7 +12,7 @@ from gui.panels import DeviceSelectionPanel, LogPanel
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_concrete_panels_keep_expected_body_widgets(qtbot) -> None:
+def test_concrete_panels_keep_expected_body_widgets(qtbot: QtBot) -> None:
     device_panel = DeviceSelectionPanel()
     log_panel = LogPanel()
     for panel in (device_panel, log_panel):
@@ -27,7 +28,7 @@ def test_concrete_panels_keep_expected_body_widgets(qtbot) -> None:
 
 
 def test_log_panel_refresh_layout_delegates_to_activity_block(
-    qtbot, monkeypatch
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     panel = LogPanel()
     qtbot.addWidget(panel)

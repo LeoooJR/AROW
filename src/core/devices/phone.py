@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, replace
-from typing import Iterable, cast
+from typing import Iterable, Self, cast
 
 from core.adb.adb_connection import AdbConnection
 from core.devices.base import Device, DeviceDescriptor
@@ -13,7 +13,6 @@ from core.devices.stable_key import (
     StableKey,
     compute_phone_stable_key,
 )
-from core.payload import Payload
 
 DEFAULT_PHONE_DISPLAY_NAME = "Android device"
 _PHONE_DISPLAY_ID_TAIL_LEN = 8
@@ -121,7 +120,7 @@ class PhoneIdentity:
 
     value: str
 
-    def __post_init__(self) -> None:
+    def __post_init__(self: Self) -> None:
         """Normalize and validate the serialized identity.
 
         Raises:
@@ -133,7 +132,7 @@ class PhoneIdentity:
         object.__setattr__(self, "value", normalized)
 
     @classmethod
-    def provisional(cls) -> PhoneIdentity:
+    def provisional(cls: type[Self]) -> PhoneIdentity:
         """Create a process-independent provisional physical identity.
 
         Returns:
@@ -142,7 +141,7 @@ class PhoneIdentity:
         return cls(f"{_PROVISIONAL_PHONE_ID_PREFIX}{uuid.uuid4().hex}")
 
     @classmethod
-    def from_stable_key(cls, stable_key: str) -> PhoneIdentity | None:
+    def from_stable_key(cls: type[Self], stable_key: str) -> PhoneIdentity | None:
         """Create a physical identity from a collision-resistant stable key.
 
         Args:
@@ -156,7 +155,7 @@ class PhoneIdentity:
         return cls(parsed.value) if isinstance(parsed, FirstTierStableKey) else None
 
     @property
-    def is_provisional(self) -> bool:
+    def is_provisional(self: Self) -> bool:
         """Return whether this identity is awaiting Tier-1 enrichment."""
         return self.value.startswith(_PROVISIONAL_PHONE_ID_PREFIX)
 
@@ -188,11 +187,11 @@ class PhoneDescriptor(DeviceDescriptor):
     shell_device_name: str = ""
 
 
-class Phone(Device[PhoneDescriptor], Payload):
+class Phone(Device[PhoneDescriptor]):
     """Mutable physical-phone aggregate backed by immutable snapshots."""
 
     def __init__(
-        self,
+        self: Self,
         connection: AdbConnection,
         *,
         identity: PhoneIdentity | None = None,
@@ -241,27 +240,27 @@ class Phone(Device[PhoneDescriptor], Payload):
         self._commit_metadata(descriptor, fingerprint_when_no_serial=False)
 
     @property
-    def identity(self) -> PhoneIdentity:
+    def identity(self: Self) -> PhoneIdentity:
         """Return the immutable physical-phone identity."""
         return self._identity
 
     @property
-    def id(self) -> str:
+    def id(self: Self) -> str:
         """Return the physical identity used by repositories and UI payloads."""
         return self._identity.value
 
     @property
-    def connections(self) -> tuple[AdbConnection, ...]:
+    def connections(self: Self) -> tuple[AdbConnection, ...]:
         """Return all current ADB connection snapshots in identifier order."""
         return self._connections
 
     @property
-    def preferred_connection_id(self) -> str | None:
+    def preferred_connection_id(self: Self) -> str | None:
         """Return the explicitly preferred active ADB endpoint identifier."""
         return self._preferred_connection_id
 
     @property
-    def target_connection(self) -> AdbConnection | None:
+    def target_connection(self: Self) -> AdbConnection | None:
         """Return the active connection selected for ADB commands, if any."""
         if self._preferred_connection_id is not None:
             preferred = self.connection_by_id(self._preferred_connection_id)
@@ -271,14 +270,14 @@ class Phone(Device[PhoneDescriptor], Payload):
         return self.connection_by_id(target_id) if target_id is not None else None
 
     @property
-    def display_connection(self) -> AdbConnection:
+    def display_connection(self: Self) -> AdbConnection:
         """Return the connection used for human-readable aggregate presentation."""
         return (
             self.target_connection
             or sorted(self._connections, key=lambda connection: connection.id)[0]
         )
 
-    def connection_by_id(self, connection_id: str) -> AdbConnection | None:
+    def connection_by_id(self: Self, connection_id: str) -> AdbConnection | None:
         """Find a connection owned by this phone.
 
         Args:
@@ -297,7 +296,7 @@ class Phone(Device[PhoneDescriptor], Payload):
             None,
         )
 
-    def select_connection(self, connection_id: str) -> None:
+    def select_connection(self: Self, connection_id: str) -> None:
         """Select an active owned connection for subsequent ADB commands.
 
         Args:
@@ -314,7 +313,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         self._preferred_connection_id = connection.id
         self._descriptor = self._with_derived_name(self._descriptor)
 
-    def _choose_target_connection_id(self) -> str | None:
+    def _choose_target_connection_id(self: Self) -> str | None:
         """Choose the deterministic USB-first active connection identifier."""
         active = sorted(
             (connection for connection in self._connections if connection.is_active),
@@ -325,7 +324,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         )
         return active[0].id if active else None
 
-    def _with_derived_name(self, descriptor: PhoneDescriptor) -> PhoneDescriptor:
+    def _with_derived_name(self: Self, descriptor: PhoneDescriptor) -> PhoneDescriptor:
         """Return a descriptor with its display name recomputed.
 
         Args:
@@ -347,7 +346,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         )
 
     def _commit_metadata(
-        self,
+        self: Self,
         descriptor: PhoneDescriptor,
         *,
         fingerprint_when_no_serial: bool = True,
@@ -374,17 +373,17 @@ class Phone(Device[PhoneDescriptor], Payload):
         )
 
     @property
-    def product(self) -> str:
+    def product(self: Self) -> str:
         """Return the ADB product identifier."""
         return self._descriptor.product
 
     @property
-    def os(self) -> str:
+    def os(self: Self) -> str:
         """Return the Android release string."""
         return self._descriptor.os
 
     @os.setter
-    def os(self, value: str) -> None:
+    def os(self: Self, value: str) -> None:
         """Replace the Android release when ``value`` is non-blank.
 
         Args:
@@ -395,12 +394,12 @@ class Phone(Device[PhoneDescriptor], Payload):
             self._descriptor = replace(self._descriptor, os=normalized)
 
     @property
-    def model(self) -> str:
+    def model(self: Self) -> str:
         """Return the commercial hardware model."""
         return self._descriptor.model
 
     @model.setter
-    def model(self, value: str) -> None:
+    def model(self: Self, value: str) -> None:
         """Replace a non-blank model and refresh derived identity metadata.
 
         Args:
@@ -411,17 +410,17 @@ class Phone(Device[PhoneDescriptor], Payload):
             self._replace_identity_metadata(model=normalized)
 
     @property
-    def stable_key(self) -> str:
+    def stable_key(self: Self) -> str:
         """Return the serialized physical stable key."""
         return self._descriptor.stable_key
 
     @property
-    def hardware_serial(self) -> str:
+    def hardware_serial(self: Self) -> str:
         """Return the normalized hardware serial."""
         return self._descriptor.hardware_serial
 
     @hardware_serial.setter
-    def hardware_serial(self, value: str) -> None:
+    def hardware_serial(self: Self, value: str) -> None:
         """Replace the serial without discarding a known value for an unknown one.
 
         Args:
@@ -435,12 +434,12 @@ class Phone(Device[PhoneDescriptor], Payload):
         self._replace_identity_metadata(hardware_serial=normalized)
 
     @property
-    def manufacturer(self) -> str:
+    def manufacturer(self: Self) -> str:
         """Return the hardware manufacturer."""
         return self._descriptor.manufacturer
 
     @manufacturer.setter
-    def manufacturer(self, value: str) -> None:
+    def manufacturer(self: Self, value: str) -> None:
         """Replace a non-blank manufacturer and refresh derived metadata.
 
         Args:
@@ -451,12 +450,12 @@ class Phone(Device[PhoneDescriptor], Payload):
             self._replace_identity_metadata(manufacturer=normalized)
 
     @property
-    def android_api_level(self) -> int | None:
+    def android_api_level(self: Self) -> int | None:
         """Return the Android SDK API level, when known."""
         return self._descriptor.android_api_level
 
     @android_api_level.setter
-    def android_api_level(self, value: int | None) -> None:
+    def android_api_level(self: Self, value: int | None) -> None:
         """Replace the Android SDK API level when one is provided.
 
         Args:
@@ -466,12 +465,12 @@ class Phone(Device[PhoneDescriptor], Payload):
             self._descriptor = replace(self._descriptor, android_api_level=value)
 
     @property
-    def shell_device_name(self) -> str:
+    def shell_device_name(self: Self) -> str:
         """Return the friendly device name reported by Android properties."""
         return self._descriptor.shell_device_name
 
     @shell_device_name.setter
-    def shell_device_name(self, value: str) -> None:
+    def shell_device_name(self: Self, value: str) -> None:
         """Replace the friendly device name and recompute the display name.
 
         Args:
@@ -482,7 +481,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         )
 
     def _replace_identity_metadata(
-        self,
+        self: Self,
         *,
         hardware_serial: str | None = None,
         manufacturer: str | None = None,
@@ -506,7 +505,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         self._commit_metadata(updated)
 
     def apply_shell_enrichment(
-        self,
+        self: Self,
         *,
         manufacturer: str,
         model: str,
@@ -549,7 +548,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         )
         self._commit_metadata(updated)
 
-    def add_connection(self, connection: AdbConnection) -> None:
+    def add_connection(self: Self, connection: AdbConnection) -> None:
         """Add or replace one ADB connection snapshot by endpoint identifier.
 
         Args:
@@ -601,13 +600,13 @@ class Phone(Device[PhoneDescriptor], Payload):
             hardware_serial=incoming.hardware_serial or current.hardware_serial,
         )
 
-    def _retain_or_choose_active_connection(self) -> None:
+    def _retain_or_choose_active_connection(self: Self) -> None:
         """Keep an active preference or choose the best remaining endpoint."""
         preferred = self.connection_by_id(self._preferred_connection_id or "")
         if preferred is None or not preferred.is_active:
             self._preferred_connection_id = self._choose_target_connection_id()
 
-    def apply_pairing(self, paired: Phone) -> None:
+    def apply_pairing(self: Self, paired: Phone) -> None:
         """Merge a successful pairing observation without pruning other endpoints.
 
         Blank pairing metadata preserves the canonical value. An inactive
@@ -637,7 +636,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         self._commit_metadata(descriptor)
 
     def apply_discovery(
-        self, discovered: Phone, *, absorbed: tuple[Phone, ...] = ()
+        self: Self, discovered: Phone, *, absorbed: tuple[Phone, ...] = ()
     ) -> bool:
         """Apply a complete discovery aggregate while preserving this instance.
 
@@ -652,9 +651,10 @@ class Phone(Device[PhoneDescriptor], Payload):
             ``True`` when effective identity, metadata, or connections changed.
         """
         previous_state = self._discovery_state()
+        previous_owners: tuple[Phone, ...] = (self, *absorbed)
         previous = {
             connection.id: connection
-            for phone in (self, *absorbed)
+            for phone in previous_owners
             for connection in phone.connections
         }
         connections: list[AdbConnection] = []
@@ -672,22 +672,20 @@ class Phone(Device[PhoneDescriptor], Payload):
         return self._discovery_state() != previous_state
 
     def _discovery_state(
-        self,
+        self: Self,
     ) -> tuple[PhoneIdentity, PhoneDescriptor, tuple[AdbConnection, ...]]:
         """Return the aggregate state controlled by discovery reconciliation."""
         return self._identity, self._descriptor, self._connections
 
-    def serialize(self, **kwargs: object) -> dict[str, object]:
+    def serialize(self: Self, *, json_compatible: bool = False) -> dict[str, object]:
         """Serialize physical metadata and all ADB connections.
 
         Args:
-            **kwargs: Serialization options. ``json_compatible=True`` converts
-                connection timestamps to ISO 8601 strings.
+            json_compatible: Convert connection timestamps to ISO 8601 strings.
 
         Returns:
             A payload suitable for persistence or application events.
         """
-        json_compatible = bool(kwargs.get("json_compatible", False))
         return {
             "id": self.identity.value,
             "name": self.name,
@@ -735,14 +733,12 @@ class Phone(Device[PhoneDescriptor], Payload):
         return connections, identity
 
     @classmethod
-    def deserialize(cls, payload: dict[str, object], **kwargs: object) -> Phone:
+    def deserialize(cls: type[Self], payload: dict[str, object]) -> Phone:
         """Restore a phone aggregate from current or legacy serialized data.
 
         Args:
             payload: Serialized phone data. Current payloads contain a
                 ``connections`` list; legacy payloads describe one endpoint.
-            **kwargs: Reserved deserialization options accepted by the payload
-                protocol.
 
         Returns:
             A validated phone aggregate with restored connection preference.
@@ -801,7 +797,7 @@ class Phone(Device[PhoneDescriptor], Payload):
         phone._descriptor = phone._with_derived_name(phone._descriptor)
         return phone
 
-    def __str__(self) -> str:
+    def __str__(self: Self) -> str:
         """Return a concise human-readable phone and connection summary."""
         target = self.display_connection
         details = [self.name]
@@ -816,7 +812,7 @@ class Phone(Device[PhoneDescriptor], Payload):
             details.append(f"State: {target.state}")
         return " | ".join(details)
 
-    def __repr__(self) -> str:
+    def __repr__(self: Self) -> str:
         """Return a developer-oriented aggregate representation."""
         return (
             f"Phone(identity={self.identity.value!r}, name={self.name!r}, "

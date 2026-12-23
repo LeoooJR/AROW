@@ -11,7 +11,7 @@ listing + enrichment with main-thread emission via :meth:`RefreshKnownDevicesWor
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import cast
+from typing import Self, cast
 
 from core.adb.adb_connection import AdbConnection
 from core.adb.client import AdbClient
@@ -55,6 +55,7 @@ def _phone_is_shell_targetable(phone: Phone) -> bool:
 
 
 def _target_connection(phone: Phone) -> AdbConnection:
+    """Fail before running a shell command when discovery has no usable endpoint."""
     connection = phone.target_connection
     if connection is None:
         raise ValueError("phone has no active ADB connection")
@@ -64,11 +65,10 @@ def _target_connection(phone: Phone) -> AdbConnection:
 def enrich_phones_with_manufacturer(adb_client: AdbClient, phones: list[Phone]) -> None:
     """``getprop ro.product.manufacturer`` for each shell-targetable phone."""
     for phone in phones:
-        if not _phone_is_shell_targetable(phone):
-            continue
-        phone.manufacturer = adb_client.get_product_manufacturer(
-            _target_connection(phone)
-        )
+        if _phone_is_shell_targetable(phone):
+            phone.manufacturer = adb_client.get_product_manufacturer(
+                _target_connection(phone)
+            )
 
 
 def enrich_phones_with_product_model(
@@ -76,19 +76,17 @@ def enrich_phones_with_product_model(
 ) -> None:
     """``getprop ro.product.model`` for each shell-targetable phone."""
     for phone in phones:
-        if not _phone_is_shell_targetable(phone):
-            continue
-        phone.model = adb_client.get_product_model(_target_connection(phone))
+        if _phone_is_shell_targetable(phone):
+            phone.model = adb_client.get_product_model(_target_connection(phone))
 
 
 def enrich_phones_with_device_name(adb_client: AdbClient, phones: list[Phone]) -> None:
     """``getprop device_name`` for each shell-targetable phone (non-empty only applies)."""
     for phone in phones:
-        if not _phone_is_shell_targetable(phone):
-            continue
-        phone.shell_device_name = adb_client.get_device_name_prop(
-            _target_connection(phone)
-        )
+        if _phone_is_shell_targetable(phone):
+            phone.shell_device_name = adb_client.get_device_name_prop(
+                _target_connection(phone)
+            )
 
 
 def enrich_phones_with_android_release(
@@ -96,27 +94,26 @@ def enrich_phones_with_android_release(
 ) -> None:
     """``getprop ro.build.version.release`` for each shell-targetable phone."""
     for phone in phones:
-        if not _phone_is_shell_targetable(phone):
-            continue
-        phone.os = adb_client.get_android_release(_target_connection(phone))
+        if _phone_is_shell_targetable(phone):
+            phone.os = adb_client.get_android_release(_target_connection(phone))
 
 
 def enrich_phones_with_android_sdk(adb_client: AdbClient, phones: list[Phone]) -> None:
     """``getprop ro.build.version.sdk`` (API level) for each shell-targetable phone."""
     for phone in phones:
-        if not _phone_is_shell_targetable(phone):
-            continue
-        phone.android_api_level = adb_client.get_android_sdk_api_level(
-            _target_connection(phone)
-        )
+        if _phone_is_shell_targetable(phone):
+            phone.android_api_level = adb_client.get_android_sdk_api_level(
+                _target_connection(phone)
+            )
 
 
 def enrich_phones_with_ro_serialno(adb_client: AdbClient, phones: list[Phone]) -> None:
     """``getprop ro.serialno`` for each shell-targetable phone (hardware_serial / stable_key)."""
     for phone in phones:
-        if not _phone_is_shell_targetable(phone):
-            continue
-        phone.hardware_serial = adb_client.get_ro_serialno(_target_connection(phone))
+        if _phone_is_shell_targetable(phone):
+            phone.hardware_serial = adb_client.get_ro_serialno(
+                _target_connection(phone)
+            )
 
 
 def _enrich_phone_with_shell_properties(adb_client: AdbClient, phone: Phone) -> None:
@@ -148,15 +145,14 @@ def enrich_phones_with_adb_shell_properties(
     if not phones:
         return
     for phone in phones:
-        if not _phone_is_shell_targetable(phone):
-            continue
-        _enrich_phone_with_shell_properties(adb_client, phone)
+        if _phone_is_shell_targetable(phone):
+            _enrich_phone_with_shell_properties(adb_client, phone=phone)
 
 
 class RefreshKnownDevicesError(CoreException):
     """Refresh known devices work failed."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self: Self, reason: str) -> None:
         """Initialize a device-refresh failure with its reason."""
         self.reason = reason
         super().__init__(reason)
@@ -175,7 +171,7 @@ class RefreshKnownDevicesWork(CoreRuntimeWork[RefreshKnownDevicesOutcome]):
     """
 
     def __init__(
-        self,
+        self: Self,
         adb_server: AdbServer | None,
         adb_client: AdbClient | None,
     ) -> None:
@@ -195,7 +191,7 @@ class RefreshKnownDevicesWork(CoreRuntimeWork[RefreshKnownDevicesOutcome]):
             "ADB server and client must be initialized and healthy before refreshing devices"
         ),
     )
-    def run(self) -> RefreshKnownDevicesOutcome:
+    def run(self: Self) -> RefreshKnownDevicesOutcome:
         """
         List endpoint observations from the bound server, build provisional
         phones, and enrich shell-targetable candidates on the worker thread.
@@ -222,7 +218,7 @@ class RefreshKnownDevicesWork(CoreRuntimeWork[RefreshKnownDevicesOutcome]):
         adb_server = cast(AdbServer, self._adb_server)
         adb_client = cast(AdbClient, self._adb_client)
         phones = phones_from_adb_listing(adb_server.list_connections())
-        enrich_phones_with_adb_shell_properties(adb_client, phones)
+        enrich_phones_with_adb_shell_properties(adb_client, phones=phones)
         return RefreshKnownDevicesOutcome(devices=phones)
 
     @staticmethod

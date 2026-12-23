@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Self
 
 from PySide6.QtCore import QTimer
 
@@ -35,7 +36,7 @@ CronSubmitter = Callable[[CronJob], JobHandler | None]
 class CronManager:
     """Declare recurring jobs and activate their Qt timers in one commit."""
 
-    def __init__(self, submit: CronSubmitter) -> None:
+    def __init__(self: Self, submit: CronSubmitter) -> None:
         """Initialize a scheduler around an asynchronous job submitter.
 
         Args:
@@ -48,7 +49,7 @@ class CronManager:
         self._paused = False
         self._stopped = False
 
-    def declare(self, job: CronJob) -> None:
+    def declare(self: Self, job: CronJob) -> None:
         """Register *job* without starting its timer."""
         if self._committed:
             raise RuntimeError("cron jobs cannot be declared after commit")
@@ -61,19 +62,21 @@ class CronManager:
             raise ValueError(f"cron job {name!r} is already declared")
         self._declarations[name] = job
 
-    def commit(self) -> None:
+    def commit(self: Self) -> None:
         """Start every declared job; the first run follows one full interval."""
         if self._committed:
             raise RuntimeError("cron jobs are already committed")
         self._committed = True
         self._activate_timers()
 
-    def _activate_timers(self) -> None:
+    def _activate_timers(self: Self) -> None:
         """Create timers for every declaration while scheduling is active."""
         for name, job in self._declarations.items():
-            self._timers[name] = repeat(job.interval_ms)(lambda job=job: self._run(job))
+            self._timers[name] = repeat(job.interval_ms)(
+                functools.partial(self._run, job)
+            )
 
-    def pause(self) -> None:
+    def pause(self: Self) -> None:
         """Temporarily suspend every timer while preserving declarations."""
         if self._stopped or self._paused:
             return
@@ -82,7 +85,7 @@ class CronManager:
             timer.stop()
         self._timers.clear()
 
-    def resume(self) -> None:
+    def resume(self: Self) -> None:
         """Resume a previously paused committed schedule."""
         if self._stopped:
             raise RuntimeError("stopped cron jobs cannot be resumed")
@@ -93,7 +96,7 @@ class CronManager:
         self._paused = False
         self._activate_timers()
 
-    def stop(self) -> None:
+    def stop(self: Self) -> None:
         """Stop and release all active timers. Safe to call repeatedly."""
         self._stopped = True
         self._paused = False
@@ -101,7 +104,8 @@ class CronManager:
             timer.stop()
         self._timers.clear()
 
-    def _run(self, job: CronJob) -> None:
+    def _run(self: Self, job: CronJob) -> None:
+        """Keep paused or stopped cron ticks from scheduling new worker jobs."""
         if self._stopped or self._paused:
             return
         try:

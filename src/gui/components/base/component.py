@@ -1,8 +1,9 @@
-"""Abstract base for GUI components."""
+"""Shared lifecycle for GUI components."""
 
 from __future__ import annotations
 
-from abc import ABC, ABCMeta, abstractmethod
+from abc import ABC, ABCMeta
+from typing import Self
 
 from PySide6.QtCore import QObject
 
@@ -16,32 +17,22 @@ class QtABCMeta(type(QObject), ABCMeta):  # type: ignore[misc]
 
 
 class Component(ABC, metaclass=QtABCMeta):
-    """
-    Abstract base for all graphical components in this module.
-    """
+    """Give components a predictable initialization order with optional hooks."""
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the standard UI hook sequence after widget construction."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    @abstractmethod
-    def _set_size_policy(self) -> None:
-        """Set the size policy for elements composing the widget."""
-        ...
+    def _set_size_policy(self: Self) -> None:
+        """Retain the native Qt size policy unless the component needs custom sizing."""
 
-    @abstractmethod
-    def _set_alignment(self) -> None:
-        """Set the alignment for elements composing the widget."""
-        ...
+    def _set_alignment(self: Self) -> None:
+        """Retain Qt's layout alignment unless the component owns a custom layout."""
 
-    @abstractmethod
-    def _connect_signals(self) -> None:
-        """Connect signals for elements composing the widget."""
-        ...
+    def _connect_signals(self: Self) -> None:
+        """Leave native signals untouched for components with no internal actions."""
 
-    @abstractmethod
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme icons to elements composing the widget."""
-        ...
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
+        """Allow theme refreshes on components that render no theme-sensitive icons."""

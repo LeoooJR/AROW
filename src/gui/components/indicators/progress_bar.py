@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import QProgressBar, QSizePolicy, QWidget
 
 from gui.components.base.component import Component
 from gui.components.indicators.indicator_settings import indicator_settings
-from gui.constants.colors import Theme
 
 
 class ProgressBar(QProgressBar, Component):
@@ -30,15 +30,16 @@ class ProgressBar(QProgressBar, Component):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         minimum: int = 0,
         maximum: int = 100,
         value: int = 0,
         orientation: Qt.Orientation = Qt.Orientation.Horizontal,
         step_labels: list[str] | None = None,
+        *,
         text_visible: bool = True,
-    ):
+    ) -> None:
         """Create a configurable progress indicator.
 
         Args:
@@ -66,21 +67,13 @@ class ProgressBar(QProgressBar, Component):
         self._update_format(self.value())
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Keep the displayed step label synchronized with the current progress value."""
         self.valueChanged.connect(self._update_format)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the progress bar gains any."""
-        pass
-
     @Slot(int)
-    def _update_format(self, value: int) -> None:
+    def _update_format(self: Self, value: int) -> None:
+        """Show the named step when available and let Qt format other values."""
         if 0 <= value < len(self._step_labels):
             self.setFormat(f"{value}. {self._step_labels[value]}")
         else:

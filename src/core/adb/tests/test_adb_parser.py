@@ -143,7 +143,7 @@ emulator-5554 offline product:sdk model:sdk_gphone device:emulator transport_id:
 def test_parse_device_state_from_abbreviated_listing(state: str) -> None:
     listing = f"List of devices attached\nabc123 {state}\n"
 
-    assert parse_device_state_from_listing(listing, "abc123") == state
+    assert parse_device_state_from_listing(listing, device_id="abc123") == state
 
 
 def test_parse_device_state_matches_exact_device_id() -> None:
@@ -152,7 +152,7 @@ abc123-extra device product:x model:y device:z transport_id:1
 abc123 offline
 """
 
-    assert parse_device_state_from_listing(listing, "abc123") == "offline"
+    assert parse_device_state_from_listing(listing, device_id="abc123") == "offline"
 
 
 def test_parse_device_state_returns_none_when_target_is_absent() -> None:
@@ -160,7 +160,7 @@ def test_parse_device_state_returns_none_when_target_is_absent() -> None:
 another-device device product:x model:y device:z transport_id:1
 """
 
-    assert parse_device_state_from_listing(listing, "abc123") is None
+    assert parse_device_state_from_listing(listing, device_id="abc123") is None
 
 
 def test_battery_parser_keys_and_concatenated_log() -> None:

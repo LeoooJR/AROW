@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -51,13 +52,14 @@ class WalkthroughButton(QPushButton, Component):
         trailing_svg: SVG
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         text: str,
         leading_icon: GenericIcons | OperatingSystemIcons | ApplicationIcons,
         trailing_icon: GenericIcons | OperatingSystemIcons | ApplicationIcons,
+        *,
         theme_unresponsive: bool = False,
-    ):
+    ) -> None:
         """Build the custom walkthrough card button layout.
 
         Args:
@@ -137,12 +139,14 @@ class WalkthroughButton(QPushButton, Component):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Preserve enough vertical space for the label and walkthrough icon."""
         self.setMinimumHeight(button_settings.WELCOME_WALKTHROUGH_CARD_MIN_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self.setMinimumWidth(self.sizeHint().width())
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
+        """Center both decorative icons alongside the action label."""
         self.ui.leading_svg.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.label.setAlignment(
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
@@ -151,14 +155,13 @@ class WalkthroughButton(QPushButton, Component):
             Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight
         )
 
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh walkthrough row SVGs for the given palette."""
         if self._theme_unresponsive:
             return
-        self.ui.leading_svg.set_path(icon_qt_path_for_theme(theme, self._leading_icon))
+        self.ui.leading_svg.set_path(
+            icon_qt_path_for_theme(theme, member=self._leading_icon)
+        )
         self.ui.trailing_svg.set_path(
-            icon_qt_path_for_theme(theme, self._trailing_icon)
+            icon_qt_path_for_theme(theme, member=self._trailing_icon)
         )

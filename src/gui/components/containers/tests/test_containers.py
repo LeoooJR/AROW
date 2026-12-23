@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout
+from pytestqt.qtbot import QtBot
 
 from gui.components.containers import (
     AuthentificationCard,
@@ -19,7 +20,7 @@ from gui.signals import signals
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_group_box_adds_widgets_to_supplied_layout(qtbot) -> None:
+def test_group_box_adds_widgets_to_supplied_layout(qtbot: QtBot) -> None:
     child = QLabel("Inside")
     group = GroupBox(None, layout=QVBoxLayout(), widgets=[child], title="Group")
     qtbot.addWidget(group)
@@ -29,7 +30,7 @@ def test_group_box_adds_widgets_to_supplied_layout(qtbot) -> None:
     assert group.property("group-box") is True
 
 
-def test_placeholder_updates_text_icon_and_supports_missing_icon(qtbot) -> None:
+def test_placeholder_updates_text_icon_and_supports_missing_icon(qtbot: QtBot) -> None:
     placeholder = PlaceHolder(None, "Empty", icon=GenericIcons.DEVICE_PLACEHOLDER)
     no_icon_placeholder = PlaceHolder(None, "No icon")
     qtbot.addWidget(placeholder)
@@ -45,7 +46,7 @@ def test_placeholder_updates_text_icon_and_supports_missing_icon(qtbot) -> None:
 
 
 def test_authentification_card_emits_confirm_for_valid_inputs(
-    qtbot, log_records
+    qtbot: QtBot, log_records
 ) -> None:
     card = AuthentificationCard(
         None,
@@ -76,7 +77,7 @@ def test_authentification_card_emits_confirm_for_valid_inputs(
 
 
 def test_authentification_card_handles_missing_optional_copy_and_invalid_submit(
-    qtbot, log_records
+    qtbot: QtBot, log_records
 ) -> None:
     card = AuthentificationCard(None)
     qtbot.addWidget(card)
@@ -94,7 +95,9 @@ def test_authentification_card_handles_missing_optional_copy_and_invalid_submit(
     assert record["extra"]["invalid_fields"] == ("ip", "port", "association_code")
 
 
-def test_authentification_card_logs_user_cancellation(qtbot, log_records) -> None:
+def test_authentification_card_logs_user_cancellation(
+    qtbot: QtBot, log_records
+) -> None:
     card = AuthentificationCard(None)
     qtbot.addWidget(card)
 
@@ -106,7 +109,7 @@ def test_authentification_card_logs_user_cancellation(qtbot, log_records) -> Non
     assert record["message"] == "Device pairing cancelled"
 
 
-def test_shutdown_card_transitions_between_progress_and_decision(qtbot) -> None:
+def test_shutdown_card_transitions_between_progress_and_decision(qtbot: QtBot) -> None:
     card = ShutdownCard()
     qtbot.addWidget(card)
 
@@ -128,7 +131,7 @@ def test_shutdown_card_transitions_between_progress_and_decision(qtbot) -> None:
     assert not card.ui.force_button.isHidden()
 
 
-def test_shutdown_card_escape_selects_wait_only_from_decision(qtbot) -> None:
+def test_shutdown_card_escape_selects_wait_only_from_decision(qtbot: QtBot) -> None:
     card = ShutdownCard()
     qtbot.addWidget(card)
     waits: list[bool] = []

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import geopandas
 import pandas as pd
 import pandera.geopandas as pg
@@ -56,6 +58,8 @@ class GaresDeVoyageursSchema(pg.GeoDataFrameModel):
 
     @pg.check("geometry", ignore_na=False)
     @classmethod
-    def _check_gares_point_geometry(cls, series: geopandas.GeoSeries) -> bool:
+    def _check_gares_point_geometry(
+        cls: type[Self], series: geopandas.GeoSeries
+    ) -> bool:
         """Stations: missing geometry (NA) or Point features."""
         return bool((_gares_geometry_is_point_or_empty(series)).all())

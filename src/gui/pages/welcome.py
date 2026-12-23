@@ -1,8 +1,9 @@
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, Slot
-from PySide6.QtWidgets import QFrame, QSizePolicy, QVBoxLayout
+from PySide6.QtGui import QResizeEvent
+from PySide6.QtWidgets import QFrame, QSizePolicy, QVBoxLayout, QWidget
 
 from gui.blocks.location import MilestoneTargetBlock
 from gui.blocks.start import (
@@ -37,7 +38,7 @@ class WelcomePage(QFrame):
         top_row: HorizontalLayoutWrapper
         content_wrapper: VerticalLayoutWrapper
 
-    def __init__(self, parent=None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build operator readiness, connection actions, and recent sessions.
 
         Args:
@@ -102,7 +103,7 @@ class WelcomePage(QFrame):
 
         self._finalize_ui_hooks()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh visible welcome-card icons for the active theme."""
         self.ui.briefing_card.apply_theme_icons(theme)
         if self.ui.connection_card.isVisible():
@@ -111,7 +112,7 @@ class WelcomePage(QFrame):
             self.ui.milestone_card.apply_theme_icons(theme)
         self.ui.start_card.apply_theme_icons(theme)
 
-    def set_expanded_workspace_mode(self, enabled: bool) -> None:
+    def set_expanded_workspace_mode(self: Self, *, enabled: bool) -> None:
         """Center and cap welcome content when both app sidebars are hidden."""
         if self._expanded_workspace_mode == enabled:
             return
@@ -131,7 +132,7 @@ class WelcomePage(QFrame):
         self.ui.content_wrapper.updateGeometry()
         self.updateGeometry()
 
-    def _apply_expanded_workspace_width(self) -> None:
+    def _apply_expanded_workspace_width(self: Self) -> None:
         """Use available tab width while preventing ultra-wide card stretching."""
         target_width = min(
             welcome_settings.EXPANDED_CONTENT_MAX_WIDTH,
@@ -140,26 +141,26 @@ class WelcomePage(QFrame):
         self.ui.content_wrapper.setMinimumWidth(target_width)
         self.ui.content_wrapper.setMaximumWidth(target_width)
 
-    def resizeEvent(self, event) -> None:
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Recalculate expanded welcome content width after a resize."""
         super().resizeEvent(event)
         if getattr(self, "_expanded_workspace_mode", False):
             self._apply_expanded_workspace_width()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the welcome panel."""
         self._set_alignment()
         self._set_size_policy()
         self._connect_signals()
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the welcome panel and its UI widgets."""
         signals.DEVICE.DeviceSelectionSucceeded.connect(
             self._on_device_selection_succeeded
         )
         signals.DEVICE.ActiveDeviceCleared.connect(self._on_active_device_cleared)
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout alignment for the panel and its UI widgets."""
         self.layout().setAlignment(self.ui.content_wrapper, Qt.AlignmentFlag.AlignTop)
         self.ui.content_wrapper.get_layout().setAlignment(
@@ -169,7 +170,7 @@ class WelcomePage(QFrame):
             self.ui.start_card, Qt.AlignmentFlag.AlignTop
         )
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Centralize size policies for the panel and its UI widgets (window resizing)."""
         self.ui.briefing_card.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
@@ -194,7 +195,7 @@ class WelcomePage(QFrame):
 
     @Slot(str, str, str)
     def _on_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Handle the device selection succeeded.
         Show the milestone card and hide the connection card.
@@ -203,7 +204,7 @@ class WelcomePage(QFrame):
         self.ui.milestone_card.show()
 
     @Slot(str)
-    def _on_active_device_cleared(self, device_id: str) -> None:
+    def _on_active_device_cleared(self: Self, device_id: str) -> None:
         """Return to the connection card when the phone selection clears."""
         self.ui.milestone_card.hide()
         self.ui.connection_card.show()

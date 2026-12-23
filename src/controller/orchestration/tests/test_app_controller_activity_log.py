@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 from unittest.mock import MagicMock
 
 from controller.orchestration.app_controller import AppController
@@ -12,7 +12,7 @@ from core.signals import ActivityLogFileUpdatedPayload
 
 
 class _AppControllerActivityLogProbe:
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.model_entrypoint = MagicMock(spec=ModelEntrypoint)
         self.view = MagicMock()
 

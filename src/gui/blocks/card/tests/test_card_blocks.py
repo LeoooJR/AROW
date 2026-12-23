@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.card import BridgeStatusCardBlock, IdentityCardBlock
 from gui.signals import signals
@@ -10,7 +11,7 @@ from gui.signals import signals
 pytestmark = pytest.mark.usefixtures("qapp")
 
 
-def test_identity_card_seeds_placeholder_values_on_init(qtbot) -> None:
+def test_identity_card_seeds_placeholder_values_on_init(qtbot: QtBot) -> None:
     card = IdentityCardBlock()
     qtbot.addWidget(card)
 
@@ -26,7 +27,9 @@ def test_identity_card_seeds_placeholder_values_on_init(qtbot) -> None:
     assert card.indicator.property("indicator-state") == "valid"
 
 
-def test_identity_card_setters_update_values_and_preserve_omitted_fields(qtbot) -> None:
+def test_identity_card_setters_update_values_and_preserve_omitted_fields(
+    qtbot: QtBot,
+) -> None:
     card = IdentityCardBlock()
     qtbot.addWidget(card)
     original_summary = card.content.host_summary_label.text()
@@ -40,7 +43,7 @@ def test_identity_card_setters_update_values_and_preserve_omitted_fields(qtbot) 
     assert card.content.platform_row.value_label.text() == "linux"
 
 
-def test_identity_card_can_display_error_state(qtbot) -> None:
+def test_identity_card_can_display_error_state(qtbot: QtBot) -> None:
     card = IdentityCardBlock()
     qtbot.addWidget(card)
 
@@ -49,7 +52,7 @@ def test_identity_card_can_display_error_state(qtbot) -> None:
     assert card.indicator.property("indicator-state") == "error"
 
 
-def test_bridge_status_card_seeds_placeholder_values_on_init(qtbot) -> None:
+def test_bridge_status_card_seeds_placeholder_values_on_init(qtbot: QtBot) -> None:
     card = BridgeStatusCardBlock()
     qtbot.addWidget(card)
 
@@ -71,7 +74,7 @@ def test_bridge_status_card_seeds_placeholder_values_on_init(qtbot) -> None:
 
 
 def test_bridge_status_card_setters_update_values_and_preserve_omitted_fields(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     card = BridgeStatusCardBlock()
     qtbot.addWidget(card)
@@ -87,7 +90,7 @@ def test_bridge_status_card_setters_update_values_and_preserve_omitted_fields(
     assert card.content.helper_note.text() == original_helper
 
 
-def test_bridge_status_card_can_display_error_state(qtbot) -> None:
+def test_bridge_status_card_can_display_error_state(qtbot: QtBot) -> None:
     card = BridgeStatusCardBlock()
     qtbot.addWidget(card)
 
@@ -98,7 +101,7 @@ def test_bridge_status_card_can_display_error_state(qtbot) -> None:
     assert card.indicator.property("indicator-state") == "error"
 
 
-def test_bridge_status_card_adb_server_started(qtbot) -> None:
+def test_bridge_status_card_adb_server_started(qtbot: QtBot) -> None:
     card = BridgeStatusCardBlock()
     qtbot.addWidget(card)
 
@@ -110,7 +113,7 @@ def test_bridge_status_card_adb_server_started(qtbot) -> None:
     assert card.indicator.property("indicator-state") == "valid"
 
 
-def test_bridge_status_card_adb_server_stopped(qtbot) -> None:
+def test_bridge_status_card_adb_server_stopped(qtbot: QtBot) -> None:
     card = BridgeStatusCardBlock()
     qtbot.addWidget(card)
 
@@ -122,7 +125,7 @@ def test_bridge_status_card_adb_server_stopped(qtbot) -> None:
     assert card.indicator.property("indicator-state") == "error"
 
 
-def test_identity_card_host_device_information_updated(qtbot) -> None:
+def test_identity_card_host_device_information_updated(qtbot: QtBot) -> None:
     card = IdentityCardBlock()
     qtbot.addWidget(card)
 

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, QTimer, Slot
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtGui import QFontMetrics, QResizeEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
@@ -45,13 +45,14 @@ class File(QWidget, Component):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         file_name: str,
         file_type: str,
+        *,
         file_save: bool = False,
         date_text: str | None = None,
-    ):
+    ) -> None:
         """Render a file summary row with optional save-as affordance.
 
         Args:
@@ -145,26 +146,23 @@ class File(QWidget, Component):
         self._pending_name_elide_retry: bool = False
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Expose the save action only on rows that own an enabled save button."""
         if hasattr(self, "_save_as_button"):
             self._save_as_button.clicked.connect(self._on_save_as_button_clicked)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh file-row icons for the active theme."""
-        self._file_icon.set_path(icon_qt_path_for_theme(theme, GenericIcons.FILE))
+        self._file_icon.set_path(
+            icon_qt_path_for_theme(theme, member=GenericIcons.FILE)
+        )
         if hasattr(self, "_save_as_button"):
             self._save_as_button.apply_theme_icons(theme)
 
     ### Slots ###
 
     @Slot()
-    def _on_save_as_button_clicked(self) -> None:
+    def _on_save_as_button_clicked(self: Self) -> None:
         """Handle the save as button click event."""
         dialog = FileSaveDialog(self)
         if dialog.exec():
@@ -174,12 +172,12 @@ class File(QWidget, Component):
                 logger.info("Activity log file selected", path=selected_path)
                 signals.ACTIVITY_LOG.ActivityLogFileUpdateRequested.emit(selected_path)
 
-    def resizeEvent(self, event):
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Refresh elided file text after the widget is resized."""
         super().resizeEvent(event)
         self.refresh_display()
 
-    def refresh_display(self) -> None:
+    def refresh_display(self: Self) -> None:
         """Refresh filename/type layout after parent geometry changes."""
         if not isValid(self):
             return
@@ -200,7 +198,7 @@ class File(QWidget, Component):
             self._pending_name_elide_update = True
             QTimer.singleShot(0, self._update_file_name_display)
 
-    def _file_name_available_width(self) -> int:
+    def _file_name_available_width(self: Self) -> int:
         """Best-effort content width for filename elision."""
         widths: list[int] = []
         if isValid(self._file_name_label):
@@ -211,7 +209,8 @@ class File(QWidget, Component):
         return min(positive_widths) if positive_widths else 0
 
     @Slot()
-    def _update_file_name_display(self) -> None:
+    def _update_file_name_display(self: Self) -> None:
+        """Elide long file names after layout while preserving the original value."""
         self._pending_name_elide_update = False
         if not isValid(self):
             return
@@ -256,7 +255,7 @@ class File(QWidget, Component):
             self._file_name_label.setText(elided)
 
     def set_file_display(
-        self, file_name: str, file_type: str, date_text: str | None = None
+        self: Self, file_name: str, file_type: str, date_text: str | None = None
     ) -> None:
         """Update the displayed file name and type (labels and elision state)."""
         self._file_name = file_name

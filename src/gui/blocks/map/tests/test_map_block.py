@@ -6,8 +6,9 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from PySide6.QtCore import QAbstractAnimation, QUrl
+from PySide6.QtCore import QAbstractAnimation, QSequentialAnimationGroup, QUrl
 from PySide6.QtWebEngineCore import QWebEngineSettings
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.map.map import (
     _INVALIDATE_LEAFLET_MAPS_JS,
@@ -21,7 +22,7 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 
 def test_canvas_configures_local_folium_support_and_refreshes_leaflet_on_load(
-    monkeypatch, qtbot
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
 ) -> None:
     canvas = Canvas()
     qtbot.addWidget(canvas)
@@ -45,7 +46,9 @@ def test_canvas_configures_local_folium_support_and_refreshes_leaflet_on_load(
     assert not canvas._leaflet_page_ready
 
 
-def test_canvas_load_resets_leaflet_ready_flag(monkeypatch, qtbot) -> None:
+def test_canvas_load_resets_leaflet_ready_flag(
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
+) -> None:
     canvas = Canvas()
     qtbot.addWidget(canvas)
     canvas._leaflet_page_ready = True
@@ -58,7 +61,7 @@ def test_canvas_load_resets_leaflet_ready_flag(monkeypatch, qtbot) -> None:
     canvas.load(QUrl.fromLocalFile("/tmp/map.html"))
 
 
-def test_map_block_shows_loading_placeholder(qtbot) -> None:
+def test_map_block_shows_loading_placeholder(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
 
@@ -67,7 +70,9 @@ def test_map_block_shows_loading_placeholder(qtbot) -> None:
     assert block.placeholder.currentWidget() is block.ui.map_loading_placeholder
 
 
-def test_map_block_initial_state_shows_device_required_placeholder(qtbot) -> None:
+def test_map_block_initial_state_shows_device_required_placeholder(
+    qtbot: QtBot,
+) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
 
@@ -89,7 +94,9 @@ def test_map_block_initial_state_shows_device_required_placeholder(qtbot) -> Non
     assert placeholder.ui.open_device_list_button.text().strip() == "Open device list"
 
 
-def test_map_block_device_required_placeholder_resizes_without_overlap(qtbot) -> None:
+def test_map_block_device_required_placeholder_resizes_without_overlap(
+    qtbot: QtBot,
+) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -111,7 +118,7 @@ def test_map_block_device_required_placeholder_resizes_without_overlap(qtbot) ->
         )
 
 
-def test_map_block_open_device_list_cta_shows_left_panels(qtbot) -> None:
+def test_map_block_open_device_list_cta_shows_left_panels(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
 
@@ -119,7 +126,7 @@ def test_map_block_open_device_list_cta_shows_left_panels(qtbot) -> None:
         block.ui.device_required_placeholder.ui.open_device_list_button.click()
 
 
-def test_map_block_placeholder_helper_animation_starts(qtbot) -> None:
+def test_map_block_placeholder_helper_animation_starts(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -132,14 +139,17 @@ def test_map_block_placeholder_helper_animation_starts(qtbot) -> None:
 
 
 def test_map_block_placeholder_helper_animation_is_delegated(
-    monkeypatch, qtbot
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
     calls = []
 
-    def fake_play_helper_animation(previous_animation):
+    def fake_play_helper_animation(
+        previous_animation: QSequentialAnimationGroup | None,
+    ) -> QSequentialAnimationGroup | None:
+        """Track ownership of the current animation without creating a Qt timer."""
         calls.append(previous_animation)
         return previous_animation
 
@@ -155,7 +165,7 @@ def test_map_block_placeholder_helper_animation_is_delegated(
 
 
 def test_map_block_connection_succeeded_updates_placeholder_and_animates(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -171,7 +181,7 @@ def test_map_block_connection_succeeded_updates_placeholder_and_animates(
 
 
 def test_map_block_load_map_html_from_path_shows_canvas_and_loads_local_file(
-    monkeypatch, qtbot, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, tmp_path: Path
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -194,7 +204,7 @@ def test_map_block_load_map_html_from_path_shows_canvas_and_loads_local_file(
 
 
 def test_map_block_load_map_html_from_path_noops_when_rendered_file_is_missing(
-    monkeypatch, qtbot, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, tmp_path: Path
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -213,7 +223,7 @@ def test_map_block_load_map_html_from_path_noops_when_rendered_file_is_missing(
 
 
 def test_map_block_device_selection_success_requests_render_only(
-    monkeypatch, qtbot
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -235,7 +245,7 @@ def test_map_block_device_selection_success_requests_render_only(
 
 
 def test_map_block_map_rendered_slot_loads_html_from_path(
-    monkeypatch, qtbot, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, tmp_path: Path
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -259,7 +269,7 @@ def test_map_block_map_rendered_slot_loads_html_from_path(
 
 
 def test_map_block_map_render_failed_shows_failure_placeholder(
-    monkeypatch, qtbot
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -279,7 +289,7 @@ def test_map_block_map_render_failed_shows_failure_placeholder(
 
 
 def test_map_block_stale_map_rendered_completion_is_ignored(
-    monkeypatch, qtbot, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, tmp_path: Path
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -303,7 +313,7 @@ def test_map_block_stale_map_rendered_completion_is_ignored(
     assert block._pending_render_simulation_id == "sim-2"
 
 
-def test_map_block_stale_map_render_failed_completion_is_ignored(qtbot) -> None:
+def test_map_block_stale_map_render_failed_completion_is_ignored(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -316,7 +326,9 @@ def test_map_block_stale_map_render_failed_completion_is_ignored(qtbot) -> None:
     assert block._pending_render_simulation_id == "sim-2"
 
 
-def test_map_block_device_selection_failed_starts_helper_animation(qtbot) -> None:
+def test_map_block_device_selection_failed_starts_helper_animation(
+    qtbot: QtBot,
+) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -329,7 +341,7 @@ def test_map_block_device_selection_failed_starts_helper_animation(qtbot) -> Non
 
 
 def test_map_block_active_device_removed_resets_placeholder_and_animates(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -349,7 +361,7 @@ def test_map_block_active_device_removed_resets_placeholder_and_animates(
     assert block._placeholder_helper_anim.state() == QAbstractAnimation.State.Running
 
 
-def test_map_block_simulation_deleted_resets_active_simulation(qtbot) -> None:
+def test_map_block_simulation_deleted_resets_active_simulation(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -367,7 +379,7 @@ def test_map_block_simulation_deleted_resets_active_simulation(qtbot) -> None:
     assert block._pending_render_simulation_id is None
 
 
-def test_map_block_simulation_deleted_resets_pending_render(qtbot) -> None:
+def test_map_block_simulation_deleted_resets_pending_render(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -383,7 +395,7 @@ def test_map_block_simulation_deleted_resets_pending_render(qtbot) -> None:
     assert block._pending_render_simulation_id is None
 
 
-def test_map_block_simulation_deleted_ignores_other_simulation(qtbot) -> None:
+def test_map_block_simulation_deleted_ignores_other_simulation(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -399,7 +411,9 @@ def test_map_block_simulation_deleted_ignores_other_simulation(qtbot) -> None:
     assert block._pending_render_simulation_id == "sim-2"
 
 
-def test_map_block_authentification_failed_starts_helper_animation(qtbot) -> None:
+def test_map_block_authentification_failed_starts_helper_animation(
+    qtbot: QtBot,
+) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block.show()
@@ -412,7 +426,7 @@ def test_map_block_authentification_failed_starts_helper_animation(qtbot) -> Non
 
 
 def test_map_block_placeholder_helper_animation_noops_when_canvas_visible(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
@@ -426,7 +440,7 @@ def test_map_block_placeholder_helper_animation_noops_when_canvas_visible(
     assert block._placeholder_helper_anim is None
 
 
-def test_location_set_coordinates_preserves_title_labels(qtbot) -> None:
+def test_location_set_coordinates_preserves_title_labels(qtbot: QtBot) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     location = block.ui.coordinates.spoofed_location_widget
@@ -456,7 +470,7 @@ def test_bridge_parses_exact_marker_identity() -> None:
     assert received == [(499752, "001000", 1, 48.885333, 2.363530)]
 
 
-def test_canvas_logs_marker_selection_as_user_intent(qtbot, log_records) -> None:
+def test_canvas_logs_marker_selection_as_user_intent(qtbot: QtBot, log_records) -> None:
     canvas = Canvas()
     qtbot.addWidget(canvas)
 
@@ -488,7 +502,9 @@ def test_bridge_rejects_noncanonical_line_code() -> None:
     assert received == []
 
 
-def test_map_block_simulation_location_validated_updates_simulated_row(qtbot) -> None:
+def test_map_block_simulation_location_validated_updates_simulated_row(
+    qtbot: QtBot,
+) -> None:
     block = MapBlock()
     qtbot.addWidget(block)
     block._active_simulation_id = "sim-1"
@@ -510,7 +526,7 @@ def test_map_block_simulation_location_validated_updates_simulated_row(qtbot) ->
 
 
 def test_map_block_simulation_location_validated_ignores_stale_simulation_id(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     block = MapBlock()
     qtbot.addWidget(block)

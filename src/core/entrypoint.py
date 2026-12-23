@@ -2,7 +2,7 @@ import os
 from abc import ABC
 from dataclasses import replace
 from pathlib import Path
-from typing import Callable, Literal, Tuple, TypeVar
+from typing import Callable, Literal, Self, Tuple, TypeVar
 
 from application_paths import APPLICATION_PATHS, ApplicationPaths
 from core.adb.client import AdbClient
@@ -81,7 +81,7 @@ _CORE_RUNTIME_EXCEPTION_FAILURE_APPLIERS: dict[
 }
 
 
-def _use_mock_adb_effective(requested: bool) -> bool:
+def _use_mock_adb_effective(*, requested: bool) -> bool:
     """Resolve mock ADB mode from the requested flag or process environment."""
     if requested:
         return True
@@ -103,7 +103,7 @@ def register_core_runtime_result_applier(
 class Entrypoint(ABC):
     """Base entrypoint that owns application paths and the core signal bus."""
 
-    def __init__(self, *, paths: ApplicationPaths | None = None) -> None:
+    def __init__(self: Self, *, paths: ApplicationPaths | None = None) -> None:
         """Initialize shared entrypoint infrastructure.
 
         Args:
@@ -113,12 +113,12 @@ class Entrypoint(ABC):
         self._paths = paths or APPLICATION_PATHS
 
     @property
-    def signal_bus(self) -> InMemoryCoreSignalBus:
+    def signal_bus(self: Self) -> InMemoryCoreSignalBus:
         """Return the core domain signal bus."""
         return self._signal_bus
 
     def emit_core_signal(
-        self,
+        self: Self,
         signal: CoreSignal[PayloadT],
         payload: PayloadT,
     ) -> None:
@@ -126,17 +126,17 @@ class Entrypoint(ABC):
         self.signal_bus.emit(signal, payload)
 
     @property
-    def paths(self) -> ApplicationPaths:
+    def paths(self: Self) -> ApplicationPaths:
         """Return the centralized paths for this application runtime."""
         return self._paths
 
     @property
-    def config_dir(self) -> Path:
+    def config_dir(self: Self) -> Path:
         """Return the application configuration directory."""
         return self.paths.config_dir
 
     @property
-    def application_dir(self) -> Path:
+    def application_dir(self: Self) -> Path:
         """Return the application data directory."""
         return self.paths.application_dir
 
@@ -150,7 +150,7 @@ class ModelEntrypoint(Entrypoint):
     """
 
     def __init__(
-        self,
+        self: Self,
         *,
         use_mock_adb: bool = False,
         paths: ApplicationPaths | None = None,
@@ -162,7 +162,7 @@ class ModelEntrypoint(Entrypoint):
                 The launch environment can also enable mock mode.
             paths: Application paths override, or ``None`` to use the default.
         """
-        effective_mock_adb = _use_mock_adb_effective(use_mock_adb)
+        effective_mock_adb = _use_mock_adb_effective(requested=use_mock_adb)
         paths = paths or APPLICATION_PATHS
         if paths.mock_simulations != effective_mock_adb:
             paths = replace(paths, mock_simulations=effective_mock_adb)
@@ -180,31 +180,31 @@ class ModelEntrypoint(Entrypoint):
         )
 
     @property
-    def host(self) -> Computer:
+    def host(self: Self) -> Computer:
         """Return the host device."""
         return self._host
 
     @property
-    def adb_server(self) -> AdbServer | None:
+    def adb_server(self: Self) -> AdbServer | None:
         """Return the active ADB server instance if available."""
         return self._adb_server
 
     @adb_server.setter
-    def adb_server(self, value: AdbServer | None) -> None:
+    def adb_server(self: Self, value: AdbServer | None) -> None:
         """Bind or clear the active ADB server instance."""
         self._adb_server = value
 
     @property
-    def adb_client(self) -> AdbClient | None:
+    def adb_client(self: Self) -> AdbClient | None:
         """Return the active ADB client instance if available."""
         return self._adb_client
 
     @adb_client.setter
-    def adb_client(self, value: AdbClient | None) -> None:
+    def adb_client(self: Self, value: AdbClient | None) -> None:
         """Bind or clear the active ADB client instance."""
         self._adb_client = value
 
-    def register_paired_device(self, phone: Phone) -> Phone:
+    def register_paired_device(self: Self, phone: Phone) -> Phone:
         """Add or merge a paired handset and return its canonical instance.
 
         Args:
@@ -242,15 +242,15 @@ class ModelEntrypoint(Entrypoint):
         )
         return canonical
 
-    def restore_persisted_simulation(self, simulation: Simulation) -> None:
+    def restore_persisted_simulation(self: Self, simulation: Simulation) -> None:
         """Restore one persisted simulation into the in-memory repository."""
         self._simulation_service.restore_persisted_simulation(simulation)
 
-    def sync_last_active_device_id(self, device_id: str | None) -> None:
+    def sync_last_active_device_id(self: Self, device_id: str | None) -> None:
         """Update the persisted last-active device selection."""
         self._simulation_service.sync_last_active_device_id(device_id)
 
-    def set_host_identity(self, stable_key: str) -> None:
+    def set_host_identity(self: Self, stable_key: str) -> None:
         """Apply persisted install identity to the host descriptor and emit."""
         self._host.set_stable_key(stable_key)
         self.emit_core_signal(
@@ -259,12 +259,12 @@ class ModelEntrypoint(Entrypoint):
         )
 
     @property
-    def activity_log_file(self) -> Path | None:
+    def activity_log_file(self: Self) -> Path | None:
         """Return the current app-wide activity log path, creating a default when unset."""
         return self._resolve_activity_log_file()
 
     @activity_log_file.setter
-    def activity_log_file(self, value: Path) -> None:
+    def activity_log_file(self: Self, value: Path) -> None:
         """Set the current app-wide activity log path."""
         self._activity_log_file = value
         self.emit_core_signal(
@@ -272,7 +272,7 @@ class ModelEntrypoint(Entrypoint):
             ActivityLogFileUpdatedPayload(path=value),
         )
 
-    def _resolve_activity_log_file(self) -> Path:
+    def _resolve_activity_log_file(self: Self) -> Path:
         """Resolve the current app-wide activity log path, creating a default when unset."""
         if self._activity_log_file is None:
             self._activity_log_file = self.paths.activity_log_file()
@@ -282,7 +282,7 @@ class ModelEntrypoint(Entrypoint):
             )
         return self._activity_log_file
 
-    def startup(self) -> StartupOutcome:
+    def startup(self: Self) -> StartupOutcome:
         """
         Initialize runtime core services at application startup (worker thread).
         """
@@ -296,7 +296,7 @@ class ModelEntrypoint(Entrypoint):
         ).run()
 
     def authentificate_device(
-        self, ip: str, port: int, association_code: str
+        self: Self, ip: str, port: int, association_code: str
     ) -> AuthentificateDeviceOutcome:
         """
         Pair the device over ADB (worker thread).
@@ -313,14 +313,14 @@ class ModelEntrypoint(Entrypoint):
             association_code=association_code,
         ).run()
 
-    def refresh_known_devices(self) -> RefreshKnownDevicesOutcome:
+    def refresh_known_devices(self: Self) -> RefreshKnownDevicesOutcome:
         """
         List devices from the bound server and enrich ``ro.serialno`` via ADB.
         Blocking; intended for AsyncRunner / worker-thread use only.
         """
         return RefreshKnownDevicesWork(self._adb_server, self._adb_client).run()
 
-    def run_host_install_identity(self) -> HostInstallIdentityOutcome:
+    def run_host_install_identity(self: Self) -> HostInstallIdentityOutcome:
         """
         Load or create persisted install UUID (AsyncRunner worker thread).
 
@@ -336,7 +336,7 @@ class ModelEntrypoint(Entrypoint):
             install_identity_file=self.paths.install_identity_file
         ).run()
 
-    def close_core_runtime(self) -> CloseOutcome:
+    def close_core_runtime(self: Self) -> CloseOutcome:
         """
         Stop the ADB server (worker thread). Apply on the main thread via :meth:`apply_result`.
 
@@ -351,7 +351,7 @@ class ModelEntrypoint(Entrypoint):
             return CloseOutcome(adb_server=None)
         return CloseCoreRuntimeWork(self._adb_server).run()
 
-    def get_device(self, device_id: str) -> Phone | None:
+    def get_device(self: Self, device_id: str) -> Phone | None:
         """
         Get a device from the ADB server.
         """
@@ -364,7 +364,7 @@ class ModelEntrypoint(Entrypoint):
         )  # Returns None if the device is not found
 
     def list_connections(
-        self, server: AdbServer | None = None
+        self: Self, server: AdbServer | None = None
     ) -> list[AdbListedConnection]:
         """List ADB endpoint observations from an explicit or current server.
 
@@ -380,7 +380,7 @@ class ModelEntrypoint(Entrypoint):
         return resolved.list_connections()
 
     def reconcile_paired_devices(
-        self, phones: list[Phone]
+        self: Self, phones: list[Phone]
     ) -> PhoneReconciliationReport:
         """
         Reconcile paired devices with a freshly discovered handset list.
@@ -421,30 +421,30 @@ class ModelEntrypoint(Entrypoint):
             self._simulation_service.on_device_unavailable(working_device.id)
         return result
 
-    def create_simulation(self, device_id: str) -> None:
+    def create_simulation(self: Self, device_id: str) -> None:
         """Create a new simulation or restore an existing one for a paired device."""
         self._simulation_service.create_simulation(device_id)
 
-    def get_simulation(self, id: str) -> Simulation | None:
+    def get_simulation(self: Self, id: str) -> Simulation | None:
         """Get a simulation by id."""
         return self._simulation_service.get_simulation(id)
 
-    def is_simulation_active(self, id: str) -> bool:
+    def is_simulation_active(self: Self, id: str) -> bool:
         """Check if a simulation is active."""
         return self._simulation_service.is_simulation_active(id)
 
-    def set_simulation_active(self, id: str, active: bool) -> None:
+    def set_simulation_active(self: Self, id: str, *, active: bool) -> None:
         """Set a simulation active or inactive."""
-        self._simulation_service.set_simulation_active(id, active)
+        self._simulation_service.set_simulation_active(id, active=active)
 
     def set_simulation_real_location(
-        self, simulation_id: str, lat: float, lon: float
+        self: Self, simulation_id: str, lat: float, lon: float
     ) -> None:
         """Set the simulation real device location and emit position changed."""
         self._simulation_service.set_simulation_real_location(simulation_id, lat, lon)
 
     def set_simulation_spoofed_location(
-        self,
+        self: Self,
         simulation_id: str,
         lat: float,
         lon: float,
@@ -458,16 +458,16 @@ class ModelEntrypoint(Entrypoint):
             marker,
         )
 
-    def set_simulation_map_file(self, simulation_id: str, map_file: Path) -> None:
+    def set_simulation_map_file(self: Self, simulation_id: str, map_file: Path) -> None:
         """Set the simulation map file path and emit map-file changed."""
         self._simulation_service.set_simulation_map_file(simulation_id, map_file)
 
-    def clear_simulation_map_file(self, simulation_id: str) -> None:
+    def clear_simulation_map_file(self: Self, simulation_id: str) -> None:
         """Clear and persist the simulation map path after a render failure."""
         self._simulation_service.clear_simulation_map_file(simulation_id)
 
     def clear_rejected_simulation_marker(
-        self,
+        self: Self,
         simulation_id: str,
         *,
         lat: float,
@@ -487,7 +487,7 @@ class ModelEntrypoint(Entrypoint):
         )
 
     def validate_simulation_marker_location(
-        self,
+        self: Self,
         simulation_id: str,
         position_m: int,
         line_code: str,
@@ -509,19 +509,19 @@ class ModelEntrypoint(Entrypoint):
             longitude=longitude,
         ).run()
 
-    def delete_simulation(self, simulation: Simulation) -> None:
+    def delete_simulation(self: Self, simulation: Simulation) -> None:
         """Delete a simulation by id."""
         self._simulation_service.delete_simulation(simulation)
 
-    def persist_simulations(self) -> None:
+    def persist_simulations(self: Self) -> None:
         """Persist every simulation and the repository index to disk."""
         self._simulation_service.persist_simulations()
 
-    def _get_simulation_for_device(self, device_id: str) -> Simulation | None:
+    def _get_simulation_for_device(self: Self, device_id: str) -> Simulation | None:
         """Return the existing simulation for a device when one is already tracked."""
         return self._simulation_service._get_simulation_for_device(device_id)
 
-    def delete_simulation_for_device(self, device_id: str) -> None:
+    def delete_simulation_for_device(self: Self, device_id: str) -> None:
         """Delete a simulation for a device by id."""
         self._simulation_service.delete_simulation_for_device(device_id)
 
@@ -555,11 +555,11 @@ class ModelEntrypoint(Entrypoint):
             output_dir=output_dir,
         ).run()
 
-    def simulation_map_output_dir(self, simulation_id: str) -> Path:
+    def simulation_map_output_dir(self: Self, simulation_id: str) -> Path:
         """Return the worker output directory for one simulation map."""
         return self.paths.simulation_map_dir(simulation_id)
 
-    def get_map_file_for_simulation(self, simulation_id: str) -> Path | None:
+    def get_map_file_for_simulation(self: Self, simulation_id: str) -> Path | None:
         """
         Get the map file for a simulation.
         """
@@ -568,7 +568,7 @@ class ModelEntrypoint(Entrypoint):
             return None
         return simulation.map_file
 
-    def is_map_rendered_for_simulation(self, simulation_id: str) -> bool:
+    def is_map_rendered_for_simulation(self: Self, simulation_id: str) -> bool:
         """
         Check if the map is rendered for a simulation.
         """
@@ -579,7 +579,7 @@ class ModelEntrypoint(Entrypoint):
         expected_name = self.paths.simulation_map_file(simulation_id).name
         return path is not None and path.name == expected_name and path.is_file()
 
-    def apply_result(self, result: CoreRuntimeWorkOutcome) -> None:
+    def apply_result(self: Self, result: CoreRuntimeWorkOutcome) -> None:
         """
         Dispatch worker results to the matching ``apply_main_thread`` helper (Qt main thread).
 
@@ -594,7 +594,7 @@ class ModelEntrypoint(Entrypoint):
             return
         applier(self, result)
 
-    def apply_failure(self, error: BaseException | object) -> None:
+    def apply_failure(self: Self, error: BaseException | object) -> None:
         """
         Dispatch async worker failures to the matching ``apply_failure_main_thread`` helper.
 
@@ -646,7 +646,7 @@ def _resolve_exception_failure_applier(
     """Choose the most specific registered exception failure applier via MRO."""
     for exc_type in type(exc).__mro__:
         if exc_type is BaseException:
-            break
+            return None
         applier = _CORE_RUNTIME_EXCEPTION_FAILURE_APPLIERS.get(exc_type)
         if applier is not None:
             return applier

@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import cast
+from typing import Self, cast
 
 from arow_contract.domain import Milestone, MilestoneId, RailwaySectionId
 
 from core.geo.reference_data import find_milestone
-from core.payload import Payload
 
 
 @dataclass(frozen=True, unsafe_hash=True)
-class Location(Payload):
+class Location:
     """Location with an optional recorded milestone."""
 
     lat: float = field(
@@ -26,10 +25,12 @@ class Location(Payload):
         default=None,
     )
 
-    def is_default(self) -> bool:
+    def is_default(self: Self) -> bool:
+        """Identify the empty value used when a simulation has no location."""
         return self.lat == 0.0 and self.lon == 0.0 and self.poi is None
 
-    def serialize(self, **kwargs) -> dict[str, object]:
+    def serialize(self: Self) -> dict[str, object]:
+        """Keep stable milestone IDs in saves while allowing coordinate-only locations."""
         poi = self.poi
         return {
             "lat": self.lat,
@@ -46,7 +47,8 @@ class Location(Payload):
         }
 
     @classmethod
-    def deserialize(cls, payload: dict[str, object], **kwargs) -> Location:
+    def deserialize(cls: type[Self], payload: dict[str, object]) -> Location:
+        """Resolve saved milestones against current reference data before reuse."""
         poi_payload = payload.get("poi")
         if isinstance(poi_payload, dict):
             if "km" in poi_payload and "position_m" not in poi_payload:

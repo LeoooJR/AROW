@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from loguru import logger
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer, Slot
@@ -67,12 +67,12 @@ class AuthentificationCard(QFrame, Component):
         confirm_button: Button
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None = None,
         title: str | None = None,
         icon_path: str | None = None,
         description: str | None = None,
-    ):
+    ) -> None:
         """Build the authentification card with OTP rows and confirm action.
 
         Args:
@@ -231,7 +231,8 @@ class AuthentificationCard(QFrame, Component):
 
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Preserve the pairing fields' preferred dimensions inside the dialog."""
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         self.setMinimumWidth(container_settings.AUTHENTIFICATION_CARD.MIN_WIDTH)
         self.setMaximumWidth(container_settings.AUTHENTIFICATION_CARD.MAX_WIDTH)
@@ -264,8 +265,9 @@ class AuthentificationCard(QFrame, Component):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         # self.layout().setAlignment(self.ui.icon_wrapper, Qt.AlignmentFlag.AlignCenter)
+        """Keep OTP inputs aligned beneath their matching prompts."""
         icon_header_layout = self.ui.icon_wrapper.get_layout()
         icon_header_layout.setAlignment(
             self.ui.icon_center_row, Qt.AlignmentFlag.AlignTop
@@ -308,34 +310,38 @@ class AuthentificationCard(QFrame, Component):
             self.ui.association_code_otp_input, Qt.AlignmentFlag.AlignLeft
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Enable confirmation and validation once all pairing fields are ready."""
         self.ui.confirm_button.clicked.connect(self._on_confirm_button_clicked)
         self.ui.close_button.clicked.connect(self._on_close_button_clicked)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh card icons for the active theme."""
         self.ui.close_button.apply_theme_icons(theme)
-        self.ui.icon.set_path(icon_qt_path_for_theme(theme, GenericIcons.DEVICE))
+        self.ui.icon.set_path(icon_qt_path_for_theme(theme, member=GenericIcons.DEVICE))
 
     ### Slots ###
 
     @Slot()
-    def _on_close_button_clicked(self) -> None:
+    def _on_close_button_clicked(self: Self) -> None:
         """Handle the close button clicked event."""
         logger.info("Device pairing cancelled")
         signals.DEVICE.AuthentificationCancelled.emit()
 
-    def _is_ip_otp_input_valid(self) -> bool:
+    def _is_ip_otp_input_valid(self: Self) -> bool:
+        """Gate pairing on a syntactically complete host address."""
         return self.ui.ip_otp_input.is_valid()
 
-    def _is_port_otp_input_valid(self) -> bool:
+    def _is_port_otp_input_valid(self: Self) -> bool:
+        """Gate pairing on a valid endpoint port."""
         return self.ui.port_otp_input.is_valid()
 
-    def _is_association_code_otp_input_valid(self) -> bool:
+    def _is_association_code_otp_input_valid(self: Self) -> bool:
+        """Gate pairing on a complete handset-provided code."""
         return self.ui.association_code_otp_input.is_valid()
 
     @Slot()
-    def _on_confirm_button_clicked(self) -> None:
+    def _on_confirm_button_clicked(self: Self) -> None:
         """Validate and submit the pairing form."""
         invalid_fields = tuple(
             field
@@ -368,7 +374,8 @@ class AuthentificationCard(QFrame, Component):
             )
             self.start_invalid_otp_highlight()
 
-    def _otp_sections(self) -> list[tuple[HelperText, OTPInput]]:
+    def _otp_sections(self: Self) -> list[tuple[HelperText, OTPInput]]:
+        """Keep each validation label associated with its corresponding OTP group."""
         return [
             (self.ui.helper_ip_otp_input, self.ui.ip_otp_input),
             (self.ui.helper_port_otp_input, self.ui.port_otp_input),
@@ -378,27 +385,33 @@ class AuthentificationCard(QFrame, Component):
             ),
         ]
 
-    def _set_invalid_otp_highlight_level(self, level: int) -> None:
+    def _set_invalid_otp_highlight_level(self: Self, level: int) -> None:
+        """Apply the current pulse only to fields that need correction."""
         for helper_label, otp_group in self._otp_sections():
             invalid_indices = self._invalid_targets.get(otp_group, set())
             helper_level = level if invalid_indices else 0
             apply_highlight_level(
-                helper_label, "otp-helper-invalid-highlight-level", helper_level
+                helper_label,
+                property_name="otp-helper-invalid-highlight-level",
+                level=helper_level,
             )
             for i, otp_line_edit in enumerate(otp_group._otp_inputs):
                 line_level = level if i in invalid_indices else 0
                 apply_highlight_level(
-                    otp_line_edit, "otp-invalid-highlight-level", line_level
+                    otp_line_edit,
+                    property_name="otp-invalid-highlight-level",
+                    level=line_level,
                 )
 
     @Slot()
-    def _on_invalid_highlight_pulse_tick(self) -> None:
+    def _on_invalid_highlight_pulse_tick(self: Self) -> None:
+        """Advance the attention cue without resetting the operator's inputs."""
         cycle_ms = container_settings.ATTENTION_HIGHLIGHT.PULSE_CYCLE_MS
         elapsed = self._invalid_highlight_elapsed.elapsed()
-        level = compute_sine_pulse_level(elapsed, cycle_ms)
+        level = compute_sine_pulse_level(elapsed, cycle_ms=cycle_ms)
         self._set_invalid_otp_highlight_level(level)
 
-    def start_invalid_otp_highlight(self) -> None:
+    def start_invalid_otp_highlight(self: Self) -> None:
         """Start smooth error pulse on invalid OTP inputs and their helper labels."""
         self.stop_invalid_otp_highlight()
         self._invalid_targets = {}
@@ -417,19 +430,19 @@ class AuthentificationCard(QFrame, Component):
         )
 
     @Slot()
-    def stop_invalid_otp_highlight(self) -> None:
+    def stop_invalid_otp_highlight(self: Self) -> None:
         """Stop OTP invalid highlight animation and restore default label/input styles."""
         self._invalid_highlight_pulse_timer.stop()
         self._invalid_highlight_stop_timer.stop()
         self._set_invalid_otp_highlight_level(0)
 
-    def clear(self) -> None:
+    def clear(self: Self) -> None:
         """Clear the OTP inputs."""
         for _, otp_input in self._otp_sections():
             otp_input.clear()
         self.stop_invalid_otp_highlight()
 
-    def showEvent(self, event: QShowEvent) -> None:
+    def showEvent(self: Self, event: QShowEvent) -> None:
         """Clear the OTP inputs when the card is shown."""
         self.clear()
         super().showEvent(event)

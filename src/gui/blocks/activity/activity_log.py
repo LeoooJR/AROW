@@ -8,10 +8,10 @@ import datetime as dt
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
-from PySide6.QtCore import QSize, Qt, QTimer, Slot
-from PySide6.QtGui import QAction, QFont, QIcon
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Slot
+from PySide6.QtGui import QAction, QEnterEvent, QFont, QIcon, QResizeEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -78,7 +78,7 @@ class ActivityDateHeaderItem(QListWidgetItem):
 
     @classmethod
     def add_to_list(
-        cls, list_widget: QListWidget, label: str
+        cls: type[Self], list_widget: QListWidget, label: str
     ) -> "ActivityDateHeaderItem":
         """Insert a non-selectable date header row into ``list_widget``."""
         item = cls()
@@ -110,7 +110,7 @@ class ActivityDateHeaderItem(QListWidgetItem):
 class ActivityFilterSectionLabel(QLabel):
     """Small section label used in the activity filter popup."""
 
-    def __init__(self, text: str, parent: QWidget | None = None):
+    def __init__(self: Self, text: str, parent: QWidget | None = None) -> None:
         """Create a section label for the activity filter menu."""
         super().__init__(text, parent)
         self.setObjectName("activity-log-filter-section")
@@ -127,7 +127,7 @@ class ActivityFilterSectionLabel(QLabel):
 class ActivityFilterSeparator(QFrame):
     """Subtle divider used between filter groups."""
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Create a separator line for the activity filter menu."""
         super().__init__(parent)
         self.setObjectName("activity-log-filter-separator")
@@ -138,7 +138,7 @@ class ActivityFilterSeparator(QFrame):
 class ActivityFilterOption(QCheckBox):
     """Styled checkable row used by the activity filter popup."""
 
-    def __init__(self, text: str, parent: QWidget | None = None):
+    def __init__(self: Self, text: str, parent: QWidget | None = None) -> None:
         """Create a checkable styled filter option row."""
         super().__init__(parent)
         self._label = text
@@ -154,8 +154,8 @@ class ActivityFilterOption(QCheckBox):
         self.toggled.connect(self.sync_display)
         self.sync_display()
 
-    @Slot(bool)
-    def sync_display(self, _checked: bool = False) -> None:
+    @Slot()
+    def sync_display(self: Self) -> None:
         """Refresh the visible check marker beside the option text."""
         marker = "✓" if self.isChecked() else " "
         self.setText(f"{marker} {self._label}")
@@ -164,25 +164,25 @@ class ActivityFilterOption(QCheckBox):
 class _ActivityLogItemRowWidget(QWidget):
     """Keep custom activity rows responsive to hover and width changes."""
 
-    def __init__(self, activity_item: "ActivityLogItem"):
+    def __init__(self: Self, activity_item: "ActivityLogItem") -> None:
         """Attach row events back to the owning activity item."""
         super().__init__()
         self._activity_item = activity_item
 
-    def resizeEvent(self, event) -> None:
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Update the owning item size hint when the row is resized."""
         super().resizeEvent(event)
         self._activity_item._sync_size_hint()
 
-    def enterEvent(self, event) -> None:
+    def enterEvent(self: Self, event: QEnterEvent) -> None:
         """Mark the owning activity item as hovered."""
         super().enterEvent(event)
-        self._activity_item.set_hovered(True)
+        self._activity_item.set_hovered(hovered=True)
 
-    def leaveEvent(self, event) -> None:
+    def leaveEvent(self: Self, event: QEvent) -> None:
         """Clear hover state on the owning activity item."""
         super().leaveEvent(event)
-        self._activity_item.set_hovered(False)
+        self._activity_item.set_hovered(hovered=False)
 
 
 class ActivityLogItem(QListWidgetItem):
@@ -216,7 +216,7 @@ class ActivityLogItem(QListWidgetItem):
         detail_label: QLabel
         time_label: QLabel
 
-    def __init__(self, entry: ActivityLogEntry):
+    def __init__(self: Self, entry: ActivityLogEntry) -> None:
         """Build a rich activity row for ``entry``."""
         super().__init__()
         self.entry = entry
@@ -387,7 +387,7 @@ class ActivityLogItem(QListWidgetItem):
 
     @classmethod
     def add_to_list(
-        cls, list_widget: QListWidget, entry: ActivityLogEntry
+        cls: type[Self], list_widget: QListWidget, entry: ActivityLogEntry
     ) -> "ActivityLogItem":
         """Add an activity row to ``list_widget`` and keep its custom widget synced."""
         item = cls(entry)
@@ -397,7 +397,7 @@ class ActivityLogItem(QListWidgetItem):
         return item
 
     @property
-    def row_widget(self) -> QWidget:
+    def row_widget(self: Self) -> QWidget:
         """Return the custom row widget embedded in the activity list."""
         return self.ui.row
 
@@ -408,26 +408,26 @@ class ActivityLogItem(QListWidgetItem):
         chunks.extend(f"{key}: {value}" for key, value in entry.metadata.items())
         return " · ".join(chunks)
 
-    def set_selected(self, selected: bool) -> None:
+    def set_selected(self: Self, *, selected: bool) -> None:
         """Apply the visual selected state to the custom activity row."""
         self.ui.row.setProperty("selected", selected)
         self._refresh_row_style()
 
-    def set_hovered(self, hovered: bool) -> None:
+    def set_hovered(self: Self, *, hovered: bool) -> None:
         """Apply the visual hover state to the custom activity row."""
         self.ui.row.setProperty("hovered", hovered)
         self._refresh_row_style()
 
-    def _refresh_row_style(self) -> None:
+    def _refresh_row_style(self: Self) -> None:
         """Re-polish the custom row after a dynamic property change."""
         self.ui.row.style().unpolish(self.ui.row)
         self.ui.row.style().polish(self.ui.row)
         self.ui.row.update()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the row leading icon after a global light/dark switch."""
         icon_path = icon_qt_path_for_theme(
-            theme, self._CATEGORY_ICON[self.entry.category]
+            theme, member=self._CATEGORY_ICON[self.entry.category]
         )
         self.ui.icon_label.setPixmap(
             QIcon(icon_path).pixmap(
@@ -438,7 +438,7 @@ class ActivityLogItem(QListWidgetItem):
             )
         )
 
-    def _list_viewport_width(self) -> int | None:
+    def _list_viewport_width(self: Self) -> int | None:
         """Return the list viewport width used to constrain row measurement."""
         lw = self.listWidget()
         if lw is None:
@@ -446,7 +446,7 @@ class ActivityLogItem(QListWidgetItem):
         width = lw.viewport().width()
         return width if width > 0 else None
 
-    def _sync_size_hint(self) -> None:
+    def _sync_size_hint(self: Self) -> None:
         """Recalculate the custom item size hint for the current viewport width."""
         if self._sync_size_hint_in_progress:
             return
@@ -514,7 +514,7 @@ class ActivityLogBlock(QFrame, Block):
         logs_wrapper: VerticalLayoutWrapper
         logs_group_box: GroupBox
 
-    def __init__(self, parent=None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the log panel layout and wire expand behavior.
 
         Args:
@@ -619,7 +619,7 @@ class ActivityLogBlock(QFrame, Block):
 
         layout.addWidget(logs_group_box, 1)
 
-        self.ui: ActivityLogBlock.UI = ActivityLogBlock.UI(
+        self.ui = ActivityLogBlock.UI(
             activity_header=activity_header,
             date_label=date_label,
             event_count_label=event_count_label,
@@ -637,13 +637,13 @@ class ActivityLogBlock(QFrame, Block):
 
         self._finalize_ui_hooks()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the log panel."""
         self._set_size_policy()
         self._set_alignment()
         self._connect_signals()
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Centralize layout alignment for the panel and its UI widgets."""
         self.ui.logs_wrapper.get_layout().setAlignment(
             self.ui.logs_list_helper_text, Qt.AlignmentFlag.AlignLeft
@@ -656,7 +656,7 @@ class ActivityLogBlock(QFrame, Block):
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
         )
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Centralize size policies for the activity log block."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.logs_list.setSizePolicy(
@@ -687,7 +687,7 @@ class ActivityLogBlock(QFrame, Block):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect signals for the activity log block."""
         signals.ACTIVITY_LOG.ActivityLogFileUpdated.connect(
             self._on_activity_log_file_updated
@@ -710,7 +710,7 @@ class ActivityLogBlock(QFrame, Block):
             self._sync_activity_selection_state
         )
 
-    def _build_filter_menu(self, parent: QWidget) -> QMenu:
+    def _build_filter_menu(self: Self, parent: QWidget) -> QMenu:
         """Build a compact category/status filter menu for the activity stream."""
         menu = QMenu(parent)
         menu.setObjectName("activity-log-filter-menu")
@@ -746,20 +746,20 @@ class ActivityLogBlock(QFrame, Block):
             self._level_filter_widgets[level] = checkbox
         return menu
 
-    def _add_filter_section(self, menu: QMenu, text: str) -> None:
+    def _add_filter_section(self: Self, menu: QMenu, text: str) -> None:
         """Append a section label widget action to the filter menu."""
         action = QWidgetAction(menu)
         action.setDefaultWidget(ActivityFilterSectionLabel(text, menu))
         menu.addAction(action)
 
-    def _add_filter_separator(self, menu: QMenu) -> None:
+    def _add_filter_separator(self: Self, menu: QMenu) -> None:
         """Append a visual separator widget action to the filter menu."""
         action = QWidgetAction(menu)
         action.setDefaultWidget(ActivityFilterSeparator(menu))
         menu.addAction(action)
 
     def _add_filter_option(
-        self, menu: QMenu, text: str
+        self: Self, menu: QMenu, text: str
     ) -> tuple[QWidgetAction, QCheckBox]:
         """Append a checkable filter option and return its action and checkbox."""
         action = QWidgetAction(menu)
@@ -774,7 +774,7 @@ class ActivityLogBlock(QFrame, Block):
         menu.addAction(action)
         return action, checkbox
 
-    def _visible_activities(self) -> list[ActivityLogEntry]:
+    def _visible_activities(self: Self) -> list[ActivityLogEntry]:
         """Return currently visible activities after category and level filtering."""
         entries = [
             entry
@@ -786,7 +786,7 @@ class ActivityLogBlock(QFrame, Block):
         ]
         return sorted(entries, key=lambda entry: entry.timestamp, reverse=True)
 
-    def _render_activities(self) -> None:
+    def _render_activities(self: Self) -> None:
         """Rebuild the activity list from the session-local entry store."""
         self.ui.logs_list.clear()
         visible_entries = self._visible_activities()
@@ -814,7 +814,7 @@ class ActivityLogBlock(QFrame, Block):
                 item.apply_theme_icons(self._theme)
         self._sync_activity_selection_state()
 
-    def _refresh_event_count(self, visible_count: int) -> None:
+    def _refresh_event_count(self: Self, visible_count: int) -> None:
         """Update the event count chip for the number of visible activities."""
         if visible_count == 0:
             self.ui.event_count_label.setText(self.texts.events_empty_count)
@@ -823,8 +823,8 @@ class ActivityLogBlock(QFrame, Block):
         else:
             self.ui.event_count_label.setText(f"{visible_count} events")
 
-    @Slot(bool)
-    def _on_filter_action_toggled(self, _checked: bool = False) -> None:
+    @Slot()
+    def _on_filter_action_toggled(self: Self) -> None:
         """Recompute active filters from checked menu actions."""
         selected_categories = {
             category
@@ -849,19 +849,19 @@ class ActivityLogBlock(QFrame, Block):
         self._render_activities()
 
     @Slot()
-    def _sync_activity_selection_state(self) -> None:
+    def _sync_activity_selection_state(self: Self) -> None:
         """Mirror QListWidget selection state onto each custom activity row."""
         for item in self.ui.logs_list.iter_items():
             if isinstance(item, ActivityLogItem):
-                item.set_selected(item.isSelected())
+                item.set_selected(selected=item.isSelected())
 
-    def _sync_activity_item_size_hints(self) -> None:
+    def _sync_activity_item_size_hints(self: Self) -> None:
         """Recalculate custom row size hints after layout width changes."""
         for item in self.ui.logs_list.iter_items():
             if isinstance(item, ActivityLogItem):
                 item._sync_size_hint()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh activity-log controls and visible row icons for ``theme``."""
         self._theme = theme
         self.ui.filter_button.apply_theme_icons(theme)
@@ -871,7 +871,7 @@ class ActivityLogBlock(QFrame, Block):
                 item.apply_theme_icons(theme)
 
     @Slot()
-    def refresh_layout(self, *, deferred: bool = True) -> None:
+    def refresh_layout(self: Self, *, deferred: bool = True) -> None:
         """Refresh list geometry after panel/sidebar visibility changes."""
         if self.layout() is not None:
             self.layout().activate()
@@ -885,14 +885,14 @@ class ActivityLogBlock(QFrame, Block):
             QTimer.singleShot(0, self._refresh_layout_deferred)
 
     @Slot()
-    def _refresh_layout_deferred(self) -> None:
+    def _refresh_layout_deferred(self: Self) -> None:
         """Skip deferred refreshes once Qt has started tearing the block down."""
         if not isValid(self):
             return
         self.refresh_layout(deferred=False)
 
     def add_activity(
-        self,
+        self: Self,
         message: str,
         category: ActivityCategory,
         level: ActivityLevel = "info",
@@ -918,7 +918,7 @@ class ActivityLogBlock(QFrame, Block):
         self._render_activities()
         return entry.id
 
-    def remove_activity(self, activity_id: str) -> bool:
+    def remove_activity(self: Self, activity_id: str) -> bool:
         """Remove an activity by id.
 
         Returns:
@@ -933,13 +933,13 @@ class ActivityLogBlock(QFrame, Block):
             self._render_activities()
         return removed
 
-    def clear_activities(self) -> None:
+    def clear_activities(self: Self) -> None:
         """Clear all session-local activity entries."""
         self._activities.clear()
         self._render_activities()
 
     def set_activity_filter(
-        self,
+        self: Self,
         categories: set[ActivityCategory] | list[ActivityCategory] | None = None,
         levels: set[ActivityLevel] | list[ActivityLevel] | None = None,
     ) -> None:
@@ -949,7 +949,7 @@ class ActivityLogBlock(QFrame, Block):
         self._sync_filter_actions()
         self._render_activities()
 
-    def _sync_filter_actions(self) -> None:
+    def _sync_filter_actions(self: Self) -> None:
         """Sync filter menu action and checkbox states from active filters."""
         for category, action in self._category_filter_actions.items():
             checkbox = self._category_filter_widgets[category]
@@ -975,7 +975,7 @@ class ActivityLogBlock(QFrame, Block):
     ### Slots ###
 
     @Slot()
-    def _on_adb_server_started(self) -> None:
+    def _on_adb_server_started(self: Self) -> None:
         """Record an activity when the ADB server starts."""
         self.add_activity(
             "ADB server started",
@@ -985,7 +985,7 @@ class ActivityLogBlock(QFrame, Block):
         )
 
     @Slot()
-    def _on_adb_server_stopped(self) -> None:
+    def _on_adb_server_stopped(self: Self) -> None:
         """Record an activity when the ADB server stops."""
         self.add_activity(
             "ADB server stopped",
@@ -995,7 +995,7 @@ class ActivityLogBlock(QFrame, Block):
         )
 
     @Slot(dict)
-    def _on_authentification_succeeded(self, device: dict) -> None:
+    def _on_authentification_succeeded(self: Self, device: dict) -> None:
         """Record an activity when device pairing succeeds."""
         name = str(device.get("name", "Android device"))
         self.add_activity(
@@ -1008,7 +1008,7 @@ class ActivityLogBlock(QFrame, Block):
 
     @Slot(str, int, str)
     def _on_authentification_failed(
-        self, ip: str, port: int, association_code: str
+        self: Self, ip: str, port: int, association_code: str
     ) -> None:
         """Record an activity when device pairing fails."""
         self.add_activity(
@@ -1021,7 +1021,7 @@ class ActivityLogBlock(QFrame, Block):
 
     @Slot(str, str, str)
     def _on_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Record an activity when active-device selection succeeds."""
         self.add_activity(
@@ -1033,7 +1033,9 @@ class ActivityLogBlock(QFrame, Block):
         )
 
     @Slot(str, str)
-    def _on_device_selection_failed(self, device_id: str, device_name: str) -> None:
+    def _on_device_selection_failed(
+        self: Self, device_id: str, device_name: str
+    ) -> None:
         """Record an activity when active-device selection fails."""
         self.add_activity(
             "Device selection failed",
@@ -1044,7 +1046,7 @@ class ActivityLogBlock(QFrame, Block):
         )
 
     @Slot(str)
-    def _on_remove_active_device_succeeded(self, device_id: str) -> None:
+    def _on_remove_active_device_succeeded(self: Self, device_id: str) -> None:
         """Record an activity when active device removal succeeds."""
         self.add_activity(
             "Active device removed",
@@ -1055,7 +1057,7 @@ class ActivityLogBlock(QFrame, Block):
         )
 
     @Slot(str)
-    def _on_activity_log_file_updated(self, log_file_path: str) -> None:
+    def _on_activity_log_file_updated(self: Self, log_file_path: str) -> None:
         """Set the file row from the app-wide activity log path."""
         if not log_file_path:
             return
@@ -1072,21 +1074,21 @@ class ActivityLogBlock(QFrame, Block):
         )
 
     @property
-    def logs_list(self) -> List:
+    def logs_list(self: Self) -> List:
         """Return the activity list widget for panel facade methods and tests."""
         return self.ui.logs_list
 
     @property
-    def file_display_widget(self) -> File:
+    def file_display_widget(self: Self) -> File:
         """Return the activity log file display widget."""
         return self.ui.file_display_widget
 
     @property
-    def logs_list_helper_text(self) -> HelperText:
+    def logs_list_helper_text(self: Self) -> HelperText:
         """Return the helper text displayed below the activity list."""
         return self.ui.logs_list_helper_text
 
     @property
-    def filter_button(self) -> ToolButton:
+    def filter_button(self: Self) -> ToolButton:
         """Return the activity filter button."""
         return self.ui.filter_button

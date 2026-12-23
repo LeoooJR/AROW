@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from dataclasses import dataclass, field
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import (
     QElapsedTimer,
@@ -40,11 +40,10 @@ def _latest_phone_connection(payload: dict) -> dt.datetime | None:
         return None
     timestamps: list[dt.datetime] = []
     for connection in connections:
-        if not isinstance(connection, dict):
-            continue
-        timestamp = connection.get("last_connection")
-        if isinstance(timestamp, dt.datetime):
-            timestamps.append(timestamp)
+        if isinstance(connection, dict):
+            timestamp = connection.get("last_connection")
+            if isinstance(timestamp, dt.datetime):
+                timestamps.append(timestamp)
     return max(timestamps) if timestamps else None
 
 
@@ -97,7 +96,7 @@ class DeviceSelectionBlock(QFrame, Block):
         buttons_wrapper: GridLayoutWrapper
         select_helper_text: HelperText
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the available-device list block and its action controls."""
         super().__init__(parent)
 
@@ -197,7 +196,7 @@ class DeviceSelectionBlock(QFrame, Block):
         self._finalize_ui_hooks()
         self._update_available_device_empty_state_visibility()
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+    def eventFilter(self: Self, watched: QObject, event: QEvent) -> bool:
         """Keep placeholder geometry and row hints synced with list viewport events."""
         if watched is self.ui.available_device_list.viewport() and event.type() in (
             QEvent.Type.Resize,
@@ -207,7 +206,7 @@ class DeviceSelectionBlock(QFrame, Block):
             self._sync_available_device_item_size_hints()
         return super().eventFilter(watched, event)
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align helper text and action buttons inside the device group box."""
         self.ui.available_device_group_box.layout().setAlignment(
             self.ui.select_helper_text, Qt.AlignmentFlag.AlignLeft
@@ -217,7 +216,7 @@ class DeviceSelectionBlock(QFrame, Block):
             Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight,
         )
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for the list, wrapper, group box, and helper text."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.available_device_list.setSizePolicy(
@@ -233,7 +232,7 @@ class DeviceSelectionBlock(QFrame, Block):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Wire device list actions, selection events, and model-change refresh hooks."""
 
         #### Signals for handling the device list actions ####
@@ -280,7 +279,7 @@ class DeviceSelectionBlock(QFrame, Block):
     ### Slots ###
 
     @Slot()
-    def _on_refresh_timer_tick(self, *, now: dt.datetime | None = None) -> None:
+    def _on_refresh_timer_tick(self: Self, *, now: dt.datetime | None = None) -> None:
         """Refresh live last-connection labels on every device row."""
         ref = now if now is not None else dt.datetime.now()
         for list_item in self.ui.available_device_list.iter_items():
@@ -288,7 +287,7 @@ class DeviceSelectionBlock(QFrame, Block):
                 list_item.refresh_last_connection_label(now=ref)
                 list_item.refresh_badge(now=ref)
 
-    def _reposition_available_device_empty_state(self) -> None:
+    def _reposition_available_device_empty_state(self: Self) -> None:
         """Resize and center the empty-state placeholder over the list viewport."""
         viewport = self.ui.available_device_list.viewport()
         placeholder = self.ui.available_device_empty_state
@@ -310,7 +309,7 @@ class DeviceSelectionBlock(QFrame, Block):
         )
         placeholder.raise_()
 
-    def _update_available_device_empty_state_visibility(self) -> None:
+    def _update_available_device_empty_state_visibility(self: Self) -> None:
         """Show the empty-state placeholder only when the device list is empty."""
         is_empty = self.ui.available_device_list.count() == 0
         self.ui.available_device_empty_state.setVisible(is_empty)
@@ -320,37 +319,36 @@ class DeviceSelectionBlock(QFrame, Block):
             self._reposition_available_device_empty_state()
 
     @Slot()
-    def _on_available_device_list_model_changed(self, *args) -> None:
+    def _on_available_device_list_model_changed(self: Self) -> None:
         """Refresh placeholder, selection styling, and row sizes after list changes."""
         self._update_available_device_empty_state_visibility()
         self._sync_available_device_item_presentation_state()
         self._sync_available_device_selection_state()
         self._sync_available_device_item_size_hints()
 
-    def _sync_available_device_item_presentation_state(self) -> None:
+    def _sync_available_device_item_presentation_state(self: Self) -> None:
         """Apply the block's current compact/extended mode to every device row."""
         for item in self.ui.available_device_list.iter_items():
-            if not isinstance(item, self._device_item_type):
-                continue
-            if self._is_extended:
-                item.extend()
-            else:
-                item.shorten()
+            if isinstance(item, self._device_item_type):
+                if self._is_extended:
+                    item.extend()
+                else:
+                    item.shorten()
 
     @Slot()
-    def _sync_available_device_selection_state(self) -> None:
+    def _sync_available_device_selection_state(self: Self) -> None:
         """Mirror QListWidget selection state onto each custom device row widget."""
         for item in self.ui.available_device_list.iter_items():
             if isinstance(item, self._device_item_type):
-                item.set_selected(item.isSelected())
+                item.set_selected(selected=item.isSelected())
 
-    def _sync_available_device_item_size_hints(self) -> None:
+    def _sync_available_device_item_size_hints(self: Self) -> None:
         """Recalculate custom row size hints after width or content changes."""
         for item in self.ui.available_device_list.iter_items():
             if isinstance(item, self._device_item_type):
                 item._sync_size_hint()
 
-    def _find_available_device_item(self, device_id: str) -> DeviceItem | None:
+    def _find_available_device_item(self: Self, device_id: str) -> DeviceItem | None:
         """Return the list row matching ``device_id`` when present."""
         for item in self.ui.available_device_list.iter_items():
             if isinstance(item, self._device_item_type) and item.id == device_id:
@@ -358,12 +356,12 @@ class DeviceSelectionBlock(QFrame, Block):
         return None
 
     @Slot()
-    def _on_left_panels_display_requested(self) -> None:
+    def _on_left_panels_display_requested(self: Self) -> None:
         """Resync device row presentation when the left panels are shown again."""
         self._sync_available_device_item_presentation_state()
 
     @Slot(dict)
-    def _on_authentification_succeeded(self, device: dict) -> None:
+    def _on_authentification_succeeded(self: Self, device: dict) -> None:
         """Insert or refresh the canonical row after successful pairing."""
         last_connection = _latest_phone_connection(device)
         item = self._find_available_device_item(device["id"])
@@ -387,7 +385,7 @@ class DeviceSelectionBlock(QFrame, Block):
         self._on_available_device_list_model_changed()
 
     @Slot(object)
-    def _on_device_selected(self, item) -> None:
+    def _on_device_selected(self: Self, item: object) -> None:
         """Request selection of the clicked device item."""
         if item is None:
             return
@@ -403,7 +401,7 @@ class DeviceSelectionBlock(QFrame, Block):
 
     @Slot(str, str, str)
     def _on_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Mark the currently selected row active after selection succeeds."""
         selected_item = self._find_available_device_item(device_id)
@@ -430,7 +428,9 @@ class DeviceSelectionBlock(QFrame, Block):
         self._on_available_device_list_model_changed()
 
     @Slot(str, str)
-    def _on_device_selection_failed(self, device_id: str, device_name: str) -> None:
+    def _on_device_selection_failed(
+        self: Self, device_id: str, device_name: str
+    ) -> None:
         """Clear the current row selection after selection failure."""
         self._active_device_id = None
         self.ui.available_device_list.setCurrentItem(
@@ -441,7 +441,7 @@ class DeviceSelectionBlock(QFrame, Block):
 
     @Slot(object, object)
     def _on_devices_updated(
-        self,
+        self: Self,
         devices: list[dict],
         phone_id_rebindings: dict[str, str] | None = None,
     ) -> None:
@@ -486,22 +486,28 @@ class DeviceSelectionBlock(QFrame, Block):
         self._on_available_device_list_model_changed()
 
     @Slot()
-    def _on_refresh_button_clicked(self) -> None:
+    def _on_refresh_button_clicked(self: Self) -> None:
         """Emit a device-list refresh request from the refresh action button."""
         logger.info("Device list refresh requested")
         signals.DEVICE.RefreshDeviceListRequested.emit()
 
     @Slot(str)
-    def _on_remove_device_requested(self, id: str) -> None:
+    def _on_remove_device_requested(self: Self, id: str) -> None:
         """Remove the matching device row when a row-level delete action is requested.
         id: The id of the device to remove.
         """
         logger.info("Device removal requested", device_id=id)
+        self._remove_device_row(id)
+        self.ui.available_device_list.sortItems()
+        self._on_available_device_list_model_changed()
+
+    def _remove_device_row(self: Self, device_id: str) -> None:
+        """Clear any selection or active-device reference to a removed row."""
         current_item_before_removal = self.ui.available_device_list.currentItem()
         for item_index, item in enumerate(
             self.ui.available_device_list.iter_items(), start=0
         ):
-            if isinstance(item, self._device_item_type) and item.id == id:
+            if isinstance(item, self._device_item_type) and item.id == device_id:
                 removed_item: DeviceItem = self.ui.available_device_list.takeItem(
                     item_index
                 )
@@ -515,11 +521,9 @@ class DeviceSelectionBlock(QFrame, Block):
                     if removed_item.id == self._active_device_id:
                         self._active_device_id = None
                     del removed_item
-                    break
-        self.ui.available_device_list.sortItems()
-        self._on_available_device_list_model_changed()
+                    return
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh empty-state, action-button, and row icons for the active theme."""
         self.ui.available_device_empty_state.apply_theme_icons(theme)
         self.ui.add_device_button.apply_theme_icons(theme)
@@ -529,25 +533,28 @@ class DeviceSelectionBlock(QFrame, Block):
                 lw_item.apply_theme_icons(theme)
 
     @Slot()
-    def _on_highlight_pulse_tick(self) -> None:
+    def _on_highlight_pulse_tick(self: Self) -> None:
         """Advance the transient attention pulse on the available-device list."""
         cycle_ms = device_settings.ATTENTION_HIGHLIGHT_PULSE_CYCLE_MS
         elapsed = self._highlight_elapsed.elapsed()
-        level = compute_sine_pulse_level(elapsed, cycle_ms)
+        level = compute_sine_pulse_level(elapsed, cycle_ms=cycle_ms)
         apply_highlight_level(
-            self.ui.available_device_list, "device-list-highlight-level", level
+            self.ui.available_device_list,
+            property_name="device-list-highlight-level",
+            level=level,
         )
 
-    def _is_block_visible_to_user(self) -> bool:
+    def _is_block_visible_to_user(self: Self) -> bool:
         """Return whether the left sidebar ancestor chain is visible to the user."""
-        widget = self.parentWidget()
-        while widget is not None:
-            if widget.objectName() == "left-panels-wrapper":
-                return widget.isVisible()
-            widget = widget.parentWidget()
-        return self.isVisible()
+        sidebar = None
+        for candidate in self.window().findChildren(QWidget, "left-panels-wrapper"):
+            if candidate.isAncestorOf(self) and (
+                sidebar is None or sidebar.isAncestorOf(candidate)
+            ):
+                sidebar = candidate
+        return sidebar.isVisible() if sidebar is not None else self.isVisible()
 
-    def _should_run_device_attention_highlight(self) -> bool:
+    def _should_run_device_attention_highlight(self: Self) -> bool:
         """True when the list is shown and no device row is selected yet."""
         if not self._is_block_visible_to_user():
             return False
@@ -560,20 +567,20 @@ class DeviceSelectionBlock(QFrame, Block):
         return True
 
     @Slot()
-    def _on_run_helper_animation(self) -> None:
+    def _on_run_helper_animation(self: Self) -> None:
         """Start attention pulse when idle helper is requested and guards pass."""
         if not self._should_run_device_attention_highlight():
             return
         self._start_highlight_attention()
 
     @Slot()
-    def _on_map_tab_activated(self) -> None:
+    def _on_map_tab_activated(self: Self) -> None:
         """Start attention pulse when the Map tab is activated and guards pass."""
         if not self._should_run_device_attention_highlight():
             return
         self._start_highlight_attention()
 
-    def _start_highlight_attention(self) -> None:
+    def _start_highlight_attention(self: Self) -> None:
         """Start the attention pulse and set the list highlight level."""
         self._stop_highlight_attention()
         self._highlight_elapsed.start()
@@ -581,15 +588,17 @@ class DeviceSelectionBlock(QFrame, Block):
         self._highlight_stop_timer.start(device_settings.ATTENTION_HIGHLIGHT_DURATION)
 
     @Slot()
-    def _stop_highlight_attention(self) -> None:
+    def _stop_highlight_attention(self: Self) -> None:
         """Stop the attention pulse and reset the list highlight level."""
         self._highlight_pulse_timer.stop()
         self._highlight_stop_timer.stop()
         apply_highlight_level(
-            self.ui.available_device_list, "device-list-highlight-level", 0
+            self.ui.available_device_list,
+            property_name="device-list-highlight-level",
+            level=0,
         )
 
-    def add_list_items_placeholder(self) -> None:
+    def add_list_items_placeholder(self: Self) -> None:
         """Seed fake device rows for unconstrained/offscreen UI demonstrations."""
         self._device_item_type.add_to_list(
             self.ui.available_device_list,
@@ -628,18 +637,18 @@ class DeviceSelectionBlock(QFrame, Block):
         self._on_available_device_list_model_changed()
 
     @Slot()
-    def extend(self) -> None:
+    def extend(self: Self) -> None:
         """Expand all device rows to show extended metadata and actions."""
         self._is_extended = True
         self._sync_available_device_item_presentation_state()
 
     @Slot()
-    def shorten(self) -> None:
+    def shorten(self: Self) -> None:
         """Collapse all device rows back to their compact presentation."""
         self._is_extended = False
         self._sync_available_device_item_presentation_state()
 
     @property
-    def available_device_list(self) -> List:
+    def available_device_list(self: Self) -> List:
         """Return the available-device list widget."""
         return self.ui.available_device_list

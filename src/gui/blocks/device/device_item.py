@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Slot
 from PySide6.QtGui import QFont, QFontMetrics, QIcon, QResizeEvent
@@ -93,7 +93,7 @@ class _DeviceItemRowWidget(QWidget):
 
         pass
 
-    def __init__(self, device_item: "DeviceItem"):
+    def __init__(self: Self, device_item: "DeviceItem") -> None:
         """Attach resize tracking to a device list item row.
 
         Args:
@@ -104,20 +104,20 @@ class _DeviceItemRowWidget(QWidget):
         self.ui = _DeviceItemRowWidget.UI()
         self._device_item = device_item
 
-    def resizeEvent(self, event: QResizeEvent) -> None:
+    def resizeEvent(self: Self, event: QResizeEvent) -> None:
         """Refresh the owning item size hint after row resize."""
         super().resizeEvent(event)
         self._device_item._sync_size_hint()
 
-    def enterEvent(self, event: QEvent) -> None:
+    def enterEvent(self: Self, event: QEvent) -> None:
         """Mark the owning item hovered when the mouse enters the row."""
         super().enterEvent(event)
-        self._device_item.set_hovered(True)
+        self._device_item.set_hovered(hovered=True)
 
-    def leaveEvent(self, event: QEvent) -> None:
+    def leaveEvent(self: Self, event: QEvent) -> None:
         """Clear hover state when the mouse leaves the row."""
         super().leaveEvent(event)
-        self._device_item.set_hovered(False)
+        self._device_item.set_hovered(hovered=False)
 
 
 class DeviceItem(QListWidgetItem):
@@ -162,8 +162,8 @@ class DeviceItem(QListWidgetItem):
         helper_text: str
 
     def __init__(
-        self,
-        parent=None,
+        self: Self,
+        parent: QListWidget | None = None,
         id: str | None = None,
         text: str | None = None,
         type: str = "available",
@@ -174,7 +174,7 @@ class DeviceItem(QListWidgetItem):
         location: str = "",
         last_connection: str | dt.datetime | None = "",
         alert_highlight: bool = False,
-    ):
+    ) -> None:
         """Create a styled device entry for embedding in a ``QListWidget``.
 
         Args:
@@ -414,7 +414,7 @@ class DeviceItem(QListWidgetItem):
         self._finalize_ui_hooks()
         self._sync_size_hint()
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
         """Run the final UI setup hooks for the device item."""
         self._set_size_policy()
         self._set_alignment()
@@ -431,7 +431,7 @@ class DeviceItem(QListWidgetItem):
         label.setMinimumWidth(0)
         label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Size policies for the row and its regions (icon / center text / right actions)."""
         self.ui.row.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum
@@ -467,7 +467,7 @@ class DeviceItem(QListWidgetItem):
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Layout alignment: icon vertically centered in the row; text column anchored for readable spacing."""
         self.ui.main_row.get_layout().setAlignment(
             self.ui.icon_frame, Qt.AlignmentFlag.AlignCenter
@@ -479,22 +479,22 @@ class DeviceItem(QListWidgetItem):
         )
         self.ui.right_wrap.get_layout().setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Signals for the device row (menu, future actions)."""
         self.ui.trash_button.clicked.connect(self._on_trash_button_clicked)
 
     @property
-    def id(self) -> str | None:
+    def id(self: Self) -> str | None:
         """Return the device identifier carried by this row."""
         return self._id
 
     @property
-    def name(self) -> str:
+    def name(self: Self) -> str:
         """Return the display name shown by this row."""
         return self._text
 
     @name.setter
-    def name(self, value: str) -> None:
+    def name(self: Self, value: str) -> None:
         """Update the display name and refresh row measurement."""
         self._text = value
         self.setToolTip(value)
@@ -502,34 +502,34 @@ class DeviceItem(QListWidgetItem):
         self._sync_size_hint()
 
     @property
-    def operating_system(self) -> str:
+    def operating_system(self: Self) -> str:
         """Return the operating-system subtitle value."""
         return self._operating_system
 
     @operating_system.setter
-    def operating_system(self, value: str) -> None:
+    def operating_system(self: Self, value: str) -> None:
         """Update the operating-system subtitle value."""
         self._operating_system = value
         self._refresh_subtitle()
         self._sync_size_hint()
 
     @property
-    def location(self) -> str:
+    def location(self: Self) -> str:
         """Return the location subtitle value."""
         return self._location
 
     @location.setter
-    def location(self, value: str) -> None:
+    def location(self: Self, value: str) -> None:
         """Update the location subtitle value."""
         self._location = value
         self._refresh_subtitle()
         self._sync_size_hint()
 
-    def _refresh_subtitle(self) -> None:
+    def _refresh_subtitle(self: Self) -> None:
         """Refresh the subtitle label with the operating system and location."""
         self._apply_text_display_mode()
 
-    def _subtitle_text(self) -> str:
+    def _subtitle_text(self: Self) -> str:
         """Compose the subtitle from operating system and location values."""
         chunks: list[str] = []
         if self._operating_system:
@@ -546,12 +546,12 @@ class DeviceItem(QListWidgetItem):
             text, Qt.TextElideMode.ElideRight, width
         )
 
-    def _set_label_text(self, label: QLabel, text: str) -> None:
+    def _set_label_text(self: Self, label: QLabel, text: str) -> None:
         """Set label text only when it has changed."""
         if label.text() != text:
             label.setText(text)
 
-    def _apply_text_display_mode(self) -> None:
+    def _apply_text_display_mode(self: Self) -> None:
         """List rows use single-line elision so cards keep a stable height."""
         subtitle = self._subtitle_text()
         self.ui.name_label.setWordWrap(False)
@@ -565,13 +565,13 @@ class DeviceItem(QListWidgetItem):
         )
 
     @property
-    def last_connection(self) -> str | dt.datetime | None:
+    def last_connection(self: Self) -> str | dt.datetime | None:
         """Return the stored live last-connection instant, if any."""
         return self._last_connection_live_at
 
     @last_connection.setter
     def last_connection(
-        self,
+        self: Self,
         value: str | dt.datetime | None,
         *,
         now: dt.datetime | None = None,
@@ -587,7 +587,9 @@ class DeviceItem(QListWidgetItem):
             self.ui.time_label.setText(format_last_connection_short(value, now=now))
         self._sync_size_hint()
 
-    def refresh_last_connection_label(self, *, now: dt.datetime | None = None) -> None:
+    def refresh_last_connection_label(
+        self: Self, *, now: dt.datetime | None = None
+    ) -> None:
         """Recompute label from stored live instant (no-op for static/placeholder rows)."""
         if self._last_connection_is_static:
             return
@@ -597,12 +599,12 @@ class DeviceItem(QListWidgetItem):
         self._sync_size_hint()
 
     @property
-    def alert_highlight(self) -> bool:
+    def alert_highlight(self: Self) -> bool:
         """Return whether the row is rendered with alert styling."""
         return self._alert_highlight
 
     @alert_highlight.setter
-    def alert_highlight(self, value: bool) -> None:
+    def alert_highlight(self: Self, value: bool) -> None:
         """Toggle alert styling on the custom row widget."""
         self._alert_highlight = value
         self.ui.row.setProperty("alert", value)
@@ -611,18 +613,18 @@ class DeviceItem(QListWidgetItem):
         self.ui.row.update()
 
     @property
-    def badge(self) -> DeviceBadge:
+    def badge(self: Self) -> DeviceBadge:
         """Return the current badge variant."""
         return self._badge
 
     @badge.setter
-    def badge(self, value: DeviceBadge) -> None:
+    def badge(self: Self, value: DeviceBadge) -> None:
         """Update the badge variant and refresh row measurement."""
         self._badge = value
         self._apply_badge()
         self._sync_size_hint()
 
-    def _apply_badge(self) -> None:
+    def _apply_badge(self: Self) -> None:
         """Rebuild the badge label area from the current badge variant."""
         layout = self.ui.badge_container.layout()
         if layout is None:
@@ -704,13 +706,12 @@ class DeviceItem(QListWidgetItem):
     @staticmethod
     def _clear_layout(layout: QLayout) -> None:
         """Remove and delete every widget item from ``layout``."""
-        while layout.count():
+        for _ in range(layout.count()):
             item = layout.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
+            if item is not None and (widget := item.widget()) is not None:
+                widget.deleteLater()
 
-    def _set_compact_badge_layout(self) -> None:
+    def _set_compact_badge_layout(self: Self) -> None:
         """Move the badge below the name so narrow rows do not clip labels."""
         if self._uses_compact_badge_layout:
             return
@@ -720,7 +721,7 @@ class DeviceItem(QListWidgetItem):
         center_layout.insertWidget(1, self.ui.badge_container)
         self._uses_compact_badge_layout = True
 
-    def _set_extended_badge_layout(self) -> None:
+    def _set_extended_badge_layout(self: Self) -> None:
         """Restore the wider inline name/badge layout used by expanded rows."""
         if not self._uses_compact_badge_layout:
             return
@@ -730,7 +731,7 @@ class DeviceItem(QListWidgetItem):
         title_layout.insertWidget(1, self.ui.badge_container)
         self._uses_compact_badge_layout = False
 
-    def refresh_badge(self, *, now: dt.datetime | None = None) -> None:
+    def refresh_badge(self: Self, *, now: dt.datetime | None = None) -> None:
         """Promote a ``new`` badge to ``trusted`` after the configured elapsed time.
 
         Uses the stored live last-connection instant, not the rendered time label.
@@ -754,12 +755,12 @@ class DeviceItem(QListWidgetItem):
         self._sync_size_hint()
 
     @property
-    def device_kind(self) -> DeviceKind:
+    def device_kind(self: Self) -> DeviceKind:
         """Return the logical device kind represented by this row."""
         return self._device_kind
 
     @device_kind.setter
-    def device_kind(self, value: DeviceKind) -> None:
+    def device_kind(self: Self, value: DeviceKind) -> None:
         """Update the logical device kind and leading icon."""
         self._device_kind = value
         path = icon_qt_path(GenericIcons.DEVICE)
@@ -769,7 +770,7 @@ class DeviceItem(QListWidgetItem):
 
     @classmethod
     def add_to_list(
-        cls,
+        cls: type[Self],
         list_widget: QListWidget,
         *,
         id: str | None = None,
@@ -801,32 +802,32 @@ class DeviceItem(QListWidgetItem):
         return item
 
     @property
-    def row_widget(self) -> QWidget:
+    def row_widget(self: Self) -> QWidget:
         """Return the custom row widget embedded in the device list."""
         return self.ui.row
 
     @property
-    def trash_button(self) -> ToolButton:
+    def trash_button(self: Self) -> ToolButton:
         """Return the row remove-device button."""
         return self.ui.trash_button
 
-    def set_hovered(self, hovered: bool) -> None:
+    def set_hovered(self: Self, *, hovered: bool) -> None:
         """Apply hover state to the custom list row widget."""
         self.ui.row.setProperty("hovered", hovered)
         self._refresh_row_style()
 
-    def set_selected(self, selected: bool) -> None:
+    def set_selected(self: Self, *, selected: bool) -> None:
         """Apply selection state to the custom row widget used by QListWidget."""
         self.ui.row.setProperty("selected", selected)
         self._refresh_row_style()
 
-    def _refresh_row_style(self) -> None:
+    def _refresh_row_style(self: Self) -> None:
         """Re-polish the row after dynamic style properties change."""
         self.ui.row.style().unpolish(self.ui.row)
         self.ui.row.style().polish(self.ui.row)
         self.ui.row.update()
 
-    def _list_viewport_width(self) -> int | None:
+    def _list_viewport_width(self: Self) -> int | None:
         """Return the current list viewport width used for row measurement."""
         lw = self.listWidget()
         if lw is None:
@@ -834,7 +835,7 @@ class DeviceItem(QListWidgetItem):
         width = lw.viewport().width()
         return width if width > 0 else None
 
-    def _can_request_expanded_list_width(self) -> bool:
+    def _can_request_expanded_list_width(self: Self) -> bool:
         """Return whether the window is wide enough for expanded row width hints."""
         lw = self.listWidget()
         if lw is None:
@@ -842,7 +843,7 @@ class DeviceItem(QListWidgetItem):
         window = lw.window()
         return window.width() >= Settings.DIMENSION.WINDOW_MIN_WIDTH
 
-    def _preferred_row_width(self, natural_width: int) -> int:
+    def _preferred_row_width(self: Self, natural_width: int) -> int:
         """Return the preferred width for compact or expanded row presentation."""
         return (
             device_settings.ITEM_ROW_EXTENDED_PREFERRED_WIDTH
@@ -850,7 +851,7 @@ class DeviceItem(QListWidgetItem):
             else device_settings.ITEM_ROW_COMPACT_PREFERRED_WIDTH
         )
 
-    def _prepare_text_measurement(self) -> None:
+    def _prepare_text_measurement(self: Self) -> None:
         """Prepare labels with unelided text before measuring natural row size."""
         subtitle = self._subtitle_text()
         self.ui.name_label.setWordWrap(False)
@@ -859,7 +860,7 @@ class DeviceItem(QListWidgetItem):
         self._set_label_text(self.ui.subtitle_label, subtitle)
 
     @Slot()
-    def _sync_size_hint(self) -> None:
+    def _sync_size_hint(self: Self) -> None:
         """Recalculate the item size hint for the current list width and state."""
         if self._sync_size_hint_in_progress:
             return
@@ -936,9 +937,9 @@ class DeviceItem(QListWidgetItem):
         if lw is not None:
             lw.viewport().update()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh row icons after a global light/dark switch."""
-        p = icon_qt_path_for_theme(theme, GenericIcons.DEVICE)
+        p = icon_qt_path_for_theme(theme, member=GenericIcons.DEVICE)
         self.ui.icon_label.setPixmap(
             QIcon(p).pixmap(QSize(self._ICON_INNER_PX, self._ICON_INNER_PX))
         )
@@ -947,7 +948,7 @@ class DeviceItem(QListWidgetItem):
 
     ### Extend / shorten core logic ###
 
-    def extend(self) -> None:
+    def extend(self: Self) -> None:
         """Extend the device item to show the last connection time."""
         if self._is_extended:
             return
@@ -958,7 +959,7 @@ class DeviceItem(QListWidgetItem):
         self.ui.trash_button.show()
         self._sync_size_hint()
 
-    def shorten(self) -> None:
+    def shorten(self: Self) -> None:
         """Shorten the device item to hide the last connection time."""
         if not self._is_extended:
             self._set_compact_badge_layout()  # In shortened mode, the badge is below the device name
@@ -977,6 +978,6 @@ class DeviceItem(QListWidgetItem):
     ### Slots ###
 
     @Slot()
-    def _on_trash_button_clicked(self) -> None:
+    def _on_trash_button_clicked(self: Self) -> None:
         """Handle the trash button click event."""
         signals.DEVICE.RemoveDeviceRequested.emit(self._id)

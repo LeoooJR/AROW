@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Self, cast
 
 from controller.cron import CronJob, CronManager
 from controller.runner import (
@@ -20,7 +20,7 @@ class Controller(ABC):
     """Controller for the application."""
 
     def __init__(
-        self,
+        self: Self,
         model_entrypoint: ModelEntrypoint,
         view: MainWindow,
         *,
@@ -47,14 +47,14 @@ class Controller(ABC):
             self._connect_model_signals()
 
     @abstractmethod
-    def _connect_view_signals(self):
+    def _connect_view_signals(self: Self) -> None:
         """
         Connect view signals to controller methods
         """
         ...
 
     @abstractmethod
-    def _connect_model_signals(self):
+    def _connect_model_signals(self: Self) -> None:
         """
         Connect model signals to controller methods
         """
@@ -63,39 +63,39 @@ class Controller(ABC):
     #### Getters / Setters ####
 
     @property
-    def view(self) -> MainWindow:
+    def view(self: Self) -> MainWindow:
         """Get the view for the application."""
         if self._view is None:
             raise RuntimeError("view is not available")
         return self._view
 
     @view.setter
-    def view(self, view: MainWindow | None) -> None:
+    def view(self: Self, view: MainWindow | None) -> None:
         """Set the view for the application."""
         self._view = view
 
     @property
-    def model_entrypoint(self) -> ModelEntrypoint:
+    def model_entrypoint(self: Self) -> ModelEntrypoint:
         """Get the core runtime entrypoint for the application."""
         return self._model_entrypoint
 
     @model_entrypoint.setter
-    def model_entrypoint(self, model_entrypoint: ModelEntrypoint) -> None:
+    def model_entrypoint(self: Self, model_entrypoint: ModelEntrypoint) -> None:
         """Set the core runtime entrypoint for the application."""
         self._model_entrypoint = model_entrypoint
 
     @property
-    def runner(self) -> AsyncRunner:
+    def runner(self: Self) -> AsyncRunner:
         """Get the asynchronous runner for the application."""
         return self._runner
 
     @property
-    def cron_manager(self) -> CronManager:
+    def cron_manager(self: Self) -> CronManager:
         """Get the recurring async job manager for the application."""
         return self._cron_manager
 
     def _submit_job_specification(
-        self,
+        self: Self,
         specification: JobSpecification,
         *,
         on_completed: Callable[[Any], None] | None = None,
@@ -129,7 +129,7 @@ class Controller(ABC):
         )
         return handle
 
-    def _submit_cron_job(self, job: CronJob) -> JobHandler | None:
+    def _submit_cron_job(self: Self, job: CronJob) -> JobHandler | None:
         """Submit a recurring declaration through the shared async runner."""
         return self._submit_job_specification(
             job.specification,
@@ -139,16 +139,16 @@ class Controller(ABC):
             on_progress=job.on_progress,
         )
 
-    def _submit_model_entrypoint_async_call(
-        self,
+    def _submit_model_entrypoint_async_call[ResultT](
+        self: Self,
         *,
         name: str,
-        fn: Callable[..., Any],
+        fn: Callable[..., ResultT],
         job_type: jobtype,
         description: str = "",
         args: tuple[Any, ...] = (),
         kwargs: dict[str, Any] | None = None,
-        on_completed: Callable[[object], None] | None = None,
+        on_completed: Callable[[ResultT], None] | None = None,
         on_failed: Callable[[JobError], None] | None = None,
         on_cancelled: Callable[[], None] | None = None,
         on_progress: Callable[[ProgressEvent], None] | None = None,
@@ -200,7 +200,7 @@ class Controller(ABC):
         )
         return self._submit_job_specification(
             job,
-            on_completed=on_completed,
+            on_completed=cast(Callable[[object], None] | None, on_completed),
             on_failed=on_failed,
             on_cancelled=on_cancelled,
             on_progress=on_progress,

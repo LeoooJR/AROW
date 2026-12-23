@@ -7,7 +7,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from dataclasses import dataclass
-from typing import ClassVar, cast
+from typing import ClassVar, Self, cast
 
 from core.adb.client import AdbClient
 from core.adb.exceptions import AdbClientException, AdbServerException
@@ -30,7 +30,7 @@ class DeviceAuthentificationError(CoreException):
     """Pairing failed; propagates to AsyncRunner ``on_failed`` for user-facing reporting."""
 
     def __init__(
-        self,
+        self: Self,
         *,
         ip: str,
         port: int,
@@ -73,7 +73,9 @@ class PairingInputValidator:
     PORT_MAX: ClassVar[int] = 65535
 
     @classmethod
-    def validate(cls, ip: str, port: int, association_code: str) -> str | None:
+    def validate(
+        cls: type[Self], ip: str, port: int, association_code: str
+    ) -> str | None:
         """Return a failure reason for invalid pairing input, otherwise ``None``."""
         try:
             ipaddress.IPv4Address(ip)
@@ -97,7 +99,7 @@ class AuthenticateDeviceWork(CoreRuntimeWork[AuthentificateDeviceOutcome]):
     """
 
     def __init__(
-        self,
+        self: Self,
         adb_server: AdbServer | None,
         adb_client: AdbClient | None,
         ip: str,
@@ -121,6 +123,7 @@ class AuthenticateDeviceWork(CoreRuntimeWork[AuthentificateDeviceOutcome]):
 
     @staticmethod
     def _preflight_error(work: object) -> DeviceAuthentificationError:
+        """Preserve the typed authentication failure expected by the controller."""
         if not isinstance(work, AuthenticateDeviceWork):
             return DeviceAuthentificationError(
                 ip="",
@@ -148,7 +151,7 @@ class AuthenticateDeviceWork(CoreRuntimeWork[AuthentificateDeviceOutcome]):
         check_mdns_available=True,
         error_to_raise=_preflight_error,
     )
-    def run(self) -> AuthentificateDeviceOutcome:
+    def run(self: Self) -> AuthentificateDeviceOutcome:
         """
         Validate pairing inputs, pair over ADB, and enrich the paired phone
         (AsyncRunner worker thread).
@@ -188,7 +191,7 @@ class AuthenticateDeviceWork(CoreRuntimeWork[AuthentificateDeviceOutcome]):
             )
         try:
             phone = adb_client.pair(ip, port, association_code)
-            enrich_phones_with_adb_shell_properties(adb_client, [phone])
+            enrich_phones_with_adb_shell_properties(adb_client, phones=[phone])
             return AuthentificateDeviceOutcome(success_phone=phone)
         except AdbClientException as error:
             error_message: str = str(error)
@@ -207,7 +210,7 @@ class AuthenticateDeviceWork(CoreRuntimeWork[AuthentificateDeviceOutcome]):
                         port=port,
                     )
                     phone = adb_client.pair(ip, port, association_code)
-                    enrich_phones_with_adb_shell_properties(adb_client, [phone])
+                    enrich_phones_with_adb_shell_properties(adb_client, phones=[phone])
                     return AuthentificateDeviceOutcome(success_phone=phone)
                 except (AdbClientException, AdbServerException) as retry_error:
                     logger.debug(

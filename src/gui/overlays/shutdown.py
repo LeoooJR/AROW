@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
@@ -33,7 +33,7 @@ class ShutdownOverlay(QWidget):
     class UI:
         shutdown_card: ShutdownCard
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the modal managed-shutdown overlay.
 
         Args:
@@ -58,31 +58,32 @@ class ShutdownOverlay(QWidget):
         card.WaitRequested.connect(self.WaitRequested)
         card.ForceCloseRequested.connect(self.ForceCloseRequested)
 
-    def show_closing(self) -> None:
+    def show_closing(self: Self) -> None:
         """Show the initial progress-only shutdown state."""
         self.ui.shutdown_card.show_closing()
         self._present()
 
-    def show_background_work_decision(self) -> None:
+    def show_background_work_decision(self: Self) -> None:
         """Offer choices for delayed pre-close background work."""
         self.ui.shutdown_card.show_decision(self.texts.background_work_delayed)
         self._present()
 
-    def show_adb_close_decision(self) -> None:
+    def show_adb_close_decision(self: Self) -> None:
         """Offer choices for delayed Android bridge teardown."""
         self.ui.shutdown_card.show_decision(self.texts.adb_close_delayed)
         self._present()
 
-    def show_waiting(self) -> None:
+    def show_waiting(self: Self) -> None:
         """Keep showing progress with force close still available."""
         self.ui.shutdown_card.show_waiting()
         self._present()
 
-    def _present(self) -> None:
+    def _present(self: Self) -> None:
+        """Bring shutdown controls above the window while background work drains."""
         self.raise_()
         self.show()
         self.ui.shutdown_card.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh shutdown card icons for the active theme."""
         self.ui.shutdown_card.apply_theme_icons(theme)

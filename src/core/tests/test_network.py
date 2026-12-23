@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from types import TracebackType
+from typing import Self
+
 import pytest
 
 import core.network as network
@@ -22,16 +25,22 @@ def test_resolve_network_identity_falls_back_to_udp_route(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class FakeSocket:
-        def __enter__(self) -> FakeSocket:
+        def __enter__(self: Self) -> FakeSocket:
             return self
 
-        def __exit__(self, *args: object) -> None:
+        def __exit__(
+            self: Self,
+            exc_type: type[BaseException] | None,
+            exc_value: BaseException | None,
+            traceback: TracebackType | None,
+        ) -> None:
+            """Allow the probe's failure, if any, to reach the fallback handler."""
             return None
 
-        def connect(self, _address: tuple[str, int]) -> None:
+        def connect(self: Self, _address: tuple[str, int]) -> None:
             return None
 
-        def getsockname(self) -> tuple[str, int]:
+        def getsockname(self: Self) -> tuple[str, int]:
             return ("10.0.0.42", 54321)
 
     monkeypatch.setattr(network.socket, "gethostname", lambda: "workstation")
@@ -49,13 +58,19 @@ def test_resolve_network_identity_returns_loopback_when_probes_fail(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class FailingSocket:
-        def __enter__(self) -> FailingSocket:
+        def __enter__(self: Self) -> FailingSocket:
             return self
 
-        def __exit__(self, *args: object) -> None:
+        def __exit__(
+            self: Self,
+            exc_type: type[BaseException] | None,
+            exc_value: BaseException | None,
+            traceback: TracebackType | None,
+        ) -> None:
+            """Allow the probe's failure, if any, to reach the fallback handler."""
             return None
 
-        def connect(self, _address: tuple[str, int]) -> None:
+        def connect(self: Self, _address: tuple[str, int]) -> None:
             raise OSError("no route")
 
     monkeypatch.setattr(network.socket, "gethostname", lambda: "workstation")

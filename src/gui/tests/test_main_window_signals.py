@@ -5,12 +5,14 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import cast
 
+from pytestqt.qtbot import QtBot
+
 from gui.signals import signals
 from gui.windows import MainWindow
 
 
 def test_forward_devices_updated_emits_rebindings_without_info_log(
-    qtbot, log_records
+    qtbot: QtBot, log_records
 ) -> None:
     devices = [
         {"id": "device-1", "name": "Pixel 9", "os": "Android 15", "connections": []}
@@ -31,7 +33,9 @@ def test_forward_devices_updated_emits_rebindings_without_info_log(
     ]
 
 
-def test_forward_devices_updated_defaults_rebindings_to_empty_dict(qtbot) -> None:
+def test_forward_devices_updated_defaults_rebindings_to_empty_dict(
+    qtbot: QtBot,
+) -> None:
     devices = [
         {"id": "device-1", "name": "Pixel 9", "os": "Android 15", "connections": []}
     ]
@@ -42,7 +46,7 @@ def test_forward_devices_updated_defaults_rebindings_to_empty_dict(qtbot) -> Non
     assert blocker.args == [devices, {}]
 
 
-def test_cleared_selection_ignores_late_milestone_validation(qtbot) -> None:
+def test_cleared_selection_ignores_late_milestone_validation(qtbot: QtBot) -> None:
     window = cast(MainWindow, SimpleNamespace(_active_simulation_id="sim-1"))
     location = ("sim-1", 1, "001000", 1, 48.0, 2.0, "Milestone")
     with qtbot.waitSignal(signals.SIMULATION.SimulationLocationValidated):

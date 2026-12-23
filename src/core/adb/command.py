@@ -7,7 +7,7 @@ import shlex
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
-from typing import Callable, Final, Generic, TypeVar
+from typing import Callable, Final, Generic, Self, TypeVar
 
 from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
@@ -72,13 +72,15 @@ class AdbCommandSpec(Generic[ParsedT_co]):
     retry_policy: AdbRetryPolicy
     log_policy: AdbLogPolicy = AdbLogPolicy()
 
-    def parse(self, output: str) -> ParsedT_co:
+    def parse(self: Self, output: str) -> ParsedT_co:
         """Parse raw ADB output using this command's declared parser."""
         return self.parser(output)
 
-    def invoke(self, *dynamic_args: str) -> AdbCommandInvocation[ParsedT_co]:
+    def invoke(
+        self: Self, dynamic_args: tuple[str, ...] = ()
+    ) -> AdbCommandInvocation[ParsedT_co]:
         """Bind runtime arguments to this specification."""
-        return AdbCommandInvocation(spec=self, dynamic_args=tuple(dynamic_args))
+        return AdbCommandInvocation(spec=self, dynamic_args=dynamic_args)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +90,9 @@ class AdbCommandInvocation(Generic[ParsedT_co]):
     spec: AdbCommandSpec[ParsedT_co]
     dynamic_args: tuple[str, ...] = ()
 
-    def argv(self, binary_path: Path, *, device_id: str | None = None) -> list[str]:
+    def argv(
+        self: Self, binary_path: Path, *, device_id: str | None = None
+    ) -> list[str]:
         """Build the complete argument-safe subprocess argv."""
         values = [str(binary_path)]
         if device_id is not None:
@@ -319,7 +323,9 @@ def _log_safe_command_line(
     """Return a shell-like preview of the invocation's redacted argv."""
     return " ".join(
         shlex.quote(arg)
-        for arg in _log_safe_argv(invocation, binary_path, device_id=device_id)
+        for arg in _log_safe_argv(
+            invocation, binary_path=binary_path, device_id=device_id
+        )
     )
 
 
@@ -331,4 +337,4 @@ def _log_safe_output_preview(
         return _REDACTED_LOG_VALUE
     if len(output) <= _LOG_PREVIEW_LIMIT:
         return output
-    return output[:_LOG_PREVIEW_LIMIT] + "..."
+    return f"{output[:_LOG_PREVIEW_LIMIT]}..."

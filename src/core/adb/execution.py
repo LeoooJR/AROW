@@ -8,7 +8,7 @@ import datetime
 import subprocess  # nosec B404
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal, Protocol, Self
 
 from core.adb.adb_connection import AdbConnection
 from core.adb.binary import AdbBinary
@@ -52,7 +52,7 @@ class AdbTransport(Protocol):
     log_label: str
 
     def run(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         *,
         binary_path: Path,
@@ -69,7 +69,7 @@ class SubprocessAdbTransport:
     log_label = "ADB"
 
     def run(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         *,
         binary_path: Path,
@@ -115,7 +115,7 @@ class AdbCommandExecutor:
     """Run ADB invocations through one retry, logging, and result pipeline."""
 
     def __init__(
-        self,
+        self: Self,
         binary: AdbBinary,
         *,
         transport: AdbTransport | None = None,
@@ -130,17 +130,17 @@ class AdbCommandExecutor:
         self._transport = transport or SubprocessAdbTransport()
 
     @property
-    def binary(self) -> AdbBinary:
+    def binary(self: Self) -> AdbBinary:
         """Return the binary bound to this executor."""
         return self._binary
 
     @property
-    def transport(self) -> AdbTransport:
+    def transport(self: Self) -> AdbTransport:
         """Return the transport bound to this executor."""
         return self._transport
 
     def execute(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         *,
         scope: AdbTransportScope,
@@ -149,6 +149,7 @@ class AdbCommandExecutor:
         """Execute an invocation using its declared retry policy."""
 
         def _attempt(timeout_seconds: float) -> AdbCommandResult:
+            """Keep the command and target fixed across retry attempts."""
             return self._execute_once(
                 invocation,
                 scope=scope,
@@ -164,7 +165,7 @@ class AdbCommandExecutor:
         )
 
     def execute_once(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         *,
         scope: AdbTransportScope,
@@ -179,13 +180,14 @@ class AdbCommandExecutor:
         )
 
     def _execute_once(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         *,
         scope: AdbTransportScope,
         connection: AdbConnection | None,
         timeout_seconds: float,
     ) -> AdbCommandResult:
+        """Run a single ADB subprocess and capture both output streams for classification."""
         command = invocation.spec
         phone_id = connection.id if connection is not None else None
         event_prefix = f"{self._transport.log_label} {scope} command"
@@ -196,12 +198,12 @@ class AdbCommandExecutor:
             phone_id=_redacted_log_value(phone_id),
             argv=_log_safe_argv(
                 invocation,
-                self._binary.path,
+                binary_path=self._binary.path,
                 device_id=phone_id,
             ),
             command_line=_log_safe_command_line(
                 invocation,
-                self._binary.path,
+                binary_path=self._binary.path,
                 device_id=phone_id,
             ),
             timeout_s=timeout_seconds,
@@ -250,8 +252,8 @@ class AdbCommandExecutor:
             command=command.argv[0],
             phone_id=_redacted_log_value(phone_id),
             return_code=completed.return_code,
-            stdout=_log_safe_output_preview(completed.output.strip(), command),
-            stderr=_log_safe_output_preview(completed.error.strip(), command),
+            stdout=_log_safe_output_preview(completed.output.strip(), command=command),
+            stderr=_log_safe_output_preview(completed.error.strip(), command=command),
         )
         return AdbCommandResult(
             status=adb_status_from_process(
@@ -268,6 +270,7 @@ class AdbCommandExecutor:
 
     @staticmethod
     def _exception_for_scope(scope: AdbTransportScope, message: str) -> AdbException:
+        """Preserve the client or server error contract at the point where a failure is reported."""
         if scope == "client":
             return AdbClientException(message)
         return AdbServerException(message)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtGui import QFontMetrics
@@ -38,7 +38,7 @@ class ReadinessRow(HorizontalLayoutWrapper):
         text_wrapper: VerticalLayoutWrapper
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         *,
         label: str,
@@ -105,22 +105,22 @@ class ReadinessRow(HorizontalLayoutWrapper):
         self.get_layout().setAlignment(status_widget, Qt.AlignmentFlag.AlignVCenter)
 
     def update(
-        self, label: str, detail: str, status: str, status_kind: str = "muted"
+        self: Self, label: str, detail: str, status: str, status_kind: str = "muted"
     ) -> None:
         """Update the readiness row."""
         self._set_label(label)
         self._set_detail(detail)
         self._set_status(status, status_kind)
 
-    def _set_label(self, label: str) -> None:
+    def _set_label(self: Self, label: str) -> None:
         """Update the label label."""
         self.ui.label.setText(label)
 
-    def _set_detail(self, detail: str) -> None:
+    def _set_detail(self: Self, detail: str) -> None:
         """Update the detail label."""
         self.ui.detail.setText(detail)
 
-    def _set_status(self, status: str, status_kind: str = "muted") -> None:
+    def _set_status(self: Self, status: str, status_kind: str = "muted") -> None:
         """Update the status label."""
         self.ui.status.set_status(status, status_kind)
 
@@ -159,7 +159,7 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
         rows_wrapper: VerticalLayoutWrapper
         rows: list[ReadinessRow]
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the operator-readiness summary block.
 
         Args:
@@ -209,18 +209,21 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Allow readiness rows to fill the card width without stretching their height."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.rows_wrapper.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
+        """Keep readiness status grouped below its heading as the card grows."""
         self.ui.title.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
+        """Refresh readiness whenever the shared ADB server becomes available or stops."""
         signals.ADB_SERVER.ADBServerStarted.connect(self._on_adb_server_started)
         signals.ADB_SERVER.ADBServerStopped.connect(self._on_adb_server_stopped)
 
@@ -232,14 +235,14 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
             self._on_simulation_location_validated
         )
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Apply theme-dependent icons when readiness rows gain any."""
         pass
 
     ### Slots ###
 
     @Slot()
-    def _on_adb_server_started(self) -> None:
+    def _on_adb_server_started(self: Self) -> None:
         """Update the readiness row when the ADB server starts."""
         self.ui.rows[self.ROWS_INDEX_MAPPING["host"]].update(
             label="Host",
@@ -249,7 +252,7 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
         )
 
     @Slot()
-    def _on_adb_server_stopped(self) -> None:
+    def _on_adb_server_stopped(self: Self) -> None:
         """Update the readiness row when the ADB server stops."""
         self.ui.rows[self.ROWS_INDEX_MAPPING["host"]].update(
             label="Host",
@@ -260,7 +263,7 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
 
     @Slot(str, str, str)
     def _on_device_selection_succeeded(
-        self, simulation_id: str, device_id: str, device_name: str
+        self: Self, simulation_id: str, device_id: str, device_name: str
     ) -> None:
         """Update the readiness row when the device selection succeeds."""
         self.ui.rows[self.ROWS_INDEX_MAPPING["device"]].update(
@@ -277,7 +280,7 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
         )
 
     @Slot(str)
-    def _on_active_device_cleared(self, device_id: str) -> None:
+    def _on_active_device_cleared(self: Self, device_id: str) -> None:
         """Reset readiness when the phone selection clears."""
         self.ui.rows[self.ROWS_INDEX_MAPPING["device"]].update(
             *self.texts.default_rows[self.ROWS_INDEX_MAPPING["device"]]
@@ -291,7 +294,7 @@ class OperatorReadinessBlock(VerticalLayoutWrapper, Block):
 
     @Slot(str, object, str, object, float, float, str)
     def _on_simulation_location_validated(
-        self,
+        self: Self,
         simulation_id: str,
         position_m: int,
         line_code: str,

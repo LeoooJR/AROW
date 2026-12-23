@@ -8,6 +8,7 @@ import pytest
 
 from core.adb.adb_mock import MockAdbClient, MockAdbServer, MockAdbState
 from core.adb.listing import AdbListedConnection
+from core.devices.phone import Phone
 from core.work.authentificate_device_work import (
     AuthenticateDeviceWork,
     DeviceAuthentificationError,
@@ -72,7 +73,8 @@ def test_authenticate_work_network_preflight_blocks_before_validation(
     monkeypatch.setattr(server, "refresh_network_availability", lambda: False)
     pair_calls: list[None] = []
 
-    def pair(*_args: object) -> object:
+    def pair(ip: str, port: int, association_code: str) -> Phone:
+        """Fail loudly if preflight ever reaches the mock pairing call."""
         pair_calls.append(None)
         raise AssertionError("pair should not run")
 

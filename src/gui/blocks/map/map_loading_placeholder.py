@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import (
     QAbstractAnimation,
@@ -15,7 +15,7 @@ from PySide6.QtCore import (
     QSize,
     Qt,
 )
-from PySide6.QtGui import QIcon, QPainter, QPen
+from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
@@ -44,7 +44,7 @@ class MapLoadingGlyph(QFrame):
     _SIZE = QSize(154, 126)
     _MAP_ICON_PX = 58
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Create the painted loading glyph."""
         super().__init__(parent)
         self.setObjectName("map-loading-glyph")
@@ -52,16 +52,16 @@ class MapLoadingGlyph(QFrame):
         self.setFixedSize(self._SIZE)
         self._theme: Theme = get_current_theme()
 
-    def sizeHint(self) -> QSize:
+    def sizeHint(self: Self) -> QSize:
         """Return the preferred visual size."""
         return self._SIZE
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the map icon for the active theme."""
         self._theme = theme
         self.update()
 
-    def paintEvent(self, event) -> None:
+    def paintEvent(self: Self, event: QPaintEvent) -> None:
         """Paint the loading glyph."""
         super().paintEvent(event)
         palette = get_current_palette()
@@ -96,7 +96,7 @@ class MapLoadingGlyph(QFrame):
         painter.setBrush(qcolor_from_css(palette.PRIMARY_SOFT))
         painter.drawEllipse(QRectF(center.x() - 34, center.y() - 34, 68, 68))
 
-        icon = QIcon(icon_qt_path_for_theme(self._theme, GenericIcons.MAP))
+        icon = QIcon(icon_qt_path_for_theme(self._theme, member=GenericIcons.MAP))
         pixmap = icon.pixmap(QSize(self._MAP_ICON_PX, self._MAP_ICON_PX))
         painter.drawPixmap(
             int(center.x() - self._MAP_ICON_PX / 2),
@@ -125,7 +125,7 @@ class MapLoadingPlaceholder(QFrame, Block):
         descriptor: QFrame
         descriptor_label: QLabel
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the map-loading placeholder."""
         super().__init__(parent)
         self.texts = MapLoadingPlaceholder.Text()
@@ -174,7 +174,7 @@ class MapLoadingPlaceholder(QFrame, Block):
         )
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Preserve the expanding map placeholder behavior."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.ui.glyph.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -182,7 +182,7 @@ class MapLoadingPlaceholder(QFrame, Block):
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Center loading placeholder content."""
         self.layout().setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.ui.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -191,12 +191,12 @@ class MapLoadingPlaceholder(QFrame, Block):
             self.ui.descriptor_label, Qt.AlignmentFlag.AlignCenter
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """No user action is available while loading."""
         pass
 
     def play_helper_animation(
-        self,
+        self: Self,
         previous_animation: QSequentialAnimationGroup | None,
     ) -> QSequentialAnimationGroup:
         """Pulse the painted glyph to show the loading placeholder is alive."""
@@ -233,6 +233,6 @@ class MapLoadingPlaceholder(QFrame, Block):
         animation.start()
         return animation
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh painted glyph icons for the active theme."""
         self.ui.glyph.apply_theme_icons(theme)

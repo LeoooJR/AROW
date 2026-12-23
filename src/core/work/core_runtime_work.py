@@ -9,7 +9,7 @@ the main thread.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Generic, TypeVar
+from typing import Generic, Self, TypeVar
 
 from core.entrypoint_protocol import CoreSignalEmitter
 from core.signals import CoreSignals, ErrorRaisedPayload
@@ -37,7 +37,7 @@ class CoreRuntimeWork(ABC, Generic[TOutcome]):
     """
 
     @abstractmethod
-    def run(self) -> TOutcome:
+    def run(self: Self) -> TOutcome:
         """
         Execute blocking model work on an AsyncRunner worker thread.
 

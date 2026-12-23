@@ -44,7 +44,7 @@ def _read_metadata(path: Path) -> dict[str, object]:
 def test_simulation_mutations_persist_without_controller_wiring(tmp_path: Path) -> None:
     model_entrypoint, simulation, metadata_path = _make_model(tmp_path)
 
-    model_entrypoint.set_simulation_active(simulation.id, True)
+    model_entrypoint.set_simulation_active(simulation.id, active=True)
     assert _read_metadata(metadata_path)["active"] is True
 
     model_entrypoint.set_simulation_real_location(simulation.id, 48.1, 2.1)
@@ -77,7 +77,7 @@ def test_unchanged_mutation_does_not_write_or_emit(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     model_entrypoint, simulation, _metadata_path = _make_model(tmp_path)
-    model_entrypoint.set_simulation_active(simulation.id, True)
+    model_entrypoint.set_simulation_active(simulation.id, active=True)
     emitted: list[SimulationStateChangedPayload] = []
 
     def capture(payload: SimulationStateChangedPayload) -> None:
@@ -94,7 +94,7 @@ def test_unchanged_mutation_does_not_write_or_emit(
         fail_write,
     )
 
-    model_entrypoint.set_simulation_active(simulation.id, True)
+    model_entrypoint.set_simulation_active(simulation.id, active=True)
 
     assert emitted == []
 
@@ -121,7 +121,7 @@ def test_incremental_write_failure_keeps_mutation_and_emits_signal(
         fail_write,
     )
 
-    model_entrypoint.set_simulation_active(simulation.id, True)
+    model_entrypoint.set_simulation_active(simulation.id, active=True)
 
     assert simulation.active is True
     assert emitted == [

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 from dataclasses import FrozenInstanceError
+from typing import Self
 
 import pytest
 
@@ -30,7 +31,7 @@ def _connection(
 
 
 class TestAdbConnection:
-    def test_active_observation_records_timestamp(self) -> None:
+    def test_active_observation_records_timestamp(self: Self) -> None:
         at = datetime.datetime(2025, 6, 15, 10, 30)
         active = _connection("usb-1", at=at)
         offline = _connection("wifi-1", state="offline", at=at)
@@ -40,7 +41,7 @@ class TestAdbConnection:
         assert offline.is_active is False
         assert offline.last_connection is None
 
-    def test_connection_is_immutable_structural_and_unhashable(self) -> None:
+    def test_connection_is_immutable_structural_and_unhashable(self: Self) -> None:
         first = _connection("usb-1")
         second = AdbConnection.deserialize(first.serialize())
 
@@ -50,7 +51,7 @@ class TestAdbConnection:
         with pytest.raises(TypeError):
             hash(first)
 
-    def test_connection_json_timestamp_round_trip(self) -> None:
+    def test_connection_json_timestamp_round_trip(self: Self) -> None:
         at = datetime.datetime(2025, 6, 15, 10, 30)
         payload = _connection("usb-1", at=at).serialize(json_compatible=True)
 
@@ -59,15 +60,15 @@ class TestAdbConnection:
 
 
 class TestPhoneIdentity:
-    def test_tier_one_identity_is_hashable(self) -> None:
+    def test_tier_one_identity_is_hashable(self: Self) -> None:
         first = PhoneIdentity.from_stable_key("hw:v1:SERIAL-1")
         second = PhoneIdentity.from_stable_key("hw:v1:SERIAL-1")
 
         assert first is not None and first == second
         assert hash(first) == hash(second)
 
-    def test_tier_two_identity_is_rejected(self) -> None:
-        assert PhoneIdentity.from_stable_key("fp:v1:" + "a" * 64) is None
+    def test_tier_two_identity_is_rejected(self: Self) -> None:
+        assert PhoneIdentity.from_stable_key(f"fp:v1:{'a' * 64}") is None
         assert PhoneIdentity.provisional().is_provisional is True
 
 
@@ -83,7 +84,7 @@ class TestPhone:
         ],
     )
     def test_display_name_follows_metadata_precedence(
-        self,
+        self: Self,
         manufacturer: str,
         model: str,
         product: str,
@@ -100,21 +101,23 @@ class TestPhone:
 
         assert phone.name == expected
 
-    def test_display_name_uses_short_tail_for_opaque_endpoint(self) -> None:
+    def test_display_name_uses_short_tail_for_opaque_endpoint(self: Self) -> None:
         phone = Phone(_connection("opaque.network.identifier-12345678"))
 
         assert phone.name == "Android device (12345678)"
         phone.shell_device_name = " Field handset "
         assert phone.name == "Field handset"
 
-    def test_shell_name_precedes_manufacturer_and_model(self) -> None:
+    def test_shell_name_precedes_manufacturer_and_model(self: Self) -> None:
         phone = Phone(_connection("usb-1"), manufacturer="Google", model="Pixel")
 
         phone.shell_device_name = " Field handset "
 
         assert phone.name == "Field handset"
 
-    def test_constructor_prefers_tier_one_identity_without_fingerprint(self) -> None:
+    def test_constructor_prefers_tier_one_identity_without_fingerprint(
+        self: Self,
+    ) -> None:
         supplied = PhoneIdentity("saved-identity")
         provisional = Phone(
             _connection("usb-1"),
@@ -133,7 +136,7 @@ class TestPhone:
         assert identified.identity == PhoneIdentity("hw:v1:SERIAL-1")
 
     def test_blank_shell_enrichment_clears_name_but_preserves_known_serial(
-        self,
+        self: Self,
     ) -> None:
         phone = Phone(_connection("usb-1"), hardware_serial="SERIAL-1", model="Pixel")
         phone.shell_device_name = "Field handset"
@@ -152,7 +155,9 @@ class TestPhone:
         assert phone.shell_device_name == ""
         assert phone.name == "Pixel"
 
-    def test_pairing_preserves_known_metadata_and_newest_connection_time(self) -> None:
+    def test_pairing_preserves_known_metadata_and_newest_connection_time(
+        self: Self,
+    ) -> None:
         early = datetime.datetime(2025, 6, 15, 10, 30)
         late = datetime.datetime(2025, 6, 15, 10, 40)
         phone = Phone(_connection("usb-1", at=late), model="Pixel")
@@ -169,7 +174,7 @@ class TestPhone:
         assert phone.target_connection is not None
         assert phone.target_connection.id == "usb-1"
 
-    def test_pairing_prefers_nonblank_new_metadata(self) -> None:
+    def test_pairing_prefers_nonblank_new_metadata(self: Self) -> None:
         phone = Phone(
             _connection("usb-1"),
             hardware_serial="SERIAL-1",
@@ -195,7 +200,7 @@ class TestPhone:
         assert phone.android_api_level == 35
         assert phone.name == "Field phone"
 
-    def test_pairing_rejects_conflicting_tier_one_without_mutation(self) -> None:
+    def test_pairing_rejects_conflicting_tier_one_without_mutation(self: Self) -> None:
         phone = Phone(_connection("usb-1"), hardware_serial="SERIAL-1")
         paired = Phone(_connection("wifi-1", kind="wifi"), hardware_serial="SERIAL-2")
         original_descriptor = phone.descriptor
@@ -207,7 +212,9 @@ class TestPhone:
         assert phone.descriptor is original_descriptor
         assert phone.connections == original_connections
 
-    def test_deserialize_preserves_saved_identity_key_and_preference(self) -> None:
+    def test_deserialize_preserves_saved_identity_key_and_preference(
+        self: Self,
+    ) -> None:
         phone = Phone(_connection("usb-1"))
         phone.add_connection(_connection("wifi-1", state="offline", kind="wifi"))
         payload = phone.serialize(json_compatible=True)
@@ -222,25 +229,25 @@ class TestPhone:
         assert restored.target_connection is not None
         assert restored.target_connection.id == "usb-1"
 
-    def test_deserialize_rejects_non_dict_connection_entries(self) -> None:
+    def test_deserialize_rejects_non_dict_connection_entries(self: Self) -> None:
         payload: dict[str, object] = {"id": "phone-1", "connections": [42, "bad"]}
 
         with pytest.raises(ValueError, match="no valid ADB connections"):
             Phone.deserialize(payload)
 
-    def test_empty_connection_list_uses_legacy_flat_endpoint(self) -> None:
+    def test_empty_connection_list_uses_legacy_flat_endpoint(self: Self) -> None:
         restored = Phone.deserialize({"id": "usb-1", "connections": []})
 
         assert restored.identity.is_provisional
         assert [connection.id for connection in restored.connections] == ["usb-1"]
 
-    def test_legacy_payload_uses_tier_one_stable_identity(self) -> None:
+    def test_legacy_payload_uses_tier_one_stable_identity(self: Self) -> None:
         restored = Phone.deserialize({"id": "usb-1", "stable_key": "hw:v1:SERIAL-1"})
 
         assert restored.identity == PhoneIdentity("hw:v1:SERIAL-1")
         assert restored.stable_key == "hw:v1:SERIAL-1"
 
-    def test_phone_owns_connections_without_endpoint_forwarding(self) -> None:
+    def test_phone_owns_connections_without_endpoint_forwarding(self: Self) -> None:
         phone = Phone(_connection("usb-1"), model="Pixel")
 
         assert phone.connections[0].id == "usb-1"
@@ -249,7 +256,7 @@ class TestPhone:
         assert not hasattr(phone, "ip")
         assert not hasattr(phone, "last_connection")
 
-    def test_phone_prefers_sticky_connection_then_usb_fallback(self) -> None:
+    def test_phone_prefers_sticky_connection_then_usb_fallback(self: Self) -> None:
         phone = Phone(_connection("usb-1"))
         phone.add_connection(_connection("wifi-1", kind="wifi"))
         phone.select_connection("wifi-1")
@@ -264,14 +271,14 @@ class TestPhone:
         assert phone.target_connection is not None
         assert phone.target_connection.id == "usb-1"
 
-    def test_phone_has_no_target_when_every_connection_is_inactive(self) -> None:
+    def test_phone_has_no_target_when_every_connection_is_inactive(self: Self) -> None:
         phone = Phone(_connection("usb-1", state="offline"))
 
         assert phone.target_connection is None
         with pytest.raises(ValueError, match="not active"):
             phone.select_connection("usb-1")
 
-    def test_tier_one_enrichment_promotes_provisional_identity(self) -> None:
+    def test_tier_one_enrichment_promotes_provisional_identity(self: Self) -> None:
         phone = Phone(_connection("usb-1"))
         assert phone.identity.is_provisional
 
@@ -288,7 +295,7 @@ class TestPhone:
         assert phone.stable_key == "hw:v1:SERIAL-1"
         assert phone.name == "Field phone"
 
-    def test_apply_discovery_preserves_inactive_connection_recency(self) -> None:
+    def test_apply_discovery_preserves_inactive_connection_recency(self: Self) -> None:
         at = datetime.datetime(2025, 6, 15, 10, 30)
         phone = Phone(_connection("usb-1", at=at))
         discovered = Phone(
@@ -301,7 +308,7 @@ class TestPhone:
         assert phone.connections[0].state == "offline"
         assert phone.connections[0].last_connection == at
 
-    def test_apply_discovery_reports_effective_noop(self) -> None:
+    def test_apply_discovery_reports_effective_noop(self: Self) -> None:
         at = datetime.datetime(2025, 6, 15, 10, 30)
         phone = Phone(_connection("usb-1", at=at), model="Pixel")
         discovered = Phone(
@@ -314,7 +321,7 @@ class TestPhone:
 
         assert changed is False
 
-    def test_nested_serialization_round_trip(self) -> None:
+    def test_nested_serialization_round_trip(self: Self) -> None:
         phone = Phone(
             _connection("usb-1"),
             hardware_serial="SERIAL-1",
@@ -330,7 +337,7 @@ class TestPhone:
         assert restored.identity == phone.identity
         assert restored.connections == phone.connections
 
-    def test_legacy_flat_payload_becomes_one_connection(self) -> None:
+    def test_legacy_flat_payload_becomes_one_connection(self: Self) -> None:
         restored = Phone.deserialize(
             {
                 "id": "legacy-endpoint",
@@ -347,7 +354,7 @@ class TestPhone:
             2025, 6, 15, 10, 30
         )
 
-    def test_phone_and_descriptor_are_unhashable(self) -> None:
+    def test_phone_and_descriptor_are_unhashable(self: Self) -> None:
         phone = Phone(_connection("usb-1"))
         descriptor = PhoneDescriptor(name="Pixel")
 
@@ -360,7 +367,7 @@ class TestPhone:
 
 
 class TestPhoneRepository:
-    def test_indexes_physical_identity_and_connections(self) -> None:
+    def test_indexes_physical_identity_and_connections(self: Self) -> None:
         phone = Phone(_connection("usb-1"), hardware_serial="SERIAL-1")
         phone.add_connection(_connection("wifi-1", kind="wifi"))
         repository = PhoneRepository()
@@ -371,7 +378,7 @@ class TestPhoneRepository:
         assert repository.get_by_connection_id("usb-1") is phone
         assert repository.get_by_connection_id("wifi-1") is phone
 
-    def test_reindex_preserves_working_instance(self) -> None:
+    def test_reindex_preserves_working_instance(self: Self) -> None:
         phone = Phone(_connection("usb-1"))
         repository = PhoneRepository()
         repository.add(phone)
@@ -388,7 +395,7 @@ class TestPhoneRepository:
         assert repository.get("hw:v1:SERIAL-1") is phone
         assert repository.working_device is phone
 
-    def test_selection_and_removal_require_exact_instance(self) -> None:
+    def test_selection_and_removal_require_exact_instance(self: Self) -> None:
         identity = PhoneIdentity("hw:v1:SERIAL-1")
         stored = Phone(_connection("usb-1"), identity=identity)
         clone = Phone(_connection("usb-2"), identity=identity)

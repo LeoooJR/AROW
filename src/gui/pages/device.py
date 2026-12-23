@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
@@ -33,7 +33,7 @@ class DevicePage(QFrame):
         header: HorizontalLayoutWrapper
         body: HorizontalLayoutWrapper
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Create the pairing page shell."""
         super().__init__(parent)
 
@@ -91,11 +91,12 @@ class DevicePage(QFrame):
         self.ui = DevicePage.UI(title=title, header=header, body=body)
         self._finalize_ui_hooks()
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh page icons for ``theme``."""
         self.ui.title.apply_theme_icons(theme)
 
-    def _finalize_ui_hooks(self) -> None:
+    def _finalize_ui_hooks(self: Self) -> None:
+        """Let the device page body occupy remaining space within the route."""
         self.ui.body.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )

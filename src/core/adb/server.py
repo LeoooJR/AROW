@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+from typing import Self
 
 from core.adb.binary import AdbBinary
 from core.adb.command import (
@@ -31,7 +32,7 @@ from logger import logger
 class AdbServer:
     """Side-effect-free ADB daemon facade with explicit lifecycle operations."""
 
-    def __init__(self, binary: AdbBinary) -> None:
+    def __init__(self: Self, binary: AdbBinary) -> None:
         """Initialize the server facade for an ADB binary.
 
         Args:
@@ -44,76 +45,76 @@ class AdbServer:
         self._network_available: bool = False
 
     @property
-    def binary(self) -> AdbBinary:
+    def binary(self: Self) -> AdbBinary:
         """Return the ADB binary used by this server."""
         return self._executor.binary
 
-    def _create_executor(self, binary: AdbBinary) -> AdbCommandExecutor:
+    def _create_executor(self: Self, binary: AdbBinary) -> AdbCommandExecutor:
         """Create the command executor owned by this server."""
         return AdbCommandExecutor(binary)
 
     @property
-    def history(self) -> AdbCommandHistory:
+    def history(self: Self) -> AdbCommandHistory:
         """Get the history of the adb server."""
         return self._history_manager.history
 
     @history.setter
     def history(
-        self,
+        self: Self,
         history: AdbCommandHistoryEntries,
     ) -> None:
         """Set the history of the adb server."""
         self._history_manager.replace(history)
 
     @history.deleter
-    def history(self) -> None:
+    def history(self: Self) -> None:
         """Delete the history of the adb server."""
         self._history_manager.clear()
 
     def add_to_history(
-        self, command: AdbCommandSpec[object], result: AdbCommandResult
+        self: Self, command: AdbCommandSpec[object], result: AdbCommandResult
     ) -> None:
         """Add to the history of the adb server."""
         self._history_manager.add(command, result)
 
-    def remove_from_history(self, command: AdbCommandSpec[object]) -> None:
+    def remove_from_history(self: Self, command: AdbCommandSpec[object]) -> None:
         """Remove from the history of the adb server."""
         self._history_manager.remove(command)
 
-    def get_last_command_time(self) -> datetime.datetime:
+    def get_last_command_time(self: Self) -> datetime.datetime:
         """Get the time of the last command."""
         return self._history_manager.latest_time()
 
     def get_last_from_history(
-        self,
+        self: Self,
     ) -> tuple[AdbCommandSpec[object], AdbCommandResult]:
         """Get the last command and result."""
         return self._history_manager.latest_entry()
 
-    def get_last_command(self) -> AdbCommandSpec[object]:
+    def get_last_command(self: Self) -> AdbCommandSpec[object]:
         """Get the last command."""
         return self._history_manager.latest_command()
 
-    def get_last_command_result(self) -> AdbCommandResult:
+    def get_last_command_result(self: Self) -> AdbCommandResult:
         """Get the last command result."""
         return self._history_manager.latest_result()
 
     @property
-    def paired_devices(self) -> PhoneRepository:
+    def paired_devices(self: Self) -> PhoneRepository:
         """Get the paired devices."""
         return self._paired_devices
 
     @paired_devices.setter
-    def paired_devices(self, paired_devices: PhoneRepository) -> None:
+    def paired_devices(self: Self, paired_devices: PhoneRepository) -> None:
         """Set the paired devices."""
         self._paired_devices = paired_devices
 
     @paired_devices.deleter
-    def paired_devices(self) -> None:
+    def paired_devices(self: Self) -> None:
         """Delete the paired devices."""
         self._paired_devices.clear()
 
-    def set_working_device(self, device: Phone) -> None:
+    def set_working_device(self: Self, device: Phone) -> None:
         """Set the working device."""
         try:
             self._paired_devices.working_device = device
@@ -125,39 +126,39 @@ class AdbServer:
             )
             raise e
 
-    def get_working_device(self) -> Phone | None:
+    def get_working_device(self: Self) -> Phone | None:
         """Get the working device."""
         return self._paired_devices.working_device
 
-    def clear_working_device(self) -> None:
+    def clear_working_device(self: Self) -> None:
         """Clear the working device."""
         self._paired_devices.working_device = None
 
     @property
-    def mdns_available(self) -> bool:
+    def mdns_available(self: Self) -> bool:
         """Get whether ADB reports mDNS discovery as available."""
         return self._mdns_available
 
     @property
-    def network_available(self) -> bool:
+    def network_available(self: Self) -> bool:
         """Get whether the host has a usable non-loopback IPv4 route."""
         return self._network_available
 
-    def start(self) -> None:
+    def start(self: Self) -> None:
         """Start the ADB daemon without performing discovery or capability probes."""
         command = AdbCommands.START_SERVER
         result = self._execute(command.invoke())
         if result.status != AdbCommandResultStatus.SUCCESS:
             raise AdbServerException(f"Failed to start adb server: {result}")
 
-    def stop(self) -> None:
+    def stop(self: Self) -> None:
         """Stop the adb server."""
         command = AdbCommands.KILL_SERVER
         result = self._execute(command.invoke())
         if result.status != AdbCommandResultStatus.SUCCESS:
             raise AdbServerException(f"Failed to stop adb server: {result}")
 
-    def restart(self) -> None:
+    def restart(self: Self) -> None:
         """Restart the adb server."""
         try:
             self.stop()
@@ -167,7 +168,7 @@ class AdbServer:
 
     @classmethod
     def get_binary_version(
-        cls,
+        cls: type[Self],
         binary: AdbBinary,
     ) -> AdbBinary:
         """
@@ -194,7 +195,7 @@ class AdbServer:
             )
         return parsed
 
-    def refresh_mdns_availability(self) -> bool:
+    def refresh_mdns_availability(self: Self) -> bool:
         """
         Refresh and return whether ADB mDNS discovery is available.
 
@@ -216,8 +217,8 @@ class AdbServer:
                 "ADB mDNS availability check returned a non-success result",
                 status=result.status.name,
                 return_code=result.return_code,
-                stdout=_log_safe_output_preview(result.output, command),
-                stderr=_log_safe_output_preview(result.error, command),
+                stdout=_log_safe_output_preview(result.output, command=command),
+                stderr=_log_safe_output_preview(result.error, command=command),
             )
             self._mdns_available = False
             return self._mdns_available
@@ -225,7 +226,7 @@ class AdbServer:
         logger.debug("ADB mDNS availability refreshed", available=self._mdns_available)
         return self._mdns_available
 
-    def refresh_network_availability(self) -> bool:
+    def refresh_network_availability(self: Self) -> bool:
         """Refresh and return whether the host has a usable IPv4 network route."""
         _ip, self._network_available = resolve_network_identity()
         logger.debug(
@@ -234,7 +235,7 @@ class AdbServer:
         )
         return self._network_available
 
-    def is_server_running(self) -> bool:
+    def is_server_running(self: Self) -> bool:
         """
         Return the last known server lifecycle state without issuing a new ADB command.
 
@@ -250,7 +251,7 @@ class AdbServer:
         logger.warning("ADB server state is unknown because lifecycle history is empty")
         return False
 
-    def list_connections(self) -> list[AdbListedConnection]:
+    def list_connections(self: Self) -> list[AdbListedConnection]:
         """List current ADB endpoints without constructing physical phones.
 
         Returns:
@@ -262,12 +263,14 @@ class AdbServer:
         command = AdbCommands.LIST_CONNECTIONS
         try:
             result = self._execute(command.invoke())
-            raise_server_for_result(command, result)
+            raise_server_for_result(command, result=result)
         except AdbServerException as e:
             raise AdbClientException(f"Failed to get known devices: {e}") from e
         return command.parse(result.output or "")
 
-    def _execute(self, invocation: AdbCommandInvocation[object]) -> AdbCommandResult:
+    def _execute(
+        self: Self, invocation: AdbCommandInvocation[object]
+    ) -> AdbCommandResult:
         """
         Execute a command with Tenacity-backed retries on transient subprocess failures.
         """

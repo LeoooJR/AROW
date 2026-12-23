@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.location import MilestoneTargetBlock
 from gui.tests.screenshot_helpers import capture_styled_widget_screenshot
@@ -11,11 +14,13 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.mark.screenshot
-def test_milestone_target_block_placeholder_screenshot(qtbot, tmp_path) -> None:
+def test_milestone_target_block_placeholder_screenshot(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
     block = MilestoneTargetBlock()
     capture_styled_widget_screenshot(
         qtbot,
-        block,
+        widget=block,
         tmp_path=tmp_path,
         filename="milestone_target_block_placeholder.png",
         width=460,
@@ -24,7 +29,7 @@ def test_milestone_target_block_placeholder_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_milestone_target_block_filled_screenshot(qtbot, tmp_path) -> None:
+def test_milestone_target_block_filled_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     block = MilestoneTargetBlock()
     block.set_target_values(
         line="Ligne 830000",
@@ -38,7 +43,7 @@ def test_milestone_target_block_filled_screenshot(qtbot, tmp_path) -> None:
     )
     capture_styled_widget_screenshot(
         qtbot,
-        block,
+        widget=block,
         tmp_path=tmp_path,
         filename="milestone_target_block_filled.png",
         width=460,

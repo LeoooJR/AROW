@@ -5,7 +5,7 @@ Core signal bus protocol and in-memory dispatch implementation.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Generic, Protocol, TypeVar
+from typing import Any, Generic, Protocol, Self, TypeVar
 
 from core.signals import (
     CORE_SIGNAL_DEPENDENCIES,
@@ -22,7 +22,7 @@ PayloadT = TypeVar("PayloadT", contravariant=True)
 class SignalHandler(Protocol[PayloadT]):
     """Contract for callback functions handling a given payload type."""
 
-    def __call__(self, payload: PayloadT) -> None:
+    def __call__(self: Self, payload: PayloadT) -> None:
         """Handle one payload emitted for a signal."""
         ...
 
@@ -33,7 +33,7 @@ class CoreSignalSubscription:
     __slots__ = ("_active", "_bus", "_handler", "_signal")
 
     def __init__(
-        self,
+        self: Self,
         bus: CoreSignalBus,
         signal: CoreSignal[Any],
         handler: SignalHandler[Any],
@@ -50,7 +50,7 @@ class CoreSignalSubscription:
         self._handler = handler
         self._active = True
 
-    def unsubscribe(self) -> None:
+    def unsubscribe(self: Self) -> None:
         """Remove the subscription once; later calls are no-ops."""
         if not self._active:
             return
@@ -67,7 +67,7 @@ class CoreSignalBus(ABC):
 
     @abstractmethod
     def subscribe(
-        self,
+        self: Self,
         signal: CoreSignal[PayloadT],
         handler: SignalHandler[PayloadT],
     ) -> CoreSignalSubscription:
@@ -76,7 +76,7 @@ class CoreSignalBus(ABC):
 
     @abstractmethod
     def unsubscribe(
-        self,
+        self: Self,
         signal: CoreSignal[PayloadT],
         handler: SignalHandler[PayloadT],
     ) -> None:
@@ -85,7 +85,7 @@ class CoreSignalBus(ABC):
 
     @abstractmethod
     def emit(
-        self,
+        self: Self,
         signal: CoreSignal[PayloadT],
         payload: PayloadT,
     ) -> None:
@@ -104,7 +104,7 @@ class InMemoryCoreSignalBus(CoreSignalBus):
       iterating over a shallow snapshot.
     """
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         """Initialize empty subscriber and emission registries."""
         self._subscribers: dict[CoreSignal[Any], list[SignalHandler[Any]]] = {}
         self._emissions: list[CoreSignalEmission] = []
@@ -112,17 +112,22 @@ class InMemoryCoreSignalBus(CoreSignalBus):
         self._emitted_scoped: set[tuple[CoreSignal[Any], str]] = set()
 
     @property
-    def history(self) -> tuple[CoreSignalEmission, ...]:
+    def history(self: Self) -> tuple[CoreSignalEmission, ...]:
         """Return all recorded emissions in dispatch order."""
         return tuple(self._emissions)
 
-    def has_emitted(self, signal: CoreSignal[Any], *, scope: str | None = None) -> bool:
+    def has_emitted(
+        self: Self, signal: CoreSignal[Any], *, scope: str | None = None
+    ) -> bool:
         """Return whether *signal* was emitted, optionally for one scoped entity."""
         if scope is None:
             return signal in self._emitted_global
         return (signal, scope) in self._emitted_scoped
 
-    def _validate_payload_type(self, signal: CoreSignal[Any], payload: object) -> None:
+    def _validate_payload_type(
+        self: Self, signal: CoreSignal[Any], payload: object
+    ) -> None:
+        """Reject mismatched payloads before dispatch can reach typed subscribers."""
         expected_type = signal.payload_type
         if not isinstance(payload, expected_type):
             raise TypeError(
@@ -130,40 +135,33 @@ class InMemoryCoreSignalBus(CoreSignalBus):
                 f"{signal!s}, got {type(payload).__name__}"
             )
 
-    def _enforce_dependencies(self, signal: CoreSignal[Any], payload: object) -> None:
+    def _enforce_dependencies(
+        self: Self, signal: CoreSignal[Any], payload: object
+    ) -> None:
+        """Keep later outcomes from overtaking prerequisite events for the same owner."""
         rules = CORE_SIGNAL_DEPENDENCIES.get(signal, ())
         for rule in rules:
             if rule.match_scope_from is None:
-                if any(
-                    required_signal in self._emitted_global
-                    for required_signal in rule.any_of
+                if not any(
+                    prerequisite in self._emitted_global for prerequisite in rule.any_of
                 ):
-                    continue
-                raise CoreSignalDependencyError(
-                    signal=signal,
-                    missing=rule.any_of,
-                )
+                    raise CoreSignalDependencyError(signal=signal, missing=rule.any_of)
+            else:
+                scope_value = getattr(payload, rule.match_scope_from, None)
+                if scope_value is None:
+                    raise CoreSignalDependencyError(signal=signal, missing=rule.any_of)
+                scope_key = str(scope_value)
+                if not any(
+                    (prerequisite, scope_key) in self._emitted_scoped
+                    for prerequisite in rule.any_of
+                ):
+                    raise CoreSignalDependencyError(
+                        signal=signal, missing=rule.any_of, scope=scope_key
+                    )
 
-            scope_value = getattr(payload, rule.match_scope_from, None)
-            if scope_value is None:
-                raise CoreSignalDependencyError(
-                    signal=signal,
-                    missing=rule.any_of,
-                )
-            scope_key = str(scope_value)
-            if any(
-                (required_signal, scope_key) in self._emitted_scoped
-                for required_signal in rule.any_of
-            ):
-                continue
-            raise CoreSignalDependencyError(
-                signal=signal,
-                missing=rule.any_of,
-                scope=scope_key,
-            )
-
-    def _record_emission(self, signal: CoreSignal[Any], payload: object) -> None:
-        scope = extract_core_signal_scope(signal, payload)
+    def _record_emission(self: Self, signal: CoreSignal[Any], payload: object) -> None:
+        """Make a successfully emitted event available to later dependency checks."""
+        scope = extract_core_signal_scope(signal, payload=payload)
         self._emissions.append(
             CoreSignalEmission(signal=signal, payload=payload, scope=scope)
         )
@@ -172,7 +170,7 @@ class InMemoryCoreSignalBus(CoreSignalBus):
             self._emitted_scoped.add((signal, scope))
 
     def subscribe(
-        self,
+        self: Self,
         signal: CoreSignal[PayloadT],
         handler: SignalHandler[PayloadT],
     ) -> CoreSignalSubscription:
@@ -197,7 +195,7 @@ class InMemoryCoreSignalBus(CoreSignalBus):
         return CoreSignalSubscription(self, signal, handler)
 
     def unsubscribe(
-        self,
+        self: Self,
         signal: CoreSignal[PayloadT],
         handler: SignalHandler[PayloadT],
     ) -> None:
@@ -222,7 +220,7 @@ class InMemoryCoreSignalBus(CoreSignalBus):
         )
 
     def emit(
-        self,
+        self: Self,
         signal: CoreSignal[PayloadT],
         payload: PayloadT,
     ) -> None:

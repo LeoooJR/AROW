@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon, QPixmap
@@ -42,13 +42,14 @@ class WarningDialog(QMessageBox, Component):
         pass
 
     def __init__(
-        self,
-        parent: QWidget = None,
+        self: Self,
+        parent: QWidget | None = None,
+        *,
+        title: str,
+        text: str,
         icon: GenericIcons | None = None,
-        title=str,
-        text=str,
-        detailed_text=str,
-    ):
+        detailed_text: str = "",
+    ) -> None:
         """Show a warning message with Yes/Cancel actions.
 
         Args:
@@ -87,20 +88,13 @@ class WarningDialog(QMessageBox, Component):
                 label.setProperty("messagebox-detailed-text", True)
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the custom warning icon for the active theme."""
         if self._icon is not None:
             self.setIconPixmap(
-                _message_dialog_icon_pixmap(icon_qt_path_for_theme(theme, self._icon))
+                _message_dialog_icon_pixmap(
+                    icon_qt_path_for_theme(theme, member=self._icon)
+                )
             )
 
 
@@ -125,13 +119,14 @@ class QuestionDialog(QMessageBox, Component):
         pass
 
     def __init__(
-        self,
-        parent: QWidget = None,
+        self: Self,
+        parent: QWidget | None = None,
+        *,
+        title: str,
+        text: str,
         icon: GenericIcons | None = None,
-        title=str,
-        text=str,
-        detailed_text=str,
-    ):
+        detailed_text: str = "",
+    ) -> None:
         """Show a question message with Yes/Cancel actions.
 
         Args:
@@ -170,18 +165,11 @@ class QuestionDialog(QMessageBox, Component):
                 label.setProperty("messagebox-detailed-text", True)
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the custom question icon for the active theme."""
         if self._icon is not None:
             self.setIconPixmap(
-                _message_dialog_icon_pixmap(icon_qt_path_for_theme(theme, self._icon))
+                _message_dialog_icon_pixmap(
+                    icon_qt_path_for_theme(theme, member=self._icon)
+                )
             )

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -36,7 +36,7 @@ class DeviceSelectionPanel(CollapsiblePanel):
         body: VerticalLayoutWrapper
         device_selection_block: DeviceSelectionBlock
 
-    def __init__(self, parent: QWidget = None):
+    def __init__(self: Self, parent: QWidget = None) -> None:
         """Build the device list panel with toolbar and state summary.
 
         Args:
@@ -60,7 +60,7 @@ class DeviceSelectionPanel(CollapsiblePanel):
             device_selection_block=self._device_selection_block,
         )
 
-    def _build_body(self) -> VerticalLayoutWrapper:
+    def _build_body(self: Self) -> VerticalLayoutWrapper:
         """Build the device-selection body block."""
         self._device_selection_block = DeviceSelectionBlock(self)
         body = VerticalLayoutWrapper(
@@ -72,11 +72,11 @@ class DeviceSelectionPanel(CollapsiblePanel):
         body.get_layout().setStretchFactor(self._device_selection_block, 1)
         return body
 
-    def _set_body_alignment(self) -> None:
+    def _set_body_alignment(self: Self) -> None:
         """Device selection body has no extra panel-owned alignment."""
         pass
 
-    def _set_body_size_policy(self) -> None:
+    def _set_body_size_policy(self: Self) -> None:
         """Centralize size policies for panel-owned widgets."""
         self.body.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
@@ -85,10 +85,10 @@ class DeviceSelectionPanel(CollapsiblePanel):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
 
-    def _connect_body_signals(self) -> None:
+    def _connect_body_signals(self: Self) -> None:
         """Device selection panel body has no extra signals."""
         pass
 
-    def _apply_body_theme_icons(self, theme: Theme) -> None:
+    def _apply_body_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh device-selection block icons for ``theme``."""
         self._device_selection_block.apply_theme_icons(theme)

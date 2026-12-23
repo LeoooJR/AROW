@@ -4,7 +4,7 @@ Simulation state and lifecycle (active device, locations, start/stop/resume/paus
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from PySide6.QtCore import Slot
 
@@ -28,11 +28,11 @@ if TYPE_CHECKING:
 class SimulationSubController(AppSubController):
     """Subcontroller for the current simulation model state (no own AsyncRunner)."""
 
-    def __init__(self, app: AppController) -> None:
+    def __init__(self: Self, app: AppController) -> None:
         """Initialize simulation orchestration for an application controller."""
         super().__init__(app)
 
-    def connect_view_signals(self) -> None:
+    def connect_view_signals(self: Self) -> None:
         """Connect device-selection view signals to simulation lifecycle slots."""
         signals.DEVICE.DeviceSelectionConfirmed.connect(
             self._on_device_selection_confirmed
@@ -41,7 +41,7 @@ class SimulationSubController(AppSubController):
             self._on_remove_device_requested
         )  # Ensuring no simulation is running before device is removed by adb subcontroller
 
-    def connect_model_signals(self) -> None:
+    def connect_model_signals(self: Self) -> None:
         """Subscribe to simulation lifecycle events from the core signal bus."""
         self.model_entrypoint.signal_bus.subscribe(
             CoreSignals.ACTIVE_DEVICE_UNAVAILABLE,
@@ -68,20 +68,20 @@ class SimulationSubController(AppSubController):
             self._on_simulation_delete_skipped,
         )
 
-    def persist_simulation_repository(self) -> None:
+    def persist_simulation_repository(self: Self) -> None:
         """Persist simulation metadata and the repository index at shutdown."""
         self.model_entrypoint.persist_simulations()
 
-    def is_simulation_active(self, id: str) -> bool:
+    def is_simulation_active(self: Self, id: str) -> bool:
         """Check if the simulation is active."""
         return self.model_entrypoint.is_simulation_active(id)
 
-    def run(self, id: str) -> None:
+    def run(self: Self, id: str) -> None:
         """Run the simulation by setting it active."""
         if self.is_simulation_active(id):
             return
         try:
-            self.model_entrypoint.set_simulation_active(id, True)
+            self.model_entrypoint.set_simulation_active(id, active=True)
             # self.view.forward_simulation_started() # TODO: Implement this
         except ValueError as e:
             logger.error(
@@ -91,12 +91,12 @@ class SimulationSubController(AppSubController):
             )
             return
 
-    def stop(self, id: str) -> None:
+    def stop(self: Self, id: str) -> None:
         """Stop the simulation by setting it inactive."""
         if not self.is_simulation_active(id):
             return
         try:
-            self.model_entrypoint.set_simulation_active(id, False)
+            self.model_entrypoint.set_simulation_active(id, active=False)
             # self.view.forward_simulation_stopped() # TODO: Implement this
         except ValueError as e:
             logger.error(
@@ -106,12 +106,12 @@ class SimulationSubController(AppSubController):
             )
             return
 
-    def pause(self, id: str) -> None:
+    def pause(self: Self, id: str) -> None:
         """Pause the simulation by setting it inactive."""
         if not self.is_simulation_active(id):
             return
         try:
-            self.model_entrypoint.set_simulation_active(id, False)
+            self.model_entrypoint.set_simulation_active(id, active=False)
             # self.view.forward_simulation_paused() # TODO: Implement this
         except ValueError as e:
             logger.error(
@@ -121,12 +121,12 @@ class SimulationSubController(AppSubController):
             )
             return
 
-    def resume(self, id: str) -> None:
+    def resume(self: Self, id: str) -> None:
         """Resume the simulation by setting it active."""
         if self.is_simulation_active(id):
             return
         try:
-            self.model_entrypoint.set_simulation_active(id, True)
+            self.model_entrypoint.set_simulation_active(id, active=True)
             # self.view.forward_simulation_resumed() # TODO: Implement this
         except ValueError as e:
             logger.error(
@@ -137,7 +137,9 @@ class SimulationSubController(AppSubController):
             return
 
     @Slot(str, str)
-    def _on_device_selection_confirmed(self, device_id: str, device_name: str) -> None:
+    def _on_device_selection_confirmed(
+        self: Self, device_id: str, device_name: str
+    ) -> None:
         """In-memory selection of the active device (UI thread)."""
         logger.debug(
             "Simulation creation requested for selected device",
@@ -147,7 +149,7 @@ class SimulationSubController(AppSubController):
         self.model_entrypoint.create_simulation(device_id=device_id)
 
     @Slot(str)
-    def _on_remove_device_requested(self, device_id: str) -> None:
+    def _on_remove_device_requested(self: Self, device_id: str) -> None:
         """Handle the remove device requested event."""
         logger.debug(
             "Simulation deletion requested for device",
@@ -155,7 +157,7 @@ class SimulationSubController(AppSubController):
         )
         self.model_entrypoint.delete_simulation_for_device(device_id)
 
-    def _on_simulation_created(self, payload: SimulationCreatedPayload) -> None:
+    def _on_simulation_created(self: Self, payload: SimulationCreatedPayload) -> None:
         """Handle the simulation created event."""
         if not payload.device_id:
             logger.error(
@@ -170,7 +172,7 @@ class SimulationSubController(AppSubController):
         )
 
     def _on_simulation_creation_failed(
-        self, payload: SimulationCreationFailedPayload
+        self: Self, payload: SimulationCreationFailedPayload
     ) -> None:
         """Forward simulation creation failure to the device selection UI."""
         self.view.forward_device_selection_failed(
@@ -178,7 +180,7 @@ class SimulationSubController(AppSubController):
             payload.device_name,
         )
 
-    def _on_simulation_deleted(self, payload: SimulationDeletedPayload) -> None:
+    def _on_simulation_deleted(self: Self, payload: SimulationDeletedPayload) -> None:
         """Forward active-device removal success when the payload carries device context."""
         if payload.device_id is None:
             logger.warning(
@@ -189,12 +191,13 @@ class SimulationSubController(AppSubController):
         self.view.forward_remove_active_device_succeeded(payload.device_id)
 
     def _on_active_device_unavailable(
-        self, payload: ActiveDeviceUnavailablePayload
+        self: Self, payload: ActiveDeviceUnavailablePayload
     ) -> None:
+        """Clear visible selection after the paired repository loses the active phone."""
         self.view.forward_active_device_cleared(payload.device_id)
 
     def _on_simulation_delete_skipped(
-        self, payload: SimulationDeleteSkippedPayload
+        self: Self, payload: SimulationDeleteSkippedPayload
     ) -> None:
         """Keep remove-device requests quiet when no active simulation exists."""
         logger.debug(
@@ -203,7 +206,7 @@ class SimulationSubController(AppSubController):
             reason=payload.reason,
         )
 
-    def _on_simulation_restored(self, payload: SimulationRestoredPayload) -> None:
+    def _on_simulation_restored(self: Self, payload: SimulationRestoredPayload) -> None:
         """Handle the simulation restored event."""
         if not payload.device_id:
             logger.error(

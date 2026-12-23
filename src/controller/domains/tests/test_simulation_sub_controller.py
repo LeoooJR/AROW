@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -26,7 +26,7 @@ from core.tests.signal_test_helpers import seed_adb_startup_for_entrypoint
 
 
 class _AppProbe:
-    def __init__(self, model_entrypoint: ModelEntrypoint) -> None:
+    def __init__(self: Self, model_entrypoint: ModelEntrypoint) -> None:
         self.model_entrypoint = model_entrypoint
         self.view = MagicMock()
 
@@ -166,7 +166,7 @@ def test_on_simulation_created_forwards_success_with_simulation_id(
         tmp_path, device=make_phone(id="device-1", state="device", model="Pixel")
     )
     subcontroller = _make_subcontroller(model_entrypoint)
-    simulation_id = _create_simulation_id(model_entrypoint, "device-1")
+    simulation_id = _create_simulation_id(model_entrypoint, device_id="device-1")
     simulation = model_entrypoint.get_simulation(simulation_id)
     assert simulation is not None
     assert simulation.device is not None
@@ -199,7 +199,7 @@ def test_remove_device_requested_deletes_simulation_and_forwards_success(
     model_entrypoint = _make_model(
         tmp_path, device=make_phone(id="device-1", state="device", model="Pixel")
     )
-    simulation_id = _create_simulation_id(model_entrypoint, "device-1")
+    simulation_id = _create_simulation_id(model_entrypoint, device_id="device-1")
     subcontroller = _make_subcontroller(model_entrypoint)
     subcontroller.connect_model_signals()
 
@@ -229,7 +229,7 @@ def test_disappearing_selected_phone_clears_workspace_without_deleting_save(
 ) -> None:
     phone = make_phone(id="device-1", state="device")
     model = _make_model(tmp_path, device=phone)
-    simulation_id = _create_simulation_id(model, phone.id)
+    simulation_id = _create_simulation_id(model, device_id=phone.id)
     subcontroller = _make_subcontroller(model)
     subcontroller.connect_model_signals()
 
@@ -284,7 +284,7 @@ def test_run_stop_pause_and_resume_update_simulation_active_state(
     model_entrypoint = _make_model(
         tmp_path, device=make_phone(id="device-1", state="device", model="Pixel")
     )
-    simulation_id = _create_simulation_id(model_entrypoint, "device-1")
+    simulation_id = _create_simulation_id(model_entrypoint, device_id="device-1")
     subcontroller = _make_subcontroller(model_entrypoint)
 
     subcontroller.run(simulation_id)

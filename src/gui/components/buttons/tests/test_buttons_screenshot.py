@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from pytestqt.qtbot import QtBot
 
 from gui.components.buttons import Button, ToolButton, WalkthroughButton
 from gui.constants.icons import GenericIcons, OperatingSystemIcons
@@ -12,11 +15,11 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.mark.screenshot
-def test_button_play_icon_screenshot(qtbot, tmp_path) -> None:
+def test_button_play_icon_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     button = Button(None, "Run", icon=GenericIcons.PLAY)
     capture_styled_widget_screenshot(
         qtbot,
-        button,
+        widget=button,
         tmp_path=tmp_path,
         filename="button_play.png",
         width=220,
@@ -25,11 +28,11 @@ def test_button_play_icon_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_tool_button_plus_icon_screenshot(qtbot, tmp_path) -> None:
+def test_tool_button_plus_icon_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     button = ToolButton(None, icon=GenericIcons.PLUS, tooltip="Add")
     capture_styled_widget_screenshot(
         qtbot,
-        button,
+        widget=button,
         tmp_path=tmp_path,
         filename="tool_button_plus.png",
         width=120,
@@ -38,7 +41,9 @@ def test_tool_button_plus_icon_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_walkthrough_button_android_hand_screenshot(qtbot, tmp_path) -> None:
+def test_walkthrough_button_android_hand_screenshot(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
     button = WalkthroughButton(
         None,
         "Connect over USB",
@@ -47,7 +52,7 @@ def test_walkthrough_button_android_hand_screenshot(qtbot, tmp_path) -> None:
     )
     capture_styled_widget_screenshot(
         qtbot,
-        button,
+        widget=button,
         tmp_path=tmp_path,
         filename="walkthrough_button_android_hand.png",
         width=520,

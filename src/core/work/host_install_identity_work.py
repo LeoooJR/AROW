@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 
 from core.devices.computer import compute_computer_stable_key
 from core.entrypoint_protocol import CoreSignalEmitter, HostIdentityEntrypoint
@@ -54,7 +54,7 @@ def _load_or_create_install_token(path: Path) -> str:
     new_token = str(uuid.uuid4())
     try:
         with open(path, "x", encoding="utf-8") as fh:
-            fh.write(new_token + "\n")
+            fh.write(f"{new_token}\n")
     except FileExistsError:
         token = _read_existing_normalized(path)
         if token:
@@ -69,7 +69,7 @@ def _load_or_create_install_token(path: Path) -> str:
 class HostInstallIdentityError(CoreException):
     """Host install identity work failed."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self: Self, reason: str) -> None:
         """Initialize a host-install identity failure with its reason."""
         self.reason = reason
         super().__init__(reason)
@@ -87,7 +87,7 @@ class HostInstallIdentityWork(CoreRuntimeWork[HostInstallIdentityOutcome]):
     Persist / load install token on a worker; apply stable_key and emit on the main thread.
     """
 
-    def __init__(self, *, install_identity_file: Path) -> None:
+    def __init__(self: Self, *, install_identity_file: Path) -> None:
         """Initialize work for an install-identity file.
 
         Args:
@@ -96,7 +96,7 @@ class HostInstallIdentityWork(CoreRuntimeWork[HostInstallIdentityOutcome]):
         self._install_identity_file = install_identity_file
 
     @preflight()
-    def run(self) -> HostInstallIdentityOutcome:
+    def run(self: Self) -> HostInstallIdentityOutcome:
         """
         Load or atomically create the persisted host install UUID
         (AsyncRunner worker thread).

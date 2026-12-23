@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
@@ -39,13 +40,14 @@ class ToolButton(QToolButton, Component):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         icon: GenericIcons | OperatingSystemIcons | ApplicationIcons | None = None,
         tooltip: str | None = None,
         icon_size: int | None = None,
+        *,
         theme_unresponsive: bool = False,
-    ):
+    ) -> None:
         """Create a compact icon button with optional tooltip.
 
         Args:
@@ -75,30 +77,27 @@ class ToolButton(QToolButton, Component):
 
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Reserve a stable control footprint for toolbar layouts."""
         self.setFixedHeight(button_settings.TOOLBUTTON_HEIGHT)
         self.setFixedWidth(self.sizeHint().width())
 
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the tool button icon for the active theme."""
         if self._theme_unresponsive:
             return
         if self._icon is not None:
-            self.setIcon(QIcon(icon_qt_path_for_theme(theme, self._icon)))
+            self.setIcon(QIcon(icon_qt_path_for_theme(theme, member=self._icon)))
 
-    def _icon_size(self) -> QSize:
+    def _icon_size(self: Self) -> QSize:
+        """Reuse the configured icon extent across initial rendering and theme changes."""
         size = self._icon_size_px
         return QSize(size, size)
 
     def set_icon(
-        self, icon: GenericIcons | OperatingSystemIcons | ApplicationIcons | None = None
-    ):
+        self: Self,
+        icon: GenericIcons | OperatingSystemIcons | ApplicationIcons | None = None,
+    ) -> None:
         """Apply a new icon and optional size to the tool button.
 
         Args:

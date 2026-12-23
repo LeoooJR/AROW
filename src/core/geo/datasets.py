@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Final, Literal
+from typing import Callable, Dict, Final, Literal, Self
 
 import geopandas
 import pandas as pd
@@ -52,7 +52,7 @@ class DatasetDefinition:
     ) = None
 
     @property
-    def full_path(self) -> Path:
+    def full_path(self: Self) -> Path:
         """Return the resolved path of the packaged dataset asset."""
         return APPLICATION_PATHS.geo_dataset_file(".".join([self.name, self.format]))
 
@@ -77,12 +77,12 @@ class DatasetRepository:
     }
 
     @classmethod
-    def get_all_dataset_definitions(cls) -> list[DatasetDefinition]:
+    def get_all_dataset_definitions(cls: type[Self]) -> list[DatasetDefinition]:
         """Return every registered dataset definition."""
         return list(cls.DATASET_DEFINITIONS.values())
 
     @classmethod
-    def get_dataset_definition(cls, id: str) -> DatasetDefinition | None:
+    def get_dataset_definition(cls: type[Self], id: str) -> DatasetDefinition | None:
         """Return a registered dataset definition by identifier."""
         return cls.DATASET_DEFINITIONS.get(id, None)
 
@@ -93,7 +93,7 @@ class DatasetManager:
     REPOSITORY: Final[DatasetRepository] = DatasetRepository()
 
     @classmethod
-    def _get_required_definition(cls, dataset_id: str) -> DatasetDefinition:
+    def _get_required_definition(cls: type[Self], dataset_id: str) -> DatasetDefinition:
         """Return a dataset definition or raise when the id is unknown."""
         definition = cls.REPOSITORY.get_dataset_definition(dataset_id)
         if definition is None:
@@ -104,7 +104,7 @@ class DatasetManager:
         return definition
 
     @classmethod
-    def _ensure_dataset_file(cls, definition: DatasetDefinition) -> Path:
+    def _ensure_dataset_file(cls: type[Self], definition: DatasetDefinition) -> Path:
         """Verify the packaged asset path exists and is a regular file."""
         path = definition.full_path
         if not path.exists():
@@ -134,7 +134,7 @@ class DatasetManager:
         return path
 
     @classmethod
-    def _verify_dataset_hash(cls, definition: DatasetDefinition) -> None:
+    def _verify_dataset_hash(cls: type[Self], definition: DatasetDefinition) -> None:
         """Verify the on-disk asset matches the catalog SHA-256 hash."""
         path = cls._ensure_dataset_file(definition)
         digest = hashlib.sha256()
@@ -160,13 +160,15 @@ class DatasetManager:
             )
 
     @classmethod
-    def _preflight_dataset_asset(cls, definition: DatasetDefinition) -> None:
+    def _preflight_dataset_asset(
+        cls: type[Self], definition: DatasetDefinition
+    ) -> None:
         """Ensure the dataset asset exists and matches its catalog hash."""
         cls._verify_dataset_hash(definition)
 
     @classmethod
     def _wrap_dataset_read_error(
-        cls,
+        cls: type[Self],
         definition: DatasetDefinition,
         error: Exception,
         *,
@@ -193,7 +195,7 @@ class DatasetManager:
 
     @classmethod
     def read(
-        cls, id: str, encoding: str | None = None
+        cls: type[Self], id: str, encoding: str | None = None
     ) -> geopandas.GeoDataFrame | pd.DataFrame:
         """Read a dataset from the repository.
 
@@ -259,7 +261,9 @@ class DatasetManager:
 
     @classmethod
     def _validate(
-        cls, definition: DatasetDefinition, data: geopandas.GeoDataFrame | pd.DataFrame
+        cls: type[Self],
+        definition: DatasetDefinition,
+        data: geopandas.GeoDataFrame | pd.DataFrame,
     ) -> geopandas.GeoDataFrame | pd.DataFrame:
         """Validate the data against the schema.
 
@@ -286,7 +290,9 @@ class DatasetManager:
 
     @classmethod
     def _preprocess(
-        cls, definition: DatasetDefinition, data: geopandas.GeoDataFrame | pd.DataFrame
+        cls: type[Self],
+        definition: DatasetDefinition,
+        data: geopandas.GeoDataFrame | pd.DataFrame,
     ) -> geopandas.GeoDataFrame | pd.DataFrame:
         """Preprocess the data."""
         if definition.preprocessing:

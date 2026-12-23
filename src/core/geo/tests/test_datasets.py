@@ -105,7 +105,8 @@ def test_read_hash_mismatch_raises_corruption(
 def test_read_corrupted_geojson_raises_corruption(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def _broken_read_file(*_args: object, **_kwargs: object) -> geopandas.GeoDataFrame:
+    def _broken_read_file(_path: Path, *, encoding: str) -> geopandas.GeoDataFrame:
+        """Fail at decoding after the fixture bypasses artifact verification."""
         raise ValueError("invalid geojson payload")
 
     monkeypatch.setattr(geopandas, "read_file", _broken_read_file)

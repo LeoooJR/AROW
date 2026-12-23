@@ -182,6 +182,7 @@ def test_apply_main_thread_emits_rejected_signal(tmp_path: Path, log_records) ->
 )
 def test_rejected_outcome_clears_only_exact_stored_marker(
     tmp_path: Path,
+    *,
     matches_stored_marker: bool,
     expected_poi: str | None,
 ) -> None:
@@ -231,7 +232,7 @@ def test_rejected_outcome_clears_only_exact_stored_marker(
 
 @pytest.mark.parametrize("validated", [True, False])
 def test_apply_main_thread_discards_stale_outcome(
-    tmp_path: Path, validated: bool
+    tmp_path: Path, *, validated: bool
 ) -> None:
     model_entrypoint, simulation_id = _make_model(tmp_path)
     simulation = model_entrypoint.get_simulation(simulation_id)

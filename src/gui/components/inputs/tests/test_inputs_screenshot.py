@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from PySide6.QtWidgets import QLineEdit
+from pytestqt.qtbot import QtBot
 
 from gui.components.inputs import OTPInput, OTPType, SelectionField
 from gui.tests.screenshot_helpers import capture_styled_widget_screenshot
@@ -12,7 +15,7 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.mark.screenshot
-def test_otp_input_ip_screenshot(qtbot, tmp_path) -> None:
+def test_otp_input_ip_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     otp = OTPInput(
         None,
         otp_type=OTPType.IP,
@@ -24,7 +27,7 @@ def test_otp_input_ip_screenshot(qtbot, tmp_path) -> None:
         line_edit.setText(value)
     capture_styled_widget_screenshot(
         qtbot,
-        otp,
+        widget=otp,
         tmp_path=tmp_path,
         filename="otp_input_ip.png",
         width=420,
@@ -33,7 +36,7 @@ def test_otp_input_ip_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_otp_line_edit_cell_screenshot(qtbot, tmp_path) -> None:
+def test_otp_line_edit_cell_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     otp = OTPInput(
         None, otp_type=OTPType.PORT, otp_length=5, max_length=[1, 1, 1, 1, 1]
     )
@@ -41,7 +44,7 @@ def test_otp_line_edit_cell_screenshot(qtbot, tmp_path) -> None:
     line_edit.setText("5")
     capture_styled_widget_screenshot(
         qtbot,
-        line_edit,
+        widget=line_edit,
         tmp_path=tmp_path,
         filename="otp_line_edit_cell.png",
         width=120,
@@ -50,13 +53,13 @@ def test_otp_line_edit_cell_screenshot(qtbot, tmp_path) -> None:
 
 
 @pytest.mark.screenshot
-def test_selection_field_screenshot(qtbot, tmp_path) -> None:
+def test_selection_field_screenshot(qtbot: QtBot, tmp_path: Path) -> None:
     field = SelectionField(None, "Choose one")
     field.addItem("Alpha")
     field.addItem("Beta")
     capture_styled_widget_screenshot(
         qtbot,
-        field,
+        widget=field,
         tmp_path=tmp_path,
         filename="selection_field.png",
         width=320,

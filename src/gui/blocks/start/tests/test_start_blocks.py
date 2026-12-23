@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QSignalSpy
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.start import (
     ConnectionActionsBlock,
@@ -14,6 +15,7 @@ from gui.blocks.start import (
     WalkthroughBlock,
 )
 from gui.components import File, StatusBadge, WalkthroughButton
+from gui.constants.colors import Theme
 from gui.signals import signals
 
 pytestmark = pytest.mark.usefixtures("qapp")
@@ -30,7 +32,7 @@ def _recent_file_widgets(block: StartRecentBlock) -> list[File]:
     return widgets
 
 
-def test_start_recent_block_generates_recent_file_rows(qtbot) -> None:
+def test_start_recent_block_generates_recent_file_rows(qtbot: QtBot) -> None:
     block = StartRecentBlock()
     qtbot.addWidget(block)
 
@@ -46,11 +48,14 @@ def test_start_recent_block_generates_recent_file_rows(qtbot) -> None:
     assert all(row._file_date_label is not None for row in rows)
 
 
-def test_start_recent_block_theme_refresh_reaches_file_rows(monkeypatch, qtbot) -> None:
+def test_start_recent_block_theme_refresh_reaches_file_rows(
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
+) -> None:
     calls = []
 
-    def spy_apply_theme_icons(self, theme):  # type: ignore[no-untyped-def]
-        calls.append((self, theme))
+    def spy_apply_theme_icons(row: File, theme: Theme) -> None:
+        """Record which child receives the theme independently of icon rendering."""
+        calls.append((row, theme))
 
     monkeypatch.setattr(File, "apply_theme_icons", spy_apply_theme_icons)
     block = StartRecentBlock()
@@ -63,7 +68,7 @@ def test_start_recent_block_theme_refresh_reaches_file_rows(monkeypatch, qtbot) 
     assert all(theme == "dark" for _, theme in calls)
 
 
-def test_start_recent_block_oversized_placeholder_count_is_capped(qtbot) -> None:
+def test_start_recent_block_oversized_placeholder_count_is_capped(qtbot: QtBot) -> None:
     block = StartRecentBlock()
     qtbot.addWidget(block)
     before = len(_recent_file_widgets(block))
@@ -74,7 +79,7 @@ def test_start_recent_block_oversized_placeholder_count_is_capped(qtbot) -> None
     assert added == len(block.texts.recent_files)
 
 
-def test_start_recent_block_add_and_remove_sync_empty_placeholder(qtbot) -> None:
+def test_start_recent_block_add_and_remove_sync_empty_placeholder(qtbot: QtBot) -> None:
     block = StartRecentBlock()
     qtbot.addWidget(block)
 
@@ -94,7 +99,7 @@ def test_start_recent_block_add_and_remove_sync_empty_placeholder(qtbot) -> None
 
 
 def test_start_recent_block_does_not_mix_real_rows_with_seed_placeholders(
-    qtbot,
+    qtbot: QtBot,
 ) -> None:
     block = StartRecentBlock()
     qtbot.addWidget(block)
@@ -110,7 +115,7 @@ def test_start_recent_block_does_not_mix_real_rows_with_seed_placeholders(
     assert _recent_file_widgets(block) == [row]
 
 
-def test_walkthrough_block_builds_expected_actions(qtbot) -> None:
+def test_walkthrough_block_builds_expected_actions(qtbot: QtBot) -> None:
     block = WalkthroughBlock()
     qtbot.addWidget(block)
 
@@ -122,11 +127,14 @@ def test_walkthrough_block_builds_expected_actions(qtbot) -> None:
     )
 
 
-def test_walkthrough_block_theme_refresh_reaches_buttons(monkeypatch, qtbot) -> None:
+def test_walkthrough_block_theme_refresh_reaches_buttons(
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
+) -> None:
     calls = []
 
-    def spy_apply_theme_icons(self, theme):  # type: ignore[no-untyped-def]
-        calls.append((self, theme))
+    def spy_apply_theme_icons(button: WalkthroughButton, theme: Theme) -> None:
+        """Record which child receives the theme independently of icon rendering."""
+        calls.append((button, theme))
 
     monkeypatch.setattr(WalkthroughButton, "apply_theme_icons", spy_apply_theme_icons)
     block = WalkthroughBlock()
@@ -140,7 +148,7 @@ def test_walkthrough_block_theme_refresh_reaches_buttons(monkeypatch, qtbot) -> 
     ]
 
 
-def test_operator_readiness_block_builds_expected_rows(qtbot) -> None:
+def test_operator_readiness_block_builds_expected_rows(qtbot: QtBot) -> None:
     block = OperatorReadinessBlock()
     qtbot.addWidget(block)
 
@@ -159,7 +167,7 @@ def test_operator_readiness_block_builds_expected_rows(qtbot) -> None:
     assert block.ui.rows[0].ui.status.property("readiness-status-chip") == "error"
 
 
-def test_connection_actions_block_builds_unwired_buttons(qtbot) -> None:
+def test_connection_actions_block_builds_unwired_buttons(qtbot: QtBot) -> None:
     block = ConnectionActionsBlock()
     qtbot.addWidget(block)
     add_device_spy = QSignalSpy(signals.DEVICE.AddDeviceRequested)
@@ -174,7 +182,7 @@ def test_connection_actions_block_builds_unwired_buttons(qtbot) -> None:
     assert add_device_spy.count() == 0
 
 
-def test_connection_actions_block_centers_button_group(qtbot) -> None:
+def test_connection_actions_block_centers_button_group(qtbot: QtBot) -> None:
     block = ConnectionActionsBlock()
     qtbot.addWidget(block)
 
@@ -187,12 +195,13 @@ def test_connection_actions_block_centers_button_group(qtbot) -> None:
 
 
 def test_connection_actions_block_theme_refresh_reaches_buttons(
-    monkeypatch, qtbot
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
 ) -> None:
     calls = []
 
-    def spy_apply_theme_icons(self, theme):  # type: ignore[no-untyped-def]
-        calls.append((self, theme))
+    def spy_apply_theme_icons(button: WalkthroughButton, theme: Theme) -> None:
+        """Record which child receives the theme independently of icon rendering."""
+        calls.append((button, theme))
 
     monkeypatch.setattr(WalkthroughButton, "apply_theme_icons", spy_apply_theme_icons)
     block = ConnectionActionsBlock()

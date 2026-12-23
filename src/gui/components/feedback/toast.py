@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtCore import QAbstractAnimation, QPropertyAnimation, Qt, QTimer
-from PySide6.QtGui import QColor, QGuiApplication
+from PySide6.QtGui import QCloseEvent, QColor, QGuiApplication
 from PySide6.QtWidgets import (
     QGraphicsDropShadowEffect,
     QGraphicsOpacityEffect,
@@ -41,8 +42,12 @@ class Toast(QWidget, Component):
         pass
 
     def __init__(
-        self, parent: QWidget, message: str, level: str = "info", duration: int = 3000
-    ):
+        self: Self,
+        parent: QWidget,
+        message: str,
+        level: str = "info",
+        duration: int = 3000,
+    ) -> None:
         """Create a short-lived top-level toast (parent is ignored for window flags).
 
         Args:
@@ -174,20 +179,8 @@ class Toast(QWidget, Component):
         self._auto_close_timer.start(duration)
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the toast gains any."""
-        pass
-
-    def _move_to_bottom_right(self):
+    def _move_to_bottom_right(self: Self) -> None:
+        """Place the toast inside the usable screen area, above desktop decorations."""
         screen = QGuiApplication.primaryScreen()
         if screen:
             geo = screen.availableGeometry()
@@ -196,7 +189,7 @@ class Toast(QWidget, Component):
             y = geo.bottom() - self.height() - offset
             self.move(x, y)
 
-    def closeEvent(self, event) -> None:
+    def closeEvent(self: Self, event: QCloseEvent) -> None:
         """Stop runtime resources before Qt destroys the toast hierarchy."""
         if hasattr(self, "_auto_close_timer") and self._auto_close_timer.isActive():
             self._auto_close_timer.stop()

@@ -14,6 +14,7 @@ When registering a new icon:
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Self
 
 from gui.constants.colors import Theme, get_current_theme
 
@@ -26,7 +27,7 @@ class Icon:
     light_mode_path: str
     dark_mode_path: str
 
-    def for_theme(self, theme: Theme) -> str:
+    def for_theme(self: Self, theme: Theme) -> str:
         """Return the icon path associated with ``theme``."""
         return self.light_mode_path if theme == "light" else self.dark_mode_path
 

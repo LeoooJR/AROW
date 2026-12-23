@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import subprocess
 from pathlib import Path
+from typing import Self
 
 import pytest
 
@@ -26,7 +27,10 @@ class ScriptedTransport:
 
     log_label = "Test ADB"
 
-    def __init__(self, *outcomes: AdbTransportResult | BaseException) -> None:
+    def __init__(
+        self: Self, outcomes: tuple[AdbTransportResult | BaseException, ...]
+    ) -> None:
+        """Replay subprocess outcomes in order so retry behavior is deterministic."""
         self._outcomes = list(outcomes)
         self.calls: list[
             tuple[
@@ -39,7 +43,7 @@ class ScriptedTransport:
         ] = []
 
     def run(
-        self,
+        self: Self,
         invocation: AdbCommandInvocation[object],
         *,
         binary_path: Path,
@@ -56,7 +60,7 @@ class ScriptedTransport:
 
 def test_execute_once_delegates_complete_context_and_builds_result() -> None:
     transport = ScriptedTransport(
-        AdbTransportResult(output="device\n", error="", return_code=0)
+        (AdbTransportResult(output="device\n", error="", return_code=0),)
     )
     binary = AdbBinary(path=Path("/mock/adb"))
     executor = AdbCommandExecutor(binary=binary, transport=transport)
@@ -83,7 +87,7 @@ def test_execute_once_classifies_timeout_without_retrying() -> None:
         timeout=10.0,
         output="partial output",
     )
-    transport = ScriptedTransport(timeout)
+    transport = ScriptedTransport((timeout,))
     executor = AdbCommandExecutor(
         binary=AdbBinary(path=Path("/mock/adb")), transport=transport
     )
@@ -104,7 +108,7 @@ def test_execute_once_translates_oserror_for_scope(
     scope: AdbTransportScope,
     expected_exception: type[AdbClientException] | type[AdbServerException],
 ) -> None:
-    transport = ScriptedTransport(OSError("missing"))
+    transport = ScriptedTransport((OSError("missing"),))
     executor = AdbCommandExecutor(
         binary=AdbBinary(path=Path("/mock/adb")), transport=transport
     )
@@ -116,9 +120,11 @@ def test_execute_once_translates_oserror_for_scope(
 def test_execute_once_translates_called_process_error() -> None:
     invocation = AdbCommands.LIST_CONNECTIONS.invoke()
     transport = ScriptedTransport(
-        subprocess.CalledProcessError(
-            returncode=1,
-            cmd=invocation.argv(Path("/mock/adb")),
+        (
+            subprocess.CalledProcessError(
+                returncode=1,
+                cmd=invocation.argv(Path("/mock/adb")),
+            ),
         )
     )
     executor = AdbCommandExecutor(
@@ -131,8 +137,10 @@ def test_execute_once_translates_called_process_error() -> None:
 
 def test_execute_retries_transient_results() -> None:
     transport = ScriptedTransport(
-        AdbTransportResult(output="", error="device offline", return_code=1),
-        AdbTransportResult(output="ready\n", error="", return_code=0),
+        (
+            AdbTransportResult(output="", error="device offline", return_code=1),
+            AdbTransportResult(output="ready\n", error="", return_code=0),
+        )
     )
     executor = AdbCommandExecutor(
         binary=AdbBinary(path=Path("/mock/adb")), transport=transport

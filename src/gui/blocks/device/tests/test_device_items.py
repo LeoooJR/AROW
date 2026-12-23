@@ -10,6 +10,7 @@ import datetime as dt
 
 import pytest
 from PySide6.QtWidgets import QLabel
+from pytestqt.qtbot import QtBot
 
 from gui.blocks.device import (
     DeviceItem,
@@ -23,7 +24,9 @@ pytestmark = pytest.mark.usefixtures("qapp")
 _NOW = dt.datetime(2026, 5, 7, 12, 0, 0)
 
 
-def test_device_item_badge_stays_stacked_in_compact_and_extended_modes(qtbot) -> None:
+def test_device_item_badge_stays_stacked_in_compact_and_extended_modes(
+    qtbot: QtBot,
+) -> None:
     item = DeviceItem(None, text="Zenfone 11", badge="trusted")
     qtbot.addWidget(item.row_widget)
     qtbot.wait(0)
@@ -40,7 +43,7 @@ def test_device_item_badge_stays_stacked_in_compact_and_extended_modes(qtbot) ->
     ],
 )
 def test_device_item_text_badges_use_status_badge(
-    qtbot, badge_kind: str, text: str, property_value: str
+    qtbot: QtBot, badge_kind: str, text: str, property_value: str
 ) -> None:
     item = DeviceItem(None, text="Zenfone 11", badge=badge_kind)  # type: ignore[arg-type]
     qtbot.addWidget(item.row_widget)
@@ -55,7 +58,9 @@ def test_device_item_text_badges_use_status_badge(
     assert badges[0].property("status-badge") is None
 
 
-def test_device_item_trusted_badge_keeps_icon_and_uses_status_badge_text(qtbot) -> None:
+def test_device_item_trusted_badge_keeps_icon_and_uses_status_badge_text(
+    qtbot: QtBot,
+) -> None:
     item = DeviceItem(None, text="Zenfone 11", badge="trusted")
     qtbot.addWidget(item.row_widget)
     qtbot.wait(0)
@@ -84,7 +89,7 @@ def test_device_item_trusted_badge_keeps_icon_and_uses_status_badge_text(qtbot) 
     assert item.ui.title_row.get_layout().indexOf(item.ui.badge_container) == -1
 
 
-def test_device_item_actions_show_only_in_extended_mode(qtbot) -> None:
+def test_device_item_actions_show_only_in_extended_mode(qtbot: QtBot) -> None:
     item = DeviceItem(None, text="Zenfone 11", last_connection="Active now")
     qtbot.addWidget(item.row_widget)
     qtbot.wait(0)
@@ -101,7 +106,7 @@ def test_device_item_actions_show_only_in_extended_mode(qtbot) -> None:
     assert item.trash_button.isHidden() is True
 
 
-def test_device_item_applies_alert_highlight_on_creation(qtbot) -> None:
+def test_device_item_applies_alert_highlight_on_creation(qtbot: QtBot) -> None:
     item = DeviceItem(None, text="Unknown Device", alert_highlight=True)
     qtbot.addWidget(item.row_widget)
     qtbot.wait(0)
@@ -110,7 +115,7 @@ def test_device_item_applies_alert_highlight_on_creation(qtbot) -> None:
     assert item.row_widget.property("alert") is True
 
 
-def test_device_item_compact_size_hint_stays_within_viewport(qtbot) -> None:
+def test_device_item_compact_size_hint_stays_within_viewport(qtbot: QtBot) -> None:
     block = DeviceSelectionBlock()
     qtbot.addWidget(block)
     block.resize(340, 520)
@@ -130,7 +135,7 @@ def test_device_item_compact_size_hint_stays_within_viewport(qtbot) -> None:
     assert item.sizeHint().width() <= viewport_width
 
 
-def test_device_item_extended_size_hint_stays_within_viewport(qtbot) -> None:
+def test_device_item_extended_size_hint_stays_within_viewport(qtbot: QtBot) -> None:
     block = DeviceSelectionBlock()
     qtbot.addWidget(block)
     block.resize(420, 520)
@@ -152,7 +157,7 @@ def test_device_item_extended_size_hint_stays_within_viewport(qtbot) -> None:
     assert item.sizeHint().width() <= viewport_width
 
 
-def test_device_item_compact_text_uses_single_line_elision(qtbot) -> None:
+def test_device_item_compact_text_uses_single_line_elision(qtbot: QtBot) -> None:
     block = DeviceSelectionBlock()
     qtbot.addWidget(block)
     block.resize(320, 520)
@@ -172,7 +177,7 @@ def test_device_item_compact_text_uses_single_line_elision(qtbot) -> None:
     assert "\n" not in item.ui.subtitle_label.text()
 
 
-def test_device_item_extended_text_uses_single_line_elision(qtbot) -> None:
+def test_device_item_extended_text_uses_single_line_elision(qtbot: QtBot) -> None:
     block = DeviceSelectionBlock()
     qtbot.addWidget(block)
     block.resize(360, 520)
@@ -227,7 +232,7 @@ def test_format_future_timestamp_is_just_now() -> None:
     assert format_last_connection_short(at, now=_NOW) == "Just now"
 
 
-def test_device_item_static_row_not_refreshed(qtbot) -> None:
+def test_device_item_static_row_not_refreshed(qtbot: QtBot) -> None:
     item = DeviceItem(None, text="Phone", last_connection="Active now")
     qtbot.addWidget(item.row_widget)
     qtbot.wait(0)
@@ -236,7 +241,7 @@ def test_device_item_static_row_not_refreshed(qtbot) -> None:
     assert item.ui.time_label.text() == "Active now"
 
 
-def test_device_item_live_row_updates_with_now(qtbot) -> None:
+def test_device_item_live_row_updates_with_now(qtbot: QtBot) -> None:
     past = _NOW - dt.timedelta(hours=2)
     item = DeviceItem(None, text="Phone", last_connection=past)
     qtbot.addWidget(item.row_widget)
@@ -247,7 +252,7 @@ def test_device_item_live_row_updates_with_now(qtbot) -> None:
     assert item.ui.time_label.text() == "4 hours ago"
 
 
-def test_device_item_refresh_badge_keeps_new_before_five_minutes(qtbot) -> None:
+def test_device_item_refresh_badge_keeps_new_before_five_minutes(qtbot: QtBot) -> None:
     at = _NOW - dt.timedelta(minutes=4, seconds=59)
     item = DeviceItem(None, text="Phone", badge="new", last_connection=at)
     qtbot.addWidget(item.row_widget)
@@ -258,7 +263,9 @@ def test_device_item_refresh_badge_keeps_new_before_five_minutes(qtbot) -> None:
     assert item.badge == "new"
 
 
-def test_device_item_refresh_badge_becomes_trusted_at_five_minutes(qtbot) -> None:
+def test_device_item_refresh_badge_becomes_trusted_at_five_minutes(
+    qtbot: QtBot,
+) -> None:
     at = _NOW - dt.timedelta(minutes=5)
     item = DeviceItem(None, text="Phone", badge="new", last_connection=at)
     qtbot.addWidget(item.row_widget)
@@ -269,7 +276,7 @@ def test_device_item_refresh_badge_becomes_trusted_at_five_minutes(qtbot) -> Non
     assert item.badge == "trusted"
 
 
-def test_device_item_refresh_badge_skips_static_last_connection(qtbot) -> None:
+def test_device_item_refresh_badge_skips_static_last_connection(qtbot: QtBot) -> None:
     item = DeviceItem(
         None,
         text="Phone",

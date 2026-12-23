@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import pytest
 
@@ -37,16 +37,16 @@ class PairCall:
 
 
 class FakeAdbClient:
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.pair_calls: list[PairCall] = []
         self.binary = AdbBinary(path=Path("/mock/adb"))
 
-    def pair(self, ip: str, port: int, association_code: str) -> Phone:
+    def pair(self: Self, ip: str, port: int, association_code: str) -> Phone:
         self.pair_calls.append(PairCall(ip, port, association_code))
         return make_phone(id="mock-phone", state="device")
 
     def get_shell_enrichment_properties(
-        self, connection: AdbConnection
+        self: Self, connection: AdbConnection
     ) -> dict[str, str | int | None]:
         return {
             "manufacturer": "Google",
@@ -59,31 +59,31 @@ class FakeAdbClient:
 
 
 class FakeAdbServer:
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.restart_calls = 0
         self.paired_devices: list[Phone] = []
 
-    def restart(self) -> None:
+    def restart(self: Self) -> None:
         self.restart_calls += 1
 
-    def is_server_running(self) -> bool:
+    def is_server_running(self: Self) -> bool:
         return True
 
-    def refresh_mdns_availability(self) -> bool:
+    def refresh_mdns_availability(self: Self) -> bool:
         return True
 
-    def refresh_network_availability(self) -> bool:
+    def refresh_network_availability(self: Self) -> bool:
         return True
 
 
 class RestartCountingMockAdbServer(MockAdbServer):
     """Mock server variant that records lifecycle retries."""
 
-    def __init__(self, *, state: MockAdbState) -> None:
+    def __init__(self: Self, *, state: MockAdbState) -> None:
         self.restart_calls = 0
         super().__init__(state=state)
 
-    def restart(self) -> None:
+    def restart(self: Self) -> None:
         self.restart_calls += 1
         super().restart()
 
@@ -91,11 +91,11 @@ class RestartCountingMockAdbServer(MockAdbServer):
 class ProtocolFaultOnceMockAdbClient(MockAdbClient):
     """Mock client variant that simulates a transient protocol fault on first pair."""
 
-    def __init__(self, *, state: MockAdbState) -> None:
+    def __init__(self: Self, *, state: MockAdbState) -> None:
         super().__init__(state=state)
         self.pair_calls = 0
 
-    def pair(self, ip: str, port: int, association_code: str) -> Phone:
+    def pair(self: Self, ip: str, port: int, association_code: str) -> Phone:
         self.pair_calls += 1
         if self.pair_calls == 1:
             raise AdbClientException("protocol fault: connection reset")
@@ -105,11 +105,11 @@ class ProtocolFaultOnceMockAdbClient(MockAdbClient):
 class AlwaysFailingMockAdbClient(MockAdbClient):
     """Mock client variant that simulates a non-retryable pairing failure."""
 
-    def __init__(self, *, state: MockAdbState) -> None:
+    def __init__(self: Self, *, state: MockAdbState) -> None:
         super().__init__(state=state)
         self.pair_calls = 0
 
-    def pair(self, ip: str, port: int, association_code: str) -> Phone:
+    def pair(self: Self, ip: str, port: int, association_code: str) -> Phone:
         self.pair_calls += 1
         raise AdbClientException("wrong pairing code")
 

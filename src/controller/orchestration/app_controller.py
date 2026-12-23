@@ -9,7 +9,7 @@ import os
 from collections.abc import Callable
 from enum import Enum
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, Self
 
 from PySide6.QtCore import Slot
 
@@ -48,7 +48,7 @@ class AppController(Controller):
     """
 
     def __init__(
-        self,
+        self: Self,
         model_entrypoint: ModelEntrypoint,
         view: MainWindow,
         *,
@@ -81,21 +81,22 @@ class AppController(Controller):
         self._adb.run_startup()
 
     @property
-    def simulation(self) -> SimulationSubController:
+    def simulation(self: Self) -> SimulationSubController:
         """Return the simulation-domain subcontroller."""
         return self._simulation
 
     @property
-    def adb(self) -> AdbSubController:
+    def adb(self: Self) -> AdbSubController:
         """Return the ADB-domain subcontroller."""
         return self._adb
 
     @property
-    def map(self) -> MapSubController:
+    def map(self: Self) -> MapSubController:
         """Return the map-domain subcontroller."""
         return self._map
 
-    def _connect_view_signals(self) -> None:
+    def _connect_view_signals(self: Self) -> None:
+        """Attach domain actions after the subcontrollers have been constructed."""
         self._simulation.connect_view_signals()
         self._adb.connect_view_signals()
         self._map.connect_view_signals()
@@ -112,7 +113,8 @@ class AppController(Controller):
             self._on_application_force_close_requested
         )
 
-    def _connect_model_signals(self) -> None:
+    def _connect_model_signals(self: Self) -> None:
+        """Register domain subscribers before starting work that emits model outcomes."""
         self._simulation.connect_model_signals()
         self._adb.connect_model_signals()
         self._map.connect_model_signals()
@@ -120,14 +122,14 @@ class AppController(Controller):
             CoreSignals.ACTIVITY_LOG_FILE_UPDATED, self._on_activity_log_file_updated
         )
 
-    def _commit_cron_jobs(self) -> None:
+    def _commit_cron_jobs(self: Self) -> None:
         """Collect every domain declaration, then activate the schedule once."""
         for subcontroller in (self._simulation, self._adb, self._map):
             for job in subcontroller.declare_cron_jobs():
                 self.cron_manager.declare(job)
         self.cron_manager.commit()
 
-    def _send_host_device_information(self) -> None:
+    def _send_host_device_information(self: Self) -> None:
         """Send the host device information to the view. Run once after the main window is wired."""
         self.view.forward_host_device_information_updated(
             self.model_entrypoint.host.name,
@@ -136,7 +138,7 @@ class AppController(Controller):
         )
 
     @Slot(str)
-    def _on_activity_log_file_update_requested(self, path: str) -> None:
+    def _on_activity_log_file_update_requested(self: Self, path: str) -> None:
         """Update the app-wide activity log file path."""
         logger.debug(
             "Activity log file update requested",
@@ -145,7 +147,7 @@ class AppController(Controller):
         self.model_entrypoint.activity_log_file = Path(path)
 
     def _on_activity_log_file_updated(
-        self, payload: ActivityLogFileUpdatedPayload
+        self: Self, payload: ActivityLogFileUpdatedPayload
     ) -> None:
         """Forward the activity log file updated signal to the view."""
         logger.debug(
@@ -154,7 +156,7 @@ class AppController(Controller):
         )
         self.view.forward_activity_log_file_updated(str(payload.path))
 
-    def _sync_activity_log_file_to_view(self) -> None:
+    def _sync_activity_log_file_to_view(self: Self) -> None:
         """Push the current activity log file to the view after controller wiring."""
         log_file = self.model_entrypoint.activity_log_file
         if log_file is None:
@@ -165,7 +167,7 @@ class AppController(Controller):
         )
 
     @Slot()
-    def _on_application_shutdown_requested(self) -> None:
+    def _on_application_shutdown_requested(self: Self) -> None:
         """Begin non-blocking application quiescence before Qt accepts close."""
         if self._shutdown_state is not _ShutdownState.RUNNING:
             return
@@ -179,7 +181,7 @@ class AppController(Controller):
         )
 
     def _await_runner_drain(
-        self,
+        self: Self,
         *,
         timeout: float | None,
         on_drained: Callable[[], None],
@@ -193,7 +195,7 @@ class AppController(Controller):
             drain.TimedOut.connect(on_timed_out)
 
     @Slot()
-    def _continue_waiting_for_background_work(self) -> None:
+    def _continue_waiting_for_background_work(self: Self) -> None:
         """Offer an escape while continuing to observe pre-close work."""
         if self._shutdown_state is not _ShutdownState.QUIESCING:
             return
@@ -206,7 +208,7 @@ class AppController(Controller):
         self._await_runner_drain(timeout=None, on_drained=self._begin_adb_shutdown)
 
     @Slot()
-    def _on_application_shutdown_wait_requested(self) -> None:
+    def _on_application_shutdown_wait_requested(self: Self) -> None:
         """Acknowledge continued waiting without changing the active drain."""
         if self._shutdown_state not in {
             _ShutdownState.WAITING_FOR_QUIESCENCE,
@@ -216,7 +218,7 @@ class AppController(Controller):
         self.view.show_managed_shutdown_waiting()
 
     @Slot()
-    def _on_application_force_close_requested(self) -> None:
+    def _on_application_force_close_requested(self: Self) -> None:
         """Perform best-effort teardown, then terminate despite hung workers."""
         if self._shutdown_state not in {
             _ShutdownState.WAITING_FOR_QUIESCENCE,
@@ -231,7 +233,7 @@ class AppController(Controller):
         self._force_exit(1)
 
     @Slot()
-    def _begin_adb_shutdown(self) -> None:
+    def _begin_adb_shutdown(self: Self) -> None:
         """Submit domain-owned ADB close after every earlier job is terminal."""
         if self._shutdown_state not in {
             _ShutdownState.QUIESCING,
@@ -254,7 +256,7 @@ class AppController(Controller):
         )
 
     @Slot()
-    def _continue_waiting_for_adb_close(self) -> None:
+    def _continue_waiting_for_adb_close(self: Self) -> None:
         """Keep Qt alive until an already-started ADB close actually commits."""
         if self._shutdown_state is not _ShutdownState.CLOSING_ADB:
             return
@@ -270,7 +272,7 @@ class AppController(Controller):
         )
 
     @Slot()
-    def _finalize_shutdown(self) -> None:
+    def _finalize_shutdown(self: Self) -> None:
         """Persist domain state and release resources before accepting close."""
         if self._shutdown_state not in {
             _ShutdownState.CLOSING_ADB,
@@ -286,7 +288,7 @@ class AppController(Controller):
         view.complete_managed_shutdown()
         self.view = None
 
-    def _persist_simulations_best_effort(self) -> None:
+    def _persist_simulations_best_effort(self: Self) -> None:
         """Persist simulation state without preventing final or forced teardown."""
         try:
             self._simulation.persist_simulation_repository()

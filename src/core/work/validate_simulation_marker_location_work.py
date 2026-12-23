@@ -5,7 +5,7 @@ Map milestone validation on a worker thread; core-bus emit on the Qt main thread
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
+from typing import Self, cast
 
 from arow_contract.domain import MilestoneId, RailwaySectionId
 
@@ -27,7 +27,8 @@ class ValidateSimulationMarkerLocationOutcome(CoreRuntimeWorkOutcome):
     validated: SimulationLocationValidatedPayload | None = None
     rejected: SimulationLocationRejectedPayload | None = None
 
-    def __post_init__(self) -> None:
+    def __post_init__(self: Self) -> None:
+        """Ensure each validation outcome can be applied as exactly one decision."""
         if (self.validated is None) == (self.rejected is None):
             raise ValueError(
                 "ValidateSimulationMarkerLocationOutcome requires exactly one of "
@@ -67,7 +68,7 @@ class ValidateSimulationMarkerLocationWork(
     """
 
     def __init__(
-        self,
+        self: Self,
         *,
         simulation_id: str,
         position_m: int,
@@ -93,7 +94,7 @@ class ValidateSimulationMarkerLocationWork(
         self._latitude = latitude
         self._longitude = longitude
 
-    def run(self) -> ValidateSimulationMarkerLocationOutcome:
+    def run(self: Self) -> ValidateSimulationMarkerLocationOutcome:
         """
         Validate a map milestone against referentiel datasets (AsyncRunner worker thread).
 

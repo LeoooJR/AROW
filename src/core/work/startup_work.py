@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 
 from core.adb.adb_mock import (
     MockAdbClient,
@@ -130,7 +130,7 @@ def _create_adb_client(adb_binary_path: Path) -> AdbClient:
 class StartupCoreRuntimeError(CoreException):
     """Startup core runtime work failed."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self: Self, reason: str) -> None:
         """Initialize a runtime-startup failure with its reason."""
         self.reason = reason
         super().__init__(reason)
@@ -167,9 +167,9 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
     """
 
     def __init__(
-        self,
-        use_mock_adb: bool = False,
+        self: Self,
         *,
+        use_mock_adb: bool = False,
         adb_binary_path: Path,
         simulations_dir: Path,
     ) -> None:
@@ -185,7 +185,7 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
         self._simulations_dir = simulations_dir
 
     @preflight()
-    def run(self) -> StartupOutcome:
+    def run(self: Self) -> StartupOutcome:
         """
         Start ADB server and client, list endpoint observations, enrich phone
         candidates, and reconcile them before loading simulations.
@@ -244,7 +244,7 @@ class StartupCoreRuntimeWork(CoreRuntimeWork[StartupOutcome]):
             adb_server = _start_adb_server(self._adb_binary_path)
             adb_client = _create_adb_client(self._adb_binary_path)
         devices = phones_from_adb_listing(adb_server.list_connections())
-        enrich_phones_with_adb_shell_properties(adb_client, devices)
+        enrich_phones_with_adb_shell_properties(adb_client, phones=devices)
         ReconciliationEngine().reconcile(adb_server.paired_devices, devices)
         devices = list(adb_server.paired_devices)
         persisted_state: PersistedSimulationState = SimulationDiskStore(

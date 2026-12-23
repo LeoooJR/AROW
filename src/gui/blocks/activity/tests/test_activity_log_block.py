@@ -7,10 +7,10 @@ Headless CI: use ``QT_QPA_PLATFORM=offscreen`` if the platform plugin fails.
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
 
 import pytest
 from PySide6.QtWidgets import QWidgetAction
+from pytestqt.qtbot import QtBot
 
 import gui.blocks.activity.activity_log as activity_log_module
 from gui.blocks.activity import (
@@ -19,6 +19,8 @@ from gui.blocks.activity import (
     ActivityLogEntry,
     ActivityLogItem,
 )
+from gui.constants.colors import Theme
+from gui.constants.icons import ApplicationIcons, GenericIcons, OperatingSystemIcons
 from gui.constants.stylesheet import stylesheet_light
 
 pytestmark = pytest.mark.usefixtures("qapp")
@@ -26,21 +28,22 @@ pytestmark = pytest.mark.usefixtures("qapp")
 _NOW = dt.datetime(2026, 5, 18, 12, 47, 26)
 
 
-def _entry(**overrides: Any) -> ActivityLogEntry:
-    defaults: dict[str, Any] = {
-        "id": "activity-1",
-        "timestamp": _NOW,
-        "category": "simulation",
-        "level": "info",
-        "message": "Simulation started",
-        "detail": None,
-        "metadata": {"device": "Pixel 8 Pro"},
-    }
-    defaults.update(overrides)
-    return ActivityLogEntry(**defaults)
+def _entry(
+    *, detail: str | None = None, level: activity_log_module.ActivityLevel = "info"
+) -> ActivityLogEntry:
+    """Supply stable activity data so row tests can focus on optional details and severity."""
+    return ActivityLogEntry(
+        id="activity-1",
+        timestamp=_NOW,
+        category="simulation",
+        level=level,
+        message="Simulation started",
+        detail=detail,
+        metadata={"device": "Pixel 8 Pro"},
+    )
 
 
-def test_activity_item_exposes_entry_and_detail(qtbot) -> None:
+def test_activity_item_exposes_entry_and_detail(qtbot: QtBot) -> None:
     item = ActivityLogItem(
         _entry(
             detail="Fake location is now streamed to the selected Android device.",
@@ -56,20 +59,20 @@ def test_activity_item_exposes_entry_and_detail(qtbot) -> None:
     assert item.ui.level_label.text() == "OK"
 
 
-def test_activity_item_selection_and_hover_properties(qtbot) -> None:
+def test_activity_item_selection_and_hover_properties(qtbot: QtBot) -> None:
     item = ActivityLogItem(_entry())
     qtbot.addWidget(item.row_widget)
     qtbot.wait(0)
 
-    item.set_selected(True)
-    item.set_hovered(True)
+    item.set_selected(selected=True)
+    item.set_hovered(hovered=True)
 
     assert item.row_widget.property("selected") is True
     assert item.row_widget.property("hovered") is True
 
 
 def test_activity_log_block_theme_refresh_updates_activity_row_icons(
-    monkeypatch, qtbot
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
 ) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
@@ -79,7 +82,10 @@ def test_activity_log_block_theme_refresh_updates_activity_row_icons(
     calls = []
     original = activity_log_module.icon_qt_path_for_theme
 
-    def spy_icon_path(theme, member):  # type: ignore[no-untyped-def]
+    def spy_icon_path(
+        theme: Theme, member: ApplicationIcons | GenericIcons | OperatingSystemIcons
+    ) -> str:
+        """Observe row icon lookups while preserving the actual themed paths."""
         calls.append((theme, member))
         return original(theme, member)
 
@@ -90,7 +96,7 @@ def test_activity_log_block_theme_refresh_updates_activity_row_icons(
     assert ("dark", ActivityLogItem._CATEGORY_ICON["device"]) in calls
 
 
-def test_activity_log_block_public_api_updates_count_and_groups(qtbot) -> None:
+def test_activity_log_block_public_api_updates_count_and_groups(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
     block.show()
@@ -118,7 +124,7 @@ def test_activity_log_block_public_api_updates_count_and_groups(qtbot) -> None:
     assert block.remove_activity("missing") is False
 
 
-def test_activity_log_block_filter_hides_non_matching_entries(qtbot) -> None:
+def test_activity_log_block_filter_hides_non_matching_entries(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
     block.clear_activities()
@@ -136,7 +142,7 @@ def test_activity_log_block_filter_hides_non_matching_entries(qtbot) -> None:
     assert [entry.category for entry in visible_entries] == ["device"]
 
 
-def test_activity_log_block_filter_menu_uses_custom_styled_rows(qtbot) -> None:
+def test_activity_log_block_filter_menu_uses_custom_styled_rows(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
     block.setStyleSheet(stylesheet_light)
@@ -156,7 +162,9 @@ def test_activity_log_block_filter_menu_uses_custom_styled_rows(qtbot) -> None:
     )
 
 
-def test_activity_log_block_keeps_file_display_under_activity_list(qtbot) -> None:
+def test_activity_log_block_keeps_file_display_under_activity_list(
+    qtbot: QtBot,
+) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
 
@@ -169,7 +177,7 @@ def test_activity_log_block_keeps_file_display_under_activity_list(qtbot) -> Non
     )
 
 
-def test_activity_item_size_hint_stays_within_narrow_block(qtbot) -> None:
+def test_activity_item_size_hint_stays_within_narrow_block(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
     block.resize(340, 520)
@@ -196,7 +204,7 @@ def test_activity_item_size_hint_stays_within_narrow_block(qtbot) -> None:
     assert row.sizeHint().width() <= viewport_width
 
 
-def test_activity_log_block_rejects_unknown_category(qtbot) -> None:
+def test_activity_log_block_rejects_unknown_category(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
 
@@ -204,7 +212,7 @@ def test_activity_log_block_rejects_unknown_category(qtbot) -> None:
         block.add_activity("Mystery", "unknown", "info")  # type: ignore[arg-type]
 
 
-def test_activity_log_block_rejects_unknown_level(qtbot) -> None:
+def test_activity_log_block_rejects_unknown_level(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
 
@@ -212,7 +220,7 @@ def test_activity_log_block_rejects_unknown_level(qtbot) -> None:
         block.add_activity("Mystery", "device", "mystery")  # type: ignore[arg-type]
 
 
-def test_activity_log_block_records_adb_server_stop_as_warning(qtbot) -> None:
+def test_activity_log_block_records_adb_server_stop_as_warning(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
     block.clear_activities()
@@ -224,7 +232,7 @@ def test_activity_log_block_records_adb_server_stop_as_warning(qtbot) -> None:
     assert block._activities[0].level == "warning"
 
 
-def test_activity_log_block_updates_file_display_from_signal(qtbot) -> None:
+def test_activity_log_block_updates_file_display_from_signal(qtbot: QtBot) -> None:
     block = ActivityLogBlock()
     qtbot.addWidget(block)
     block.clear_activities()

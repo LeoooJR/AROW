@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QComboBox, QWidget
 
 from gui.components.base.component import Component
 from gui.components.inputs.input_settings import input_settings
-from gui.constants.colors import Theme
 from gui.constants.settings import Settings
 
 
@@ -28,7 +28,7 @@ class SelectionField(QComboBox, Component):
 
         pass
 
-    def __init__(self, parent: QWidget | None, placeholder: str):
+    def __init__(self: Self, parent: QWidget | None, placeholder: str) -> None:
         """Configure a styled combo box with placeholder text.
 
         Args:
@@ -55,16 +55,3 @@ class SelectionField(QComboBox, Component):
 
         self.ui = SelectionField.UI()
         self._finalize_ui_hooks()
-
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent icons when the field gains any."""
-        pass

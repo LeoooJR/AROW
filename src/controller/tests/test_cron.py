@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import cast
+from typing import Self, cast
 from unittest.mock import MagicMock, call
 
 import pytest
@@ -24,10 +24,10 @@ from gui.windows import MainWindow
 
 
 class _TimerStub:
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.stop_calls = 0
 
-    def stop(self) -> None:
+    def stop(self: Self) -> None:
         self.stop_calls += 1
 
 
@@ -178,11 +178,11 @@ def test_stopped_schedule_cannot_be_resumed(
 
 
 class _RunnerStub:
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self.submitted: list[JobSpecification] = []
         self.signals: dict[str, JobHandlerSignals] = {}
 
-    def submit(self, specification: JobSpecification) -> JobHandler:
+    def submit(self: Self, specification: JobSpecification) -> JobHandler:
         self.submitted.append(specification)
         handle = JobHandler(
             job_id=f"job-{len(self.submitted)}", name=specification.name
@@ -190,15 +190,15 @@ class _RunnerStub:
         self.signals[handle.job_id] = JobHandlerSignals()
         return handle
 
-    def bind_handle_signals(self, handle: JobHandler) -> JobHandlerSignals:
+    def bind_handle_signals(self: Self, handle: JobHandler) -> JobHandlerSignals:
         return self.signals[handle.job_id]
 
 
 class _ControllerProbe(Controller):
-    def _connect_view_signals(self) -> None:
+    def _connect_view_signals(self: Self) -> None:
         pass
 
-    def _connect_model_signals(self) -> None:
+    def _connect_model_signals(self: Self) -> None:
         pass
 
 

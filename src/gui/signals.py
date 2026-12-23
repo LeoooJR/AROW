@@ -15,6 +15,8 @@ When adding a new GUI signal:
    job submission.
 """
 
+from typing import Self
+
 from PySide6.QtCore import QObject, Signal
 
 
@@ -108,7 +110,7 @@ class Signals(QObject):
     Access signals through category attributes for consistency.
     """
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         """Initialize the categorized GUI signal groups."""
         super().__init__()
         self.UI = UISignals(self)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QPushButton, QSizePolicy, QWidget
@@ -39,12 +40,13 @@ class Button(QPushButton, Component):
         pass
 
     def __init__(
-        self,
+        self: Self,
         parent: QWidget | None,
         text: str,
         icon: GenericIcons | OperatingSystemIcons | ApplicationIcons | None = None,
+        *,
         theme_unresponsive: bool = False,
-    ):
+    ) -> None:
         """Create a styled primary button with optional icon.
 
         Args:
@@ -71,21 +73,16 @@ class Button(QPushButton, Component):
 
         self._finalize_ui_hooks()
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
+        """Keep actions on the same height while preserving room for their labels."""
         self.setFixedHeight(button_settings.BUTTON_HEIGHT)
         # Set minimum width based on content, but allow horizontal expansion
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMinimumWidth(self.sizeHint().width())
 
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh the button icon for the active theme."""
         if self._theme_unresponsive:
             return
         if self._icon is not None:
-            self.setIcon(QIcon(icon_qt_path_for_theme(theme, self._icon)))
+            self.setIcon(QIcon(icon_qt_path_for_theme(theme, member=self._icon)))

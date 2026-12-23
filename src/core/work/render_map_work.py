@@ -7,7 +7,7 @@ from __future__ import annotations
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 
 from core.entrypoint_protocol import CoreSignalEmitter, SimulationMutationEntrypoint
 from core.exceptions import CoreException
@@ -25,7 +25,7 @@ from logger import logger
 class RenderMapError(CoreException):
     """Map rendering failed; preserves simulation id for user-facing reporting."""
 
-    def __init__(self, simulation_id: str, reason: str) -> None:
+    def __init__(self: Self, simulation_id: str, reason: str) -> None:
         """Initialize a map-rendering failure.
 
         Args:
@@ -36,7 +36,8 @@ class RenderMapError(CoreException):
         self.reason = reason
         super().__init__(simulation_id, reason)
 
-    def __str__(self) -> str:
+    def __str__(self: Self) -> str:
+        """Preserve the user-facing render failure when the worker error is surfaced."""
         return self.reason
 
 
@@ -54,7 +55,7 @@ class RenderMapWork(CoreRuntimeWork[RenderMapOutcome]):
     """
 
     def __init__(
-        self,
+        self: Self,
         *,
         simulation_id: str,
         output_dir: Path,
@@ -68,7 +69,7 @@ class RenderMapWork(CoreRuntimeWork[RenderMapOutcome]):
         self._simulation_id = simulation_id
         self._output_dir = output_dir
 
-    def run(self) -> RenderMapOutcome:
+    def run(self: Self) -> RenderMapOutcome:
         """
         Render the map HTML for a simulation (AsyncRunner worker process).
 

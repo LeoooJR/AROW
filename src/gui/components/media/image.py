@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QLabel, QWidget
 
 from gui.components.base.component import Component
-from gui.constants.colors import Theme
 
 
 class Image(QLabel, Component):
@@ -28,7 +28,7 @@ class Image(QLabel, Component):
 
         pass
 
-    def __init__(self, parent: QWidget | None, image_path: str):
+    def __init__(self: Self, parent: QWidget | None, image_path: str) -> None:
         """Load a pixmap from disk and enable scaled contents.
 
         Args:
@@ -43,19 +43,6 @@ class Image(QLabel, Component):
         self.setScaledContents(True)
         self._finalize_ui_hooks()
 
-    def set_pixmap_path(self, image_path: str) -> None:
+    def set_pixmap_path(self: Self, image_path: str) -> None:
         """Reload the pixmap from a (possibly theme-specific) Qt resource path."""
         self.setPixmap(QPixmap(image_path))
-
-    def _set_size_policy(self) -> None:
-        pass
-
-    def _set_alignment(self) -> None:
-        pass
-
-    def _connect_signals(self) -> None:
-        pass
-
-    def apply_theme_icons(self, theme: Theme) -> None:
-        """Apply theme-dependent media when the image gains any."""
-        pass

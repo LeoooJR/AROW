@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Self
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
@@ -38,7 +38,7 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
         recent_files_wrapper: VerticalLayoutWrapper
         empty_placeholder: StartRecentPlaceholder
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self: Self, parent: QWidget | None = None) -> None:
         """Build the welcome start/recent card and placeholder recent files."""
         block_texts = StartRecentBlock.Text()
 
@@ -81,7 +81,7 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
         self._finalize_ui_hooks()
 
     @Slot()
-    def _add_recent_placeholders(self, count: int = 3) -> None:
+    def _add_recent_placeholders(self: Self, count: int = 3) -> None:
         """Add generated recent-file display rows to the recent-files wrapper."""
         placeholder_items = self.texts.recent_files
         existing_count = len(self._recent_file_widgets())
@@ -93,7 +93,7 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
             self.add_file(file_name=file_name, file_type=file_type, date_text=date_text)
 
     def add_file(
-        self,
+        self: Self,
         file_name: str,
         file_type: str,
         date_text: str | None = None,
@@ -110,7 +110,7 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
         self._sync_empty_placeholder_visibility()
         return file_widget
 
-    def remove_file(self, file_widget: File) -> None:
+    def remove_file(self: Self, file_widget: File) -> None:
         """Remove a recent-session file row and show the placeholder when empty."""
         layout = self.ui.recent_files_wrapper.get_layout()
         layout.removeWidget(file_widget)
@@ -118,7 +118,7 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
         file_widget.deleteLater()
         self._sync_empty_placeholder_visibility()
 
-    def _recent_file_widgets(self) -> list[File]:
+    def _recent_file_widgets(self: Self) -> list[File]:
         """Return active recent-session file rows."""
         layout = self.ui.recent_files_wrapper.get_layout()
         rows: list[File] = []
@@ -129,11 +129,11 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
                 rows.append(widget)
         return rows
 
-    def _sync_empty_placeholder_visibility(self) -> None:
+    def _sync_empty_placeholder_visibility(self: Self) -> None:
         """Show the empty state only when no recent-session rows are present."""
         self.ui.empty_placeholder.setVisible(not self._recent_file_widgets())
 
-    def _set_size_policy(self) -> None:
+    def _set_size_policy(self: Self) -> None:
         """Set resize behavior for the card labels and recent-files wrapper."""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ui.recent_label.setSizePolicy(
@@ -143,7 +143,7 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
 
-    def _set_alignment(self) -> None:
+    def _set_alignment(self: Self) -> None:
         """Align card labels and recent-file rows to the top-left."""
         self.ui.recent_label.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
@@ -152,16 +152,16 @@ class StartRecentBlock(VerticalLayoutWrapper, Block):
             Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft,
         )
 
-    def _connect_signals(self) -> None:
+    def _connect_signals(self: Self) -> None:
         """Connect block signals."""
         pass
 
     @property
-    def recent_files_wrapper(self) -> VerticalLayoutWrapper:
+    def recent_files_wrapper(self: Self) -> VerticalLayoutWrapper:
         """Return the recent-files wrapper."""
         return self.ui.recent_files_wrapper
 
-    def apply_theme_icons(self, theme: Theme) -> None:
+    def apply_theme_icons(self: Self, theme: Theme) -> None:
         """Refresh icons for recent-file display rows."""
         self.ui.empty_placeholder.apply_theme_icons(theme)
         lay = self.ui.recent_files_wrapper.get_layout()

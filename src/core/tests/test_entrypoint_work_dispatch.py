@@ -1,6 +1,7 @@
 """Registry coverage for ModelEntrypoint async work result and failure dispatch."""
 
 from pathlib import Path
+from typing import Self
 
 import pytest
 
@@ -36,10 +37,22 @@ def test_startup_keeps_real_paths_when_mock_env_changes_after_construction(
     expected = object()
 
     class FakeStartupWork:
-        def __init__(self, **kwargs: object) -> None:
-            captured.update(kwargs)
+        def __init__(
+            self: Self,
+            *,
+            use_mock_adb: bool,
+            adb_binary_path: Path,
+            simulations_dir: Path,
+        ) -> None:
+            """Record the paths selected at model startup without launching ADB."""
+            captured.update(
+                use_mock_adb=use_mock_adb,
+                adb_binary_path=adb_binary_path,
+                simulations_dir=simulations_dir,
+            )
 
-        def run(self) -> object:
+        def run(self: Self) -> object:
+            """Let the test verify that the entrypoint relays the worker result."""
             return expected
 
     monkeypatch.delenv("AROW_USE_MOCK_ADB", raising=False)

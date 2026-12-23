@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -53,17 +54,14 @@ def test_setup_logger_configures_bounded_file_policy(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    sink_options: dict[str, object] = {}
-
-    def fake_add(_sink: str, **kwargs: object) -> int:
-        sink_options.update(kwargs)
-        return 1
+    fake_add = Mock(return_value=1)
 
     monkeypatch.setattr("logger.logger.remove", lambda: None)
     monkeypatch.setattr("logger.logger.add", fake_add)
 
     setup_logger(tmp_path / "logs" / f"{RUN_IDENTIFIER}.log")
 
+    sink_options = fake_add.call_args.kwargs
     assert sink_options["rotation"] == "10 MB"
     assert sink_options["retention"] == timedelta(days=14)
     assert sink_options["compression"] == "gz"
@@ -74,11 +72,7 @@ def test_setup_logger_configures_json_serialization_for_process_tree(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    sink_options: list[dict[str, object]] = []
-
-    def fake_add(_sink: str, **kwargs: object) -> int:
-        sink_options.append(kwargs)
-        return 1
+    fake_add = Mock(return_value=1)
 
     monkeypatch.delenv(AROW_LOG_SERIALIZE_ENV, raising=False)
     monkeypatch.setattr("logger.os.getpid", lambda: 4242)
@@ -92,6 +86,7 @@ def test_setup_logger_configures_json_serialization_for_process_tree(
     setup_worker_logger()
 
     assert os.environ[AROW_LOG_SERIALIZE_ENV] == "1"
+    sink_options = [call.kwargs for call in fake_add.call_args_list]
     assert sink_options[0]["serialize"] is True
     assert sink_options[1]["serialize"] is True
     assert sink_options[0]["format"] is _json_loguru_format
@@ -103,11 +98,7 @@ def test_setup_worker_logger_uses_process_isolated_sink(
     tmp_path: Path,
 ) -> None:
     shared = tmp_path / "logs" / f"{RUN_IDENTIFIER}.log"
-    sink_paths: list[Path] = []
-
-    def fake_add(sink: str, **_kwargs: object) -> int:
-        sink_paths.append(Path(sink))
-        return 1
+    fake_add = Mock(return_value=1)
 
     monkeypatch.setenv(AROW_LOG_FILE_ENV, str(shared))
     monkeypatch.setenv(AROW_LOG_SERIALIZE_ENV, "1")
@@ -119,7 +110,8 @@ def test_setup_worker_logger_uses_process_isolated_sink(
 
     expected = shared.with_name(f"{RUN_IDENTIFIER}.worker-4242.log")
     assert worker_path == expected
-    assert sink_paths == [expected]
+    assert len(fake_add.call_args_list) == 1
+    assert fake_add.call_args.args == (str(expected),)
     assert os.environ[AROW_LOG_FILE_ENV] == str(shared)
 
 
@@ -204,14 +196,7 @@ def test_setup_logger_falls_back_when_primary_log_path_is_unwritable(
 ) -> None:
     primary = tmp_path / "primary" / "logs" / f"{RUN_IDENTIFIER}.log"
     fallback_dir = tmp_path / "fallback"
-    calls: list[Path] = []
-
-    def fake_add(sink: str, **_kwargs: object) -> int:
-        path = Path(sink)
-        calls.append(path)
-        if path == primary:
-            raise PermissionError("primary path is not writable")
-        return 1
+    fake_add = Mock(side_effect=(PermissionError("primary path is not writable"), 1))
 
     monkeypatch.setenv("AROW_LOG_FALLBACK_DIR", str(fallback_dir))
     monkeypatch.setattr("logger.logger.remove", lambda: None)
@@ -220,6 +205,7 @@ def test_setup_logger_falls_back_when_primary_log_path_is_unwritable(
     log_path = setup_logger(primary)
 
     expected_fallback = fallback_dir / primary.name
+    calls = [Path(call.args[0]) for call in fake_add.call_args_list]
     assert calls == [primary, expected_fallback]
     assert log_path == expected_fallback
     assert os.environ[AROW_LOG_FILE_ENV] == str(expected_fallback)
@@ -231,11 +217,7 @@ def test_setup_logger_can_disable_fallback_for_explicit_log_path(
 ) -> None:
     primary = tmp_path / "primary" / "logs" / f"{RUN_IDENTIFIER}.log"
     fallback_dir = tmp_path / "fallback"
-    calls: list[Path] = []
-
-    def fake_add(sink: str, **_kwargs: object) -> int:
-        calls.append(Path(sink))
-        raise PermissionError("explicit path is not writable")
+    fake_add = Mock(side_effect=PermissionError("explicit path is not writable"))
 
     monkeypatch.setenv("AROW_LOG_FALLBACK_DIR", str(fallback_dir))
     monkeypatch.setattr("logger.logger.remove", lambda: None)
@@ -244,6 +226,7 @@ def test_setup_logger_can_disable_fallback_for_explicit_log_path(
     with pytest.raises(PermissionError, match="explicit path is not writable"):
         setup_logger(primary, allow_fallback=False)
 
+    calls = [Path(call.args[0]) for call in fake_add.call_args_list]
     assert calls == [primary]
     assert os.environ.get(AROW_LOG_FILE_ENV) != str(primary)
 
@@ -254,14 +237,7 @@ def test_setup_logger_uses_default_temp_fallback_dir_when_override_is_unset(
 ) -> None:
     primary = tmp_path / "primary" / "logs" / f"{RUN_IDENTIFIER}.log"
     temp_root = tmp_path / "tmp-root"
-    calls: list[Path] = []
-
-    def fake_add(sink: str, **_kwargs: object) -> int:
-        path = Path(sink)
-        calls.append(path)
-        if path == primary:
-            raise PermissionError("primary path is not writable")
-        return 1
+    fake_add = Mock(side_effect=(PermissionError("primary path is not writable"), 1))
 
     monkeypatch.delenv("AROW_LOG_FALLBACK_DIR", raising=False)
     monkeypatch.setattr("logger.tempfile.gettempdir", lambda: str(temp_root))
@@ -271,6 +247,7 @@ def test_setup_logger_uses_default_temp_fallback_dir_when_override_is_unset(
     log_path = setup_logger(primary)
 
     expected_fallback = temp_root / "arow-logs" / primary.name
+    calls = [Path(call.args[0]) for call in fake_add.call_args_list]
     assert calls == [primary, expected_fallback]
     assert log_path == expected_fallback
     assert os.environ[AROW_LOG_FILE_ENV] == str(expected_fallback)
@@ -282,14 +259,12 @@ def test_setup_logger_raises_last_error_when_primary_and_fallback_both_fail(
 ) -> None:
     primary = tmp_path / "primary" / "logs" / f"{RUN_IDENTIFIER}.log"
     fallback_dir = tmp_path / "fallback"
-    calls: list[Path] = []
-
-    def fake_add(sink: str, **_kwargs: object) -> int:
-        path = Path(sink)
-        calls.append(path)
-        if path == primary:
-            raise PermissionError("primary path is not writable")
-        raise PermissionError("fallback path is not writable")
+    fake_add = Mock(
+        side_effect=(
+            PermissionError("primary path is not writable"),
+            PermissionError("fallback path is not writable"),
+        )
+    )
 
     monkeypatch.setenv("AROW_LOG_FALLBACK_DIR", str(fallback_dir))
     monkeypatch.setattr("logger.logger.remove", lambda: None)
@@ -298,4 +273,5 @@ def test_setup_logger_raises_last_error_when_primary_and_fallback_both_fail(
     with pytest.raises(PermissionError, match="fallback path is not writable"):
         setup_logger(primary)
 
+    calls = [Path(call.args[0]) for call in fake_add.call_args_list]
     assert calls == [primary, fallback_dir / primary.name]

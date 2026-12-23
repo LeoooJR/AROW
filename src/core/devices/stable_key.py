@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Self
 
 _STABLE_HW_PREFIX = "hw:v1:"
 _STABLE_FP_PREFIX = "fp:v1:"
@@ -16,15 +17,15 @@ class StableKey(ABC):
 
     @property
     @abstractmethod
-    def value(self) -> str:
+    def value(self: Self) -> str:
         """Return the canonical persisted representation."""
 
     @abstractmethod
-    def is_collision_resistant(self) -> bool:
+    def is_collision_resistant(self: Self) -> bool:
         """Whether this identity is safe for cross-session reconciliation."""
 
     @classmethod
-    def from_value(cls, value: str | None) -> StableKey | None:
+    def from_value(cls: type[Self], value: str | None) -> StableKey | None:
         """Parse a persisted phone stable-key value, if it is recognized."""
         normalized = (value or "").strip()
         if normalized.startswith(_STABLE_HW_PREFIX):
@@ -41,6 +42,7 @@ class StableKey(ABC):
 
 
 def _is_valid_hardware_serial(value: str) -> bool:
+    """Exclude placeholders that cannot reliably distinguish one handset from another."""
     return bool(value.strip()) and value.strip().casefold() != "unknown"
 
 
@@ -50,18 +52,19 @@ class FirstTierStableKey(StableKey):
 
     hardware_serial: str
 
-    def __post_init__(self) -> None:
+    def __post_init__(self: Self) -> None:
+        """Normalize the trusted identity at construction so repository comparisons stay consistent."""
         normalized = self.hardware_serial.strip()
         if not _is_valid_hardware_serial(normalized):
             raise ValueError("hardware_serial must be non-empty and not 'unknown'")
         object.__setattr__(self, "hardware_serial", normalized)
 
     @property
-    def value(self) -> str:
+    def value(self: Self) -> str:
         """Return the canonical Tier-1 stable-key representation."""
         return f"{_STABLE_HW_PREFIX}{self.hardware_serial}"
 
-    def is_collision_resistant(self) -> bool:
+    def is_collision_resistant(self: Self) -> bool:
         """Return whether the hardware-serial key resists collisions."""
         return True
 
@@ -72,7 +75,8 @@ class SecondTierStableKey(StableKey):
 
     digest: str
 
-    def __post_init__(self) -> None:
+    def __post_init__(self: Self) -> None:
+        """Canonicalize the fingerprint for consistent comparison across discovery snapshots."""
         normalized = self.digest.strip().lower()
         if len(normalized) != 64 or any(
             char not in "0123456789abcdef" for char in normalized
@@ -82,7 +86,7 @@ class SecondTierStableKey(StableKey):
 
     @classmethod
     def from_components(
-        cls,
+        cls: type[Self],
         *,
         product: str,
         model: str,
@@ -95,17 +99,13 @@ class SecondTierStableKey(StableKey):
         if not (manufacturer_value or product_value or model_value):
             return None
         payload = (
-            _FINGERPRINT_V1_MARKER
-            + manufacturer_value.lower()
-            + "|"
-            + product_value.lower()
-            + "|"
-            + model_value.lower()
+            f"{_FINGERPRINT_V1_MARKER}{manufacturer_value.lower()}"
+            f"|{product_value.lower()}|{model_value.lower()}"
         )
         return cls(hashlib.sha256(payload.encode("utf-8")).hexdigest())
 
     @classmethod
-    def from_digest(cls, digest: str) -> SecondTierStableKey | None:
+    def from_digest(cls: type[Self], digest: str) -> SecondTierStableKey | None:
         """Create a fingerprint key from a previously persisted digest."""
         try:
             return cls(digest)
@@ -113,11 +113,11 @@ class SecondTierStableKey(StableKey):
             return None
 
     @property
-    def value(self) -> str:
+    def value(self: Self) -> str:
         """Return the canonical Tier-2 stable-key representation."""
         return f"{_STABLE_FP_PREFIX}{self.digest}"
 
-    def is_collision_resistant(self) -> bool:
+    def is_collision_resistant(self: Self) -> bool:
         """Return whether the metadata fingerprint resists collisions."""
         return False
 
